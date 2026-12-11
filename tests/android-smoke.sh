@@ -26,7 +26,13 @@ run_phase denied
 echo "Grant precise location and, where required, Bluetooth"
 adb install -r -g "$apk"
 echo "Turn off Wi-Fi and unregister mobile data"
-adb shell svc wifi disable
+api="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+if [[ "$api" -le 26 ]]; then
+    adb shell settings put global airplane_mode_on 1
+    adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
+else
+    adb shell svc wifi disable
+fi
 adb emu gsm data unregistered
 echo "Apply tablet portrait configuration"
 adb shell wm size 1200x1920
