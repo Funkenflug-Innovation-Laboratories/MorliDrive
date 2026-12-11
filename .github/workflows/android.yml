@@ -8,6 +8,11 @@ on:
         description: Run the Android 8, 10 and 17 emulator checks
         type: boolean
         default: true
+      device_api:
+        description: Android API level to test
+        type: choice
+        default: all
+        options: [all, '26', '29', '37.0']
 permissions:
   contents: read
 jobs:
@@ -38,10 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image:
-          - { api: '26', target: google_apis }
-          - { api: '29', target: google_apis }
-          - { api: '37.0', target: google_apis }
+        api: ${{ fromJSON(inputs.device_api == 'all' && '["26","29","37.0"]' || format('["{0}"]', inputs.device_api)) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -62,8 +64,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: ${{ matrix.image.api }}
-          target: ${{ matrix.image.target }}
+          api-level: ${{ matrix.api }}
+          target: google_apis
           arch: x86_64
           disk-size: 4096M
           emulator-boot-timeout: 300

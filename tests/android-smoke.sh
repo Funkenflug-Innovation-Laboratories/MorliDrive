@@ -24,11 +24,7 @@ adb install -t "$test_apk"
 run_phase denied
 
 echo "Grant precise location and, where required, Bluetooth"
-adb shell cmd package grant "$app" android.permission.ACCESS_COARSE_LOCATION
-adb shell cmd package grant "$app" android.permission.ACCESS_FINE_LOCATION
-if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 31 ]]; then
-    adb shell cmd package grant "$app" android.permission.BLUETOOTH_CONNECT
-fi
+adb install -r -g "$apk"
 echo "Turn off Wi-Fi and unregister mobile data"
 adb shell svc wifi disable
 adb emu gsm data unregistered
