@@ -1,37 +1,315 @@
 package at.mlautner.morlidrive;
 
-import android.app.*;
-import android.text.*;
-import android.view.*;
-import android.widget.*;
-import org.json.*;
-import java.time.*;
-import java.util.*;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Date;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
-/** Independent tank-book module: read Paperless, review, confirm, save locally. */
 final class FuelModule {
-    private final Activity a;private final Store db;private final BooleanSupplier allowed;private final PaperlessCredentials secrets;
-    private boolean loading; private int generation;
-    FuelModule(Activity a,Store db,BooleanSupplier allowed){this.a=a;this.db=db;this.allowed=allowed;secrets=new PaperlessCredentials(a);}
-    private void toast(String x){Toast.makeText(a,x,Toast.LENGTH_LONG).show();}
-    private boolean safe(){return !a.isFinishing()&&!a.isDestroyed()&&allowed.getAsBoolean();}
-    private LinearLayout form(){LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.VERTICAL);int pad=(int)(16*a.getResources().getDisplayMetrics().density);l.setPadding(pad,pad,pad,pad);return l;}
-    private ScrollView scroll(View v){ScrollView s=new ScrollView(a);s.addView(v);return s;}
-    private void text(LinearLayout l,String x){TextView t=new TextView(a);t.setText(x);t.setTextSize(15);l.addView(t);}
-    private EditText field(LinearLayout l,String title,String value,boolean numeric){text(l,title);EditText e=new EditText(a);e.setSingleLine(true);if(numeric)e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);e.setText(value);l.addView(e);return e;}
-    private void button(LinearLayout l,String title,Runnable r){Button b=new Button(a);b.setText(title);b.setAllCaps(false);b.setOnClickListener(v->r.run());l.addView(b);}
-    private static String fmt(Double d,int n){return d==null?"":String.format(Locale.US,"%."+n+"f",d);}
-    private static double number(EditText e){double d=Double.parseDouble(e.getText().toString().trim().replace(',','.'));if(!Double.isFinite(d))throw new NumberFormatException();return d;}
-    void open(){if(!safe())return;String server=db.get("paperless_url","");String token="";try{token=secrets.load(server);}catch(Exception ignored){}if(server.isEmpty()||token.isEmpty()){menu(null,"Paperless noch nicht eingerichtet.",false);return;}load(server,token,db.get("fuel_query","tag:Tankbeleg"));}
-    private void menu(JSONArray docs,String status,boolean more){if(!safe())return;LinearLayout l=form();text(l,status);button(l,"Manuell tanken",()->review(null));button(l,"Paperless aktualisieren",this::open);button(l,"Paperless konfigurieren",this::setup);if(docs!=null){for(int i=0;i<docs.length();i++){JSONObject j=docs.optJSONObject(i);if(j==null)continue;button(l,j.optString("created","")+" · "+j.optString("title","Beleg")+" (#"+j.optLong("id")+")",()->fetch(j.optLong("id")));}if(more)text(l,"Nur die ersten 200 Suchtreffer durchsucht. Suchfilter ggf. einschränken.");}AlertDialog d=new AlertDialog.Builder(a).setTitle("Tanken – Belege zur Kontrolle").setView(scroll(l)).setNegativeButton("Schließen",null).create();
-        activeMenu=d;d.setOnDismissListener(x->{if(activeMenu==d){activeMenu=null;generation++;}});d.show();}
-    private AlertDialog activeMenu;
-    private void closeMenu(){if(activeMenu!=null){AlertDialog old=activeMenu;activeMenu=null;old.dismiss();}generation++;}
-    private void load(String server,String token,String query){if(loading)return;closeMenu();loading=true;final int request=++generation;menu(null,"Tankbelege werden geladen …",false);new Thread(()->{try(Store local=new Store(a.getApplicationContext())){JSONArray pending=new JSONArray();boolean more=false;for(int page=1;page<=10;page++){JSONObject result=HomeLabApi.receiptPage(server,token,query,page);JSONArray rows=result.getJSONArray("results");for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);long id=row.getLong("id");if(id>0&&!local.hasReceipt(Long.toString(id)))pending.put(row);}more=!result.isNull("next")&&!result.optString("next","").isEmpty();if(!more)break;}final boolean truncated=more;a.runOnUiThread(()->{loading=false;if(generation==request&&activeMenu!=null){closeMenu();menu(pending,pending.length()+" offene Belege – bitte auswählen",truncated);}});}catch(Exception e){a.runOnUiThread(()->{loading=false;if(generation==request&&activeMenu!=null){closeMenu();menu(null,"Paperless nicht erreichbar oder API/Suchfilter ungültig. Manuelle Erfassung bleibt verfügbar.",false);}});}}).start();}
-    private void fetch(long id){if(!safe()||loading)return;closeMenu();loading=true;String s=db.get("paperless_url","");new Thread(()->{try{JSONObject j=HomeLabApi.receipt(s,secrets.load(s),id);a.runOnUiThread(()->{loading=false;if(safe())review(j);});}catch(Exception e){a.runOnUiThread(()->{loading=false;toast("Beleg konnte nicht geladen werden");open();});}}).start();}
-    void setup(){if(!safe())return;closeMenu();LinearLayout l=form();EditText server=field(l,"Paperless HTTPS-Adresse",db.get("paperless_url",""),false),token=field(l,"API-Token (leer = bestehenden behalten)","",false),query=field(l,"Paperless Suchfilter",db.get("fuel_query","tag:Tankbeleg"),false);token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);text(l,"Empfehlung: Paperless-Tag Tankbeleg. Nur lesender Zugriff. Ein Paperless-Server pro Tankbuch.");AlertDialog d=new AlertDialog.Builder(a).setTitle("Paperless-Anbindung").setView(scroll(l)).setNegativeButton("Abbrechen",null).setNeutralButton("Token löschen",(x,y)->{secrets.clear();toast("Token entfernt");}).setPositiveButton("Speichern",null).create();d.setOnShowListener(x->d.getButton(-1).setOnClickListener(v->{if(!safe())return;try{String u=HomeLabApi.base(server.getText().toString()),t=token.getText().toString().trim(),q=query.getText().toString().trim();String old=db.get("paperless_url","");if(!old.isEmpty()&&!old.equals(u)&&db.sum("SELECT COUNT(*) FROM fuel WHERE paperless IS NOT NULL AND paperless<>''")>0){toast("Serverwechsel mit bestehenden Belegen nicht unterstützt.");return;}if(t.isEmpty())t=secrets.load(u);if(t.isEmpty()||q.isEmpty())throw new IllegalArgumentException();secrets.save(u,t);db.set("paperless_url",u);db.set("fuel_query",q);d.dismiss();open();}catch(Exception e){toast("HTTPS-Adresse, Suchfilter und gültigen Token eingeben. Sichere Speicherung erforderlich.");}}));d.show();}
-    private void review(JSONObject doc){if(!safe())return;closeMenu();String id=doc==null?"":Long.toString(doc.optLong("id"));if(doc!=null&&(doc.optLong("id")<=0||db.hasReceipt(id))){toast("Beleg bereits übernommen oder ungültig");return;}String raw=doc==null?"":doc.optString("content","");ReceiptParser.Result r=ReceiptParser.parse(raw);LinearLayout l=form();if(doc!=null){text(l,"Paperless #"+id+" · "+doc.optString("title"));text(l,"OCR-Vorschläge – vor dem Speichern mit dem Beleg vergleichen.");if(r.ambiguous||r.liters==null||r.price==null||r.mismatch())text(l,"OCR unvollständig, mehrdeutig oder rechnerisch abweichend: bitte korrigieren.");button(l,"OCR-Originaltext anzeigen",()->new AlertDialog.Builder(a).setTitle("Paperless OCR #"+id).setMessage(raw.isEmpty()?"Noch kein OCR-Text verfügbar":raw).setPositiveButton("Schließen",null).show());}
-        String today=LocalDate.now().toString(),date=doc==null?today:doc.optString("created","");if(date.length()>=10)date=date.substring(0,10);EditText when=field(l,"Tankdatum (JJJJ-MM-TT, prüfen)",date,false),liters=field(l,"Liter",fmt(r.liters,3),true),price=field(l,"EUR pro Liter",fmt(r.price,3),true),total=field(l,"Belegbetrag EUR (optional)",fmt(r.total,2),true),km=field(l,"Kilometerstand zum Tankzeitpunkt (optional)",doc==null&&db.calibrated()?fmt(db.odo(),1):"",true),station=field(l,"Tankstelle (optional)","",false);if(db.calibrated())button(l,"Aktuellen GPS-km-Stand übernehmen",()->km.setText(fmt(db.odo(),1)));if(doc!=null)text(l,"Bei nachträglich gescannten Belegen den damaligen Kilometerstand eingeben; nicht automatisch den aktuellen übernehmen.");CheckBox full=new CheckBox(a);full.setText("Vollgetankt");l.addView(full);TextView calc=new TextView(a);l.addView(calc);TextWatcher watcher=new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int af){}public void onTextChanged(CharSequence s,int st,int before,int count){try{double v=number(liters)*number(price);String msg="Berechnet: "+fmt(v,2)+" €";if(!total.getText().toString().trim().isEmpty()&&Math.abs(number(total)-v)>0.03)msg+=" · Abweichung zum Belegbetrag!";calc.setText(msg);}catch(Exception e){calc.setText("Liter und Preis erforderlich");}}public void afterTextChanged(Editable e){}};liters.addTextChangedListener(watcher);price.addTextChangedListener(watcher);total.addTextChangedListener(watcher);watcher.onTextChanged("",0,0,0);
-        AlertDialog d=new AlertDialog.Builder(a).setTitle(doc==null?"Manuell tanken":"Tankbeleg bestätigen").setView(scroll(l)).setNegativeButton("Abbrechen",null).setPositiveButton("Bestätigen & speichern",null).create();d.setOnShowListener(x->d.getButton(-1).setOnClickListener(v->{if(!safe())return;try{double li=number(liters),pr=number(price),od=km.getText().toString().trim().isEmpty()?-1:number(km),amount=total.getText().toString().trim().isEmpty()?Math.round(li*pr*100)/100.0:number(total);LocalDate day=LocalDate.parse(when.getText().toString().trim());if(li<=0||li>300||pr<=0||pr>10||od< -1||od>3000000||amount<=0||amount>3000||day.isAfter(LocalDate.now()))throw new IllegalArgumentException();long time=day.equals(LocalDate.now())?System.currentTimeMillis():day.atTime(12,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();Runnable save=()->{if(!safe())return;try{if(!db.fuel(time,od,li,pr,amount,station.getText().toString(),full.isChecked(),id)){toast("Beleg bereits übernommen");return;}d.dismiss();toast("Tankvorgang gespeichert");open();}catch(Exception ex){toast("Speichern fehlgeschlagen");}};if(Math.abs(amount-li*pr)>0.03)new AlertDialog.Builder(a).setTitle("Abweichender Belegbetrag").setMessage("Liter × Preis ergibt einen anderen Betrag. Den eingegebenen Belegbetrag trotzdem speichern?").setNegativeButton("Korrigieren",null).setPositiveButton("Trotzdem bestätigen",(xx,yy)->save.run()).show();else save.run();}catch(Exception e){toast("Bitte Datum, Liter, Preis und Betrag prüfen");}}));d.show();}
+    private static final int DECIMAL = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL;
+    private static final int TEXT = InputType.TYPE_CLASS_TEXT;
+    private final MainActivity activity;
+    private final Context context;
+    private final Store db;
+    private final DriveUi ui;
+    private final BooleanSupplier allowed;
+    private final ApiCredentials secrets;
+    private int generation;
+
+    FuelModule(MainActivity activity, Store db, DriveUi ui, BooleanSupplier allowed) {
+        this.activity = activity;
+        this.context = activity.getApplicationContext();
+        this.db = db;
+        this.ui = ui;
+        this.allowed = allowed;
+        secrets = new ApiCredentials(context, "paperless");
+    }
+
+    void deactivate() {
+        generation++;
+    }
+
+    private boolean current(int request) {
+        return generation == request && !activity.isFinishing() && !activity.isDestroyed();
+    }
+
+    void open() {
+        deactivate();
+        LinearLayout content = ui.column();
+        LinearLayout actions = ui.card(content, "Tankbuch", DriveUi.GREEN);
+        ui.action(actions, "Tankvorgang erfassen", DriveUi.GREEN, () -> review(null));
+        ui.action(actions, "Paperless-Belege öffnen", DriveUi.GREEN, this::inbox);
+        JSONArray entries = db.query("SELECT * FROM fuel ORDER BY time DESC,id DESC LIMIT 50");
+        LinearLayout recent = ui.card(content, "Letzte Tankvorgänge", DriveUi.TEXT);
+        if (entries.length() == 0) ui.add(recent, ui.text("Noch keine Tankvorgänge erfasst.", 15, DriveUi.MUTED));
+        SimpleDateFormat date = new SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY);
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject item = entries.optJSONObject(i);
+            String station = item.optString("station", "");
+            String title = date.format(new Date(item.optLong("time"))) + (station.isEmpty() ? "" : " · " + station);
+            ui.add(recent, ui.title(title, 16, DriveUi.TEXT));
+            String origin = item.optString("paperless", "").isEmpty() ? "" : " · Paperless";
+            ui.add(recent, ui.text(String.format(Locale.GERMANY, "%.2f l  ·  %.2f €%s",
+                    item.optDouble("liters"), item.optDouble("total"), origin), 15, DriveUi.MUTED));
+        }
+        activity.showFuel("Tanken", content, null);
+    }
+
+    void settings() {
+        LinearLayout content = ui.column();
+        LinearLayout card = ui.card(content, "Paperless-ngx", DriveUi.GREEN);
+        String oldUrl = db.get("paperless_url", "");
+        EditText url = ui.field(card, "Serveradresse", "https://paperless.example.at", oldUrl,
+                TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText token = ui.field(card, "API-Token", "Leer lassen, um den gespeicherten Token zu behalten", "",
+                TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        token.setSaveEnabled(false);
+        EditText filter = ui.field(card, "Suchfilter", "tag:Tankbeleg", db.get("fuel_query", "tag:Tankbeleg"), TEXT);
+        ui.add(card, ui.text("Ein lesender API-Token reicht für den Import.", 14, DriveUi.MUTED));
+        ui.action(card, "Paperless speichern", DriveUi.GREEN, () -> {
+            if (!allowed.getAsBoolean()) return;
+            try {
+                String server = HomeLabApi.base(value(url));
+                String query = value(filter);
+                if (!oldUrl.isEmpty() && !oldUrl.equals(server)
+                        && db.sum("SELECT COUNT(*) FROM fuel WHERE paperless IS NOT NULL AND paperless<>''") > 0) {
+                    url.setError("Dieses Tankbuch enthält bereits Belege vom bisherigen Server.");
+                    return;
+                }
+                String key = value(token);
+                if (key.isEmpty()) key = secrets.load(server);
+                if (key.isEmpty() || query.isEmpty()) throw new IllegalArgumentException();
+                secrets.save(server, key);
+                db.set("paperless_url", server);
+                db.set("fuel_query", query);
+                token.setText("");
+                activity.toast("Paperless gespeichert");
+            } catch (Exception e) {
+                activity.toast("HTTPS-Adresse, Suchfilter und API-Token prüfen.");
+            }
+        });
+        ui.action(card, "API-Token entfernen", DriveUi.AMBER, () -> {
+            if (!allowed.getAsBoolean()) return;
+            secrets.clear();
+            token.setText("");
+            activity.toast("Paperless-Token entfernt");
+        });
+        activity.showSettings("Paperless", content);
+    }
+
+    private void inbox() {
+        if (!allowed.getAsBoolean()) return;
+        int request = ++generation;
+        String server = db.get("paperless_url", "");
+        String query = db.get("fuel_query", "tag:Tankbeleg");
+        String token;
+        try {
+            token = secrets.load(server);
+        } catch (Exception e) {
+            showInbox(null, "Token kann nicht gelesen werden. Bitte in den Einstellungen erneuern.", false);
+            return;
+        }
+        if (server.isEmpty() || token.isEmpty()) {
+            showInbox(null, "Paperless ist noch nicht eingerichtet.", false);
+            return;
+        }
+        showInbox(null, "Belege werden geladen …", false);
+        new Thread(() -> {
+            try (Store local = new Store(context)) {
+                JSONArray pending = new JSONArray();
+                boolean more = false;
+                for (int page = 1; page <= 10; page++) {
+                    JSONObject result = HomeLabApi.receiptPage(server, token, query, page);
+                    JSONArray rows = result.getJSONArray("results");
+                    for (int i = 0; i < rows.length(); i++) {
+                        JSONObject row = rows.getJSONObject(i);
+                        long id = row.getLong("id");
+                        if (id > 0 && !local.hasReceipt(Long.toString(id))) pending.put(row);
+                    }
+                    more = !result.isNull("next") && !result.optString("next", "").isEmpty();
+                    if (!more) break;
+                }
+                boolean truncated = more;
+                activity.runOnUiThread(() -> {
+                    if (current(request)) showInbox(pending,
+                            pending.length() == 0 ? "Keine offenen Tankbelege." : "Beleg zum Prüfen auswählen.", truncated);
+                });
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> {
+                    if (current(request)) showInbox(null, "Paperless nicht erreichbar. Adresse, Token und Suchfilter prüfen.", false);
+                });
+            }
+        }, "Paperless inbox").start();
+    }
+
+    private void showInbox(JSONArray docs, String status, boolean truncated) {
+        LinearLayout content = ui.column();
+        LinearLayout card = ui.card(content, "Offene Belege", DriveUi.GREEN);
+        ui.add(card, ui.text(status, 15, DriveUi.MUTED));
+        ui.action(card, "Belege aktualisieren", DriveUi.GREEN, this::inbox);
+        ui.action(card, "Paperless-Einstellungen", DriveUi.VIOLET, activity::openPaperlessSettings);
+        if (docs != null) {
+            for (int i = 0; i < docs.length(); i++) {
+                JSONObject doc = docs.optJSONObject(i);
+                long id = doc.optLong("id");
+                LinearLayout entry = ui.card(content, doc.optString("title", "Tankbeleg"), DriveUi.TEXT);
+                ui.add(entry, ui.text(doc.optString("created", "") + " · #" + id, 14, DriveUi.MUTED));
+                ui.action(entry, "Beleg prüfen", DriveUi.GREEN, () -> fetch(id));
+            }
+        }
+        if (truncated) ui.add(content, ui.text("Die ersten 200 Suchtreffer wurden durchsucht.", 14, DriveUi.MUTED));
+        activity.showFuel("Paperless-Belege", content, this::open);
+    }
+
+    private void fetch(long id) {
+        if (!allowed.getAsBoolean()) return;
+        int request = ++generation;
+        String server = db.get("paperless_url", "");
+        LinearLayout loading = ui.column();
+        ui.add(loading, ui.text("Beleg wird geladen …", 16, DriveUi.MUTED));
+        activity.showFuel("Beleg prüfen", loading, this::inbox);
+        new Thread(() -> {
+            try {
+                JSONObject doc = HomeLabApi.receipt(server, secrets.load(server), id);
+                activity.runOnUiThread(() -> {
+                    if (current(request)) {
+                        if (allowed.getAsBoolean()) review(doc);
+                        else open();
+                    }
+                });
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> {
+                    if (current(request)) showInbox(null, "Beleg konnte nicht geladen werden.", false);
+                });
+            }
+        }, "Paperless receipt").start();
+    }
+
+    private void review(JSONObject doc) {
+        if (!allowed.getAsBoolean()) return;
+        deactivate();
+        String id = doc == null ? "" : Long.toString(doc.optLong("id"));
+        if (doc != null && (doc.optLong("id") <= 0 || db.hasReceipt(id))) {
+            activity.toast("Beleg bereits übernommen oder ungültig");
+            inbox();
+            return;
+        }
+        String raw = doc == null ? "" : doc.optString("content", "");
+        ReceiptParser.Result parsed = ReceiptParser.parse(raw);
+        LinearLayout content = ui.column();
+        if (doc != null) {
+            LinearLayout source = ui.card(content, doc.optString("title", "Tankbeleg") + " · #" + id, DriveUi.GREEN);
+            ui.add(source, ui.text(parsed.ambiguous || parsed.liters == null || parsed.price == null || parsed.mismatch()
+                    ? "OCR-Angaben bitte ergänzen oder korrigieren."
+                    : "OCR-Angaben bitte mit dem Beleg vergleichen.", 15, DriveUi.MUTED));
+            TextView original = ui.text(raw.isEmpty() ? "Noch kein OCR-Text verfügbar." : raw, 14, DriveUi.MUTED);
+            original.setTextIsSelectable(true);
+            original.setVisibility(android.view.View.GONE);
+            ui.action(source, "OCR-Originaltext ein- oder ausblenden", DriveUi.GREEN,
+                    () -> original.setVisibility(original.isShown() ? android.view.View.GONE : android.view.View.VISIBLE));
+            ui.add(source, original);
+        }
+        LinearLayout form = ui.card(content, "Tankdaten", DriveUi.GREEN);
+        String date = doc == null ? LocalDate.now().toString() : doc.optString("created", "");
+        EditText when = ui.field(form, "Tankdatum", "JJJJ-MM-TT", date.length() >= 10 ? date.substring(0, 10) : date,
+                InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_DATE);
+        EditText liters = ui.field(form, "Liter", "", format(parsed.liters, 3), DECIMAL);
+        EditText price = ui.field(form, "Preis pro Liter (€)", "", format(parsed.price, 3), DECIMAL);
+        EditText total = ui.field(form, "Belegbetrag (€)", "Optional", format(parsed.total, 2), DECIMAL);
+        EditText km = ui.field(form, "Kilometerstand zum Tankzeitpunkt", "Optional",
+                doc == null && db.calibrated() ? format(db.odo(), 1) : "", DECIMAL);
+        EditText station = ui.field(form, "Tankstelle", "Optional", "", TEXT);
+        if (db.calibrated()) ui.action(form, "Aktuellen GPS-Kilometerstand übernehmen", DriveUi.BLUE,
+                () -> km.setText(format(db.odo(), 1)));
+        CheckBox full = new CheckBox(activity);
+        full.setText("Vollgetankt");
+        full.setTextColor(DriveUi.TEXT);
+        ui.add(form, full);
+        TextView calculated = ui.title("", 17, DriveUi.GREEN);
+        ui.add(form, calculated);
+        TextWatcher watcher = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void afterTextChanged(Editable s) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                try {
+                    double sum = number(liters) * number(price);
+                    boolean differs = !value(total).isEmpty() && Math.abs(number(total) - sum) > 0.03;
+                    calculated.setText(String.format(Locale.GERMANY, "%.2f €%s", sum,
+                            differs ? " · Abweichung zum Belegbetrag" : " · berechnet"));
+                } catch (IllegalArgumentException e) {
+                    calculated.setText("Liter und gültigen Preis eingeben.");
+                }
+            }
+        };
+        liters.addTextChangedListener(watcher);
+        price.addTextChangedListener(watcher);
+        total.addTextChangedListener(watcher);
+        watcher.onTextChanged("", 0, 0, 0);
+        ui.action(form, "Tankvorgang speichern", DriveUi.GREEN, () -> {
+            if (!allowed.getAsBoolean()) return;
+            try {
+                double li = number(liters);
+                double pr = number(price);
+                double odometer = value(km).isEmpty() ? -1 : number(km);
+                double amount = value(total).isEmpty() ? Math.round(li * pr * 100) / 100.0 : number(total);
+                LocalDate day = LocalDate.parse(value(when));
+                if (li <= 0 || li > 300 || pr <= 0 || pr > 10 || odometer < -1 || odometer > 3000000
+                        || amount <= 0 || amount > 3000 || day.isAfter(LocalDate.now())) {
+                    throw new IllegalArgumentException();
+                }
+                long time = day.equals(LocalDate.now()) ? System.currentTimeMillis()
+                        : day.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+                String stationName = value(station);
+                boolean fullTank = full.isChecked();
+                Runnable save = () -> {
+                    if (!allowed.getAsBoolean()) return;
+                    try {
+                        boolean added = db.fuel(time, odometer, li, pr, amount, stationName, fullTank, id);
+                        activity.toast(added ? "Tankvorgang gespeichert" : "Beleg bereits übernommen");
+                        open();
+                    } catch (Exception e) {
+                        activity.toast("Speichern fehlgeschlagen");
+                    }
+                };
+                if (Math.abs(amount - li * pr) > 0.03) {
+                    new AlertDialog.Builder(activity).setTitle("Abweichender Belegbetrag")
+                            .setMessage("Soll der eingegebene Belegbetrag gespeichert werden?")
+                            .setNegativeButton("Korrigieren", null)
+                            .setPositiveButton("Speichern", (dialog, button) -> save.run()).show();
+                } else {
+                    save.run();
+                }
+            } catch (IllegalArgumentException | java.time.DateTimeException e) {
+                activity.toast("Datum, Liter, Preis und Betrag prüfen.");
+            }
+        });
+        activity.showFuel(doc == null ? "Tankvorgang erfassen" : "Tankbeleg prüfen", content, doc == null ? this::open : this::inbox);
+    }
+
+    private static String value(EditText input) {
+        return input.getText().toString().trim();
+    }
+
+    private static double number(EditText edit) {
+        double number = Double.parseDouble(value(edit).replace(',', '.'));
+        if (!Double.isFinite(number)) throw new NumberFormatException();
+        return number;
+    }
+
+    private static String format(Double number, int decimals) {
+        return number == null ? "" : String.format(Locale.US, "%." + decimals + "f", number);
+    }
 }

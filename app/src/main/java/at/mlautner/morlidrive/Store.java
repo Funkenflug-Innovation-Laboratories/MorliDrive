@@ -13,6 +13,17 @@ final class Store extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase d,int old,int now){throw new IllegalStateException("No migration");}
     synchronized String get(String k,String def){try(Cursor c=getReadableDatabase().rawQuery("SELECT v FROM config WHERE k=?",new String[]{k})){return c.moveToFirst()?c.getString(0):def;}}
     synchronized void set(String k,String v){ContentValues x=new ContentValues();x.put("k",k);x.put("v",v);getWritableDatabase().insertWithOnConflict("config",null,x,SQLiteDatabase.CONFLICT_REPLACE);}
+    synchronized void saveVehicleProfile(String name, String plate) {
+        SQLiteDatabase database = getWritableDatabase();
+        database.beginTransaction();
+        try {
+            set("vehicle_name", name);
+            set("vehicle_plate", plate);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
     double num(String k,double def){try{return Double.parseDouble(get(k,""));}catch(Exception e){return def;}}
     synchronized long start(long t){ContentValues x=new ContentValues();x.put("started",t);return getWritableDatabase().insertOrThrow("trips",null,x);}
     synchronized void point(long id,TripEngine.Fix f,double meters){SQLiteDatabase d=getWritableDatabase();d.beginTransaction();try{ContentValues x=new ContentValues();x.put("trip",id);x.put("time",f.wall);x.put("lat",f.lat);x.put("lon",f.lon);x.put("kmh",f.kmh);x.put("accuracy",f.accuracy);d.insertOrThrow("points",null,x);ContentValues t=new ContentValues();t.put("meters",meters);d.update("trips",t,"id=?",new String[]{""+id});d.setTransactionSuccessful();}finally{d.endTransaction();}}
