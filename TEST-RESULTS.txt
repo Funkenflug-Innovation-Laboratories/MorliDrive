@@ -13,11 +13,18 @@ Bestanden
 - Android-Datenbankschema bleibt bei Version 1. Neue Vollbild-Einstellung
   wird in der vorhandenen Konfigurationstabelle abgelegt.
 
-Emulator
-- Der Workflow „Android tests and debug APK“ enthält manuell auslösbare
-  Geräteprüfungen für API 26, 29 und 37.0. Der jeweilige Workflow-Run liefert
-  das Ergebnis für Start, Berechtigungszustand, Hoch-/Querformat, lokale
-  Offline-Speicherung, Dublettenprüfung, Neustart und Neuinstallation mit -r.
+Emulator (Debug-Build auf x86_64)
+- Android 8.0 / API 26: bestanden.
+  https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/actions/runs/48775876093/job/149951498052
+- Android 10 / API 29: bestanden.
+  https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/actions/runs/48774400016/job/149946437952
+- Android 17 / API 37.0: bestanden.
+  https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/actions/runs/48774917880/job/149948220225
+- Geprüft wurden der Start vor und nach der Berechtigungsfreigabe, Hoch- und
+  Querformat, lokales Schreiben eines Tankbelegs beim Offlinebetrieb,
+  Ablehnung derselben Beleg-ID sowie Datenerhalt nach Neustart und
+  Neuinstallation mit -r. Ab Android 12 wurde zusätzlich der Zustand der
+  Bluetooth-Berechtigung geprüft.
 
 Offene Hardware- und Integrationstests
 - Samsung Galaxy Tab A6: Modell, installierte Android-Version, Release-
