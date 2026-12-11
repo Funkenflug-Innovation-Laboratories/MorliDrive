@@ -1,0 +1,34 @@
+Morli Drive 0.5.0 — Build und Teststatus
+
+Bestanden
+- TripEngineTest: 10 Prüfungen (Start/Stopp, GPS-Qualität, Sprünge, Signalunterbrechung).
+- ObdCodecTest: 25 Prüfungen für Standard-PIDs und OBD-Antworten.
+- ReceiptParserTest: 24 Prüfungen für OCR-Formate, Mehrdeutigkeit und Beträge.
+- Gradle 8.9 / JDK 17 / SDK 35: Debug und Release kompiliert.
+- Android Lint: 0 Fehler, 9 Hinweise (App-Icon, Zeichnen und Lokalisierung).
+- APK-Signaturen geprüft. Release-Zertifikat SHA-256:
+  7a6996de3a35b08426c9341aa5e3a9e77aa1d5ab7af06e232c0c3d1b6dfa49a2
+- Das Release-Manifest behält minSdk 26 und targetSdk 35. Keine nativen
+  Bibliotheken oder ABI-Filter.
+- Android-Datenbankschema bleibt bei Version 1. Neue Vollbild-Einstellung
+  wird in der vorhandenen Konfigurationstabelle abgelegt.
+
+Emulator
+- Der Workflow „Android tests and debug APK“ enthält manuell auslösbare
+  Geräteprüfungen für API 26, 29 und 37.0. Der jeweilige Workflow-Run liefert
+  das Ergebnis für Start, Berechtigungszustand, Hoch-/Querformat, lokale
+  Offline-Speicherung, Dublettenprüfung, Neustart und Neuinstallation mit -r.
+
+Offene Hardware- und Integrationstests
+- Samsung Galaxy Tab A6: Modell, installierte Android-Version, Release-
+  Installation und Upgrade über eine eventuell vorhandene Vorversion.
+- Reale Android-8-, Android-10- und aktuelle Android-Geräte: GPS-Fix,
+  kontinuierliche Standortaufzeichnung mit OsmAnd, Geräte-Energiesparmodus,
+  reale Bedienung quer/hoch und Präzisionsstandort-Dialoge.
+- Fahrzeug: Bluetooth-Classic-Kopplung, OBD-II-Verbindungsaufbau und
+  Wiederverbindung, Verhalten am USB-Ladestrom, tatsächliche ECU-Parameter.
+- Offline: Österreich-Karten und Navigation in der installierten OsmAnd-
+  Version, Kompatibilität der OsmAnd-Version mit dem Tablet.
+- Paperless: echte OCR-Belege mit korrigierten Mengen und Preisen, Test gegen
+  den eigenen Server. Dawarich: Upload mit eigenem Testgerät und API-Zugang.
+- Kein Tablet, Telefon oder OBD-Adapter war für Hardwaretests verbunden.

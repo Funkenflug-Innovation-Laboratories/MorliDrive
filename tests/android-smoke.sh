@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 ]]; then
+    echo "The smoke test writes fixtures and changes settings on a disposable emulator."
+    exit 1
+fi
+
+apk=app/build/outputs/apk/debug/app-debug.apk
+test_apk=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+app=at.mlautner.morlidrive.debug
+runner="$app.test/at.mlautner.morlidrive.SmokeInstrumentation"
+
+run_phase() {
+    local phase=$1 result
+    result="$(adb shell am instrument -w -e phase "$phase" "$runner" | tr -d '\r')"
+    printf '%s\n' "$result"
+    grep -Fx "INSTRUMENTATION_RESULT: morlidrive=PASS $phase" <<< "$result"
+    adb shell am force-stop "$app"
+}
+
+adb install "$apk"
+adb install -t "$test_apk"
+run_phase denied
+
+adb shell pm grant "$app" android.permission.ACCESS_COARSE_LOCATION
+adb shell pm grant "$app" android.permission.ACCESS_FINE_LOCATION
+if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 31 ]]; then
+    adb shell pm grant "$app" android.permission.BLUETOOTH_CONNECT
+fi
+adb shell svc wifi disable
+adb shell svc data disable
+adb shell wm size 1200x1920
+adb shell wm density 220
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 0
+run_phase portrait
+
+adb install -r "$apk"
+adb shell settings put system user_rotation 1
+run_phase landscape
