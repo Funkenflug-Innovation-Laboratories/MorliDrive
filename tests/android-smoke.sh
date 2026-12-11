@@ -16,26 +16,31 @@ run_phase() {
     result="$(adb shell am instrument -w -e phase "$phase" "$runner" | tr -d '\r')"
     printf '%s\n' "$result"
     grep -Fx "INSTRUMENTATION_RESULT: morlidrive=PASS $phase" <<< "$result"
-    adb shell am force-stop "$app"
 }
 
+echo "Install app and test APKs"
 adb install "$apk"
 adb install -t "$test_apk"
 run_phase denied
 
-adb shell pm grant "$app" android.permission.ACCESS_COARSE_LOCATION
-adb shell pm grant "$app" android.permission.ACCESS_FINE_LOCATION
+echo "Grant precise location and, where required, Bluetooth"
+adb shell cmd package grant "$app" android.permission.ACCESS_COARSE_LOCATION
+adb shell cmd package grant "$app" android.permission.ACCESS_FINE_LOCATION
 if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 31 ]]; then
-    adb shell pm grant "$app" android.permission.BLUETOOTH_CONNECT
+    adb shell cmd package grant "$app" android.permission.BLUETOOTH_CONNECT
 fi
+echo "Turn off Wi-Fi and unregister mobile data"
 adb shell svc wifi disable
-adb shell svc data disable
+adb emu gsm data unregistered
+echo "Apply tablet portrait configuration"
 adb shell wm size 1200x1920
 adb shell wm density 220
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 run_phase portrait
 
+echo "Reinstall without clearing app data and apply landscape configuration"
+adb shell am force-stop "$app"
 adb install -r "$apk"
 adb shell settings put system user_rotation 1
 run_phase landscape
