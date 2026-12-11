@@ -28,8 +28,13 @@ adb install -r -g "$apk"
 echo "Turn off Wi-Fi and unregister mobile data"
 api="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 if [[ "$api" -le 26 ]]; then
+    # Oreo protects the airplane-mode broadcast. This is a disposable emulator.
+    adb root
+    adb wait-for-device
     adb shell settings put global airplane_mode_on 1
     adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
+    adb unroot
+    adb wait-for-device
 else
     adb shell svc wifi disable
 fi
