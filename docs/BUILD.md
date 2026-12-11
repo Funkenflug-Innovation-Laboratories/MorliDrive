@@ -7,6 +7,16 @@
 - Mit den Android SDK Command-line Tools die Pakete `platforms;android-35`, `build-tools;35.0.0` und für ADB `platform-tools` installieren.
 - `minSdk` ist 26 und `targetSdk` ist 35. Das Projekt verwendet Java und Android-Framework-APIs. Es enthält keine nativen Bibliotheken oder ABI-Filter.
 
+Auf dem vorbereiteten Windows-PC aus dem Projektordner starten:
+
+```powershell
+$toolchain = Join-Path (Split-Path (Get-Location).Path) 'MorliDrive-Toolchain'
+$env:JAVA_HOME = Join-Path $toolchain 'jdk-17.0.21.1+2'
+$env:ANDROID_HOME = Join-Path $toolchain 'android-sdk'
+$env:ANDROID_USER_HOME = Join-Path $toolchain 'android-user'
+$env:Path = (Join-Path $toolchain 'gradle-8.9\bin') + ';' + $env:Path
+```
+
 ```sh
 gradle --no-daemon :app:hostTests :app:lintDebug :app:assembleDebug
 ```
