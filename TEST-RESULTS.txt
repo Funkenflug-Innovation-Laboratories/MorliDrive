@@ -21,7 +21,7 @@ Emulator
 
 Offene Hardware- und Integrationstests
 - Samsung Galaxy Tab A6: Modell, installierte Android-Version, Release-
-  Installation und Upgrade über eine eventuell vorhandene Vorversion.
+  Installation, App-Anheftung sowie Upgrade über eine vorhandene Vorversion.
 - Reale Android-8-, Android-10- und aktuelle Android-Geräte: GPS-Fix,
   kontinuierliche Standortaufzeichnung mit OsmAnd, Geräte-Energiesparmodus,
   reale Bedienung quer/hoch und Präzisionsstandort-Dialoge.

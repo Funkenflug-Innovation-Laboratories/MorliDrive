@@ -5,6 +5,7 @@
 3. Öffne Morli Drive und erteile **genauen Standort**. Aktiviere GPS. Ab Android 13 kannst du unter **Setup** die Berechtigung für die GPS-Benachrichtigung erteilen.
 4. Kalibriere unter **Setup** den GPS-Kilometerstand am Fahrzeug. Für OBD-II kopple den Bluetooth-Classic-SPP-Adapter in Android und wähle ihn in Morli Drive aus. Ab Android 12 ist dafür **Geräte in der Nähe** erforderlich. Morli Drive fragt den Adapter bei aktivem GPS-Dienst und externer Stromversorgung ab.
 5. Installiere eine für dein Gerät passende OsmAnd-Version. Lade die Standardkarten für alle neun österreichischen Bundesländer und die deutsche Sprachführung im WLAN herunter. Prüfe eine Route quer durch Österreich im Flugmodus. Die Navi-Schaltfläche startet OsmAnd.
+6. **Setup → Vollbild umschalten** speichert deine Anzeigeeinstellung. Mit **Kiosk / App anheften oder lösen** verwendest du zusätzlich die Android-App-Anheftung. Aktiviere sie bei Bedarf in den Android-Sicherheitseinstellungen und bestätige den Android-Dialog. Löse die Anheftung vor dem Wechsel zu OsmAnd.
 
 ## Ein Update installieren
 

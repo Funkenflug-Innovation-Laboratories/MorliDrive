@@ -11,7 +11,7 @@
 
 Morli Drive zeichnet Fahrten lokal auf. Der GPS-Vordergrunddienst läuft mit genauem Standort und setzt die Aufzeichnung beim Wechsel zu OsmAnd fort. Für den Offlinebetrieb GPS aktiv lassen. Die Live-Karte zeigt bei fehlender Verbindung vorhandene Kartencache-Daten und den GPS-Track. OsmAnd übernimmt die eigentliche Offline-Navigation und benötigt zuvor heruntergeladene Österreich-Karten.
 
-Das Fahrzeug-Dashboard zeigt lokale Werte und erkannte Standard-PIDs eines gekoppelten ELM327-kompatiblen Bluetooth-Classic-Adapters. Die App verbindet sich bei externer Stromversorgung und aktivem Dienst. Schnellbuttons, Dashboard und Vollbild-Einstellung werden lokal gespeichert. Das Cockpit unterstützt Quer- und Hochformat. Der Kioskmodus blendet die Systemleisten aus.
+Das Fahrzeug-Dashboard zeigt lokale Werte und erkannte Standard-PIDs eines gekoppelten ELM327-kompatiblen Bluetooth-Classic-Adapters. Die App verbindet sich bei externer Stromversorgung und aktivem Dienst. Schnellbuttons, Dashboard und Vollbild-Einstellung werden lokal gespeichert. Das Cockpit unterstützt Quer- und Hochformat. Vollbild blendet die Systemleisten aus. Der Kiosk-Schalter verwendet auf privaten Geräten die Android-App-Anheftung und unterstützt den Lock-Task-Modus auf bereits entsprechend verwalteten Geräten.
 
 Paperless liefert OCR-Vorschläge für Tankbelege über HTTPS. Litermenge und Literpreis sind vor dem Speichern editierbar. Der Import prüft die Paperless-Dokument-ID in derselben SQLite-Transaktion. Doppelte Scans mit eigener ID und Duplikate über mehrere Geräte brauchen manuelle Kontrolle. Der Paperless-Token liegt verschlüsselt im Android Keystore. Dawarich nimmt per manueller OwnTracks-Übertragung bis zu 100 lokale Punkte pro Aktion entgegen.
 

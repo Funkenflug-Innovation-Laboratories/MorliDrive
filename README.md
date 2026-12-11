@@ -8,7 +8,7 @@ Native Android Java application (minSdk 26 / Android 8.0, target and compile SDK
 - [Build, tests, signing and versioned releases](docs/BUILD.md)
 - [BookStack documentation](docs/BOOKSTACK.md)
 - [Test results and device checks](TEST-RESULTS.txt)
-- Open the app and grant precise location. On Android 13+ grant notifications in Setup. The foreground GPS service continues while navigating in OsmAnd and can be stopped explicitly. Open the app manually after a device reboot. The fullscreen preference persists across app launches.
+- Open the app and grant precise location. On Android 13+ grant notifications in Setup. The foreground GPS service continues while navigating in OsmAnd and can be stopped explicitly. Open the app manually after a device reboot. The fullscreen preference persists across app launches. Setup also offers Android screen pinning separately. Unpin the app before switching to OsmAnd on an unmanaged device.
 
 ## Cockpit and data
 
