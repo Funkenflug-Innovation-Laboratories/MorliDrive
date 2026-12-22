@@ -9,6 +9,17 @@ final class Guidance {
     final String action;
     final boolean arrived, end;
 
+    private static LocalRoute lastRoute;
+    private static TripEngine.Fix lastFix;
+    private static Guidance last;
+    static Guidance at(LocalRoute route,TripEngine.Fix f){
+        if(lastRoute!=route || lastFix!=f){
+            last=new Guidance(route,f);
+            lastFix=f;lastRoute=route;
+        }
+        return last;
+    }
+
     Guidance(LocalRoute r,TripEngine.Fix f){
         double scale=Math.cos(Math.toRadians(f.lat)),bestGap=Double.MAX_VALUE,progress=0,elapsed=0;
         int best=1;

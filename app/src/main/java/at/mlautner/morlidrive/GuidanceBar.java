@@ -73,7 +73,7 @@ final class GuidanceBar extends LinearLayout {
             symbol.setText("–");hint.setText("Warte auf GPS");detail.setText("Ankunft noch offen");
             sign.setVisibility(GONE);return;
         }
-        Guidance g=new Guidance(trip.route,f);
+        Guidance g=Guidance.at(trip.route,f);
         if(g.gap>65 && f.mono!=lastFix){
             if(++off>=3 && !calculating && (lastAttempt==0 || now-lastAttempt>20000))recalculate(f,trip);
         }else if(g.gap<=65)off=0;
@@ -87,7 +87,8 @@ final class GuidanceBar extends LinearLayout {
         detail.setText(g.gap>65 ? (calculating?"Berechne neue Route …":"Ankunft noch offen")
                 : g.arrived?"Fahrtziel erreicht":g.eta(System.currentTimeMillis()));
         updateSign(sign,f,g.limit);
-        if(g.arrived){arrivalUntil=now+8000;RouteOverlay.active=null;}
+        if(isShown() && hasWindowFocus())NavTools.speak(getContext(),trip.route,g,f);
+        if(g.arrived){NavTools.prefs(getContext()).edit().remove("destination").apply();arrivalUntil=now+8000;RouteOverlay.active=null;}
     }
     private void recalculate(TripEngine.Fix f,RouteOverlay.Trip old){
         lastAttempt=SystemClock.elapsedRealtime();calculating=true;

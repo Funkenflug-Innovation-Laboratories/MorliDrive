@@ -22,6 +22,91 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private final TileRendererLayer renderer;
     private final BuildingLayer buildings;
     private final VehicleArrow arrow;
+    private final TextView street;
+    private long manualUntil,zoomAt,lastMono=-1,roadGeneration;
+    private boolean touching;
+    private android.animation.ValueAnimator spin;
+    private float arrowCourse,targetCourse,targetRotation;
+    private boolean hasDirection;
+    private Runnable returnToGps;
+    void manualZoom(){manualUntil=android.os.SystemClock.elapsedRealtime()+30000;}
+    void gesture(MotionEvent event,boolean follow,Runnable center){
+        int action=event.getActionMasked();
+        if(returnToGps!=null)removeCallbacks(returnToGps);
+        if(spin!=null && action==MotionEvent.ACTION_DOWN)spin.cancel();
+        if(event.getPointerCount()>1)manualZoom();
+        touching=action!=MotionEvent.ACTION_UP && action!=MotionEvent.ACTION_CANCEL;
+        if(!touching && !follow && !selecting && NavTools.prefs(getContext()).getBoolean("center",true)){
+            returnToGps=()->{
+                if(!tracking && !selecting && isShown() && hasWindowFocus() &&
+                        NavTools.prefs(getContext()).getBoolean("center",true))center.run();
+            };
+            postDelayed(returnToGps,15000);
+        }
+    }
+
+    static int autoLevel(double speed,int turn){
+        if(turn>=0 && turn<130)return 17;
+        if(turn>=0 && turn<370)return 16;
+        return speed>=95?14:speed>=58?15:16;
+    }
+    void move(TripEngine.Fix fix,boolean follow,LatLong here){
+        if(lastMono==fix.mono)return;
+        long now=android.os.SystemClock.elapsedRealtime();
+        boolean first=lastMono<0;
+        lastMono=fix.mono;
+        SharedPreferences options=NavTools.prefs(getContext());
+        RouteOverlay.Trip trip=RouteOverlay.active;
+        Guidance g=trip==null?null:Guidance.at(trip.route,fix);
+        if(buildings!=null){
+            long gen=++roadGeneration;
+            if(options.getBoolean("roads",true) && fix.accuracy<=25){
+                LatLong next=g!=null && g.gap<35?RoadNames.after(trip.route,g.next):null;
+                buildings.roads(here,next,name->post(()->{
+                    if(gen!=roadGeneration)return;
+                    street.setText(name);
+                    street.setVisibility(name.isEmpty()||selecting?GONE:VISIBLE);
+                }));
+            }else street.setVisibility(GONE);
+        }
+        if(!follow || touching || selecting)return;
+        int turn=g!=null && g.gap<=65?g.meters:-1;
+        if(now>=manualUntil && options.getBoolean("zoom",true) && (first || now-zoomAt>=3500)){
+            int level=autoLevel(fix.kmh,turn);
+            if(level!=map.getModel().mapViewPosition.getZoomLevel()){
+                map.setZoomLevel((byte)level);
+                zoomAt=now;
+            }
+        }
+        LatLong from=map.getModel().mapViewPosition.getCenter();
+        double shift=LocalRoute.distance(from.latitude,from.longitude,here.latitude,here.longitude);
+        if(first || shift>150 || fix.kmh<5)map.setCenter(here);
+        else if(shift>.4)map.getModel().mapViewPosition.animateTo(here);
+    }
+
+    private void direction(float mapAngle,float course,boolean animate){
+        if(hasDirection && mapAngle==targetRotation && course==targetCourse && spin!=null && spin.isRunning())return;
+        if(spin!=null)spin.cancel();
+        targetRotation=mapAngle;targetCourse=course;
+        float start=rotation,head=arrowCourse;
+        float delta=arc(start,mapAngle),diff=arc(head,course);
+        if(hasDirection && animate && (Math.abs(delta)+Math.abs(diff)>1)){
+            spin=android.animation.ValueAnimator.ofFloat(0,1);
+            spin.setDuration(320);
+            spin.addUpdateListener(v->{
+                float t=(float)v.getAnimatedValue();
+                applyDirection(start+t*delta,head+t*diff);
+            });
+            spin.start();
+        }else applyDirection(mapAngle,course);
+        hasDirection=true;
+    }
+    static float arc(float a,float b){return ((b-a)%360+540)%360-180;}
+    private void applyDirection(float angle,float course){
+        arrowCourse=course%360;
+        arrow.course(arrowCourse);
+        if(rotation!=angle%360){rotation=angle%360;rotateMap();}
+    }
     private boolean dark, listening, tilted, selecting;
     void picking(boolean value){
         selecting=value;
@@ -79,6 +164,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             p.edit().putBoolean("tilt",!tilt).apply();
             dialog.dismiss();
         });
+        ui.action(box,"Fahransicht und OBD",DriveUi.BLUE,()->{dialog.dismiss();NavTools.options(context);});
         dialog.show();
     }
 
@@ -100,6 +186,13 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         int side=new DriveUi(getContext()).dp(56);
         arrow.setVisibility(GONE);
         addView(arrow,side,side);
+        DriveUi ui=new DriveUi(getContext());
+        street=ui.title("",14,DriveUi.TEXT);
+        street.setBackground(ui.panel(0xed102840,12,DriveUi.BORDER));
+        street.setPadding(ui.dp(10),ui.dp(5),ui.dp(10),ui.dp(5));
+        street.setSingleLine(true);street.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        street.setVisibility(GONE);
+        addView(street,-2,-2);
         map.getMapScaleBar().setVisible(false);
     }
 
@@ -136,6 +229,9 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
 
     @Override protected void onDetachedFromWindow() {
+        if(spin!=null)spin.cancel();
+        if(returnToGps!=null)removeCallbacks(returnToGps);
+        touching=false;
         getViewTreeObserver().removeOnPreDrawListener(placeArrow);
         prefs.unregisterOnSharedPreferenceChangeListener(changed);
         stopSensor();
@@ -194,11 +290,8 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         boolean north=prefs.getBoolean("northUp",false);
         // Keep the frame still while the user is exploring the map.
         float degrees=north || selecting ? 0 : tracking ? -MapMode.course(true,bearing) : rotation;
-        arrow.course(MapMode.course(true,bearing)+degrees);
-        if(rotation!=degrees){
-            rotation=degrees;
-            rotateMap();
-        }
+        direction(degrees,MapMode.course(true,bearing)+degrees,tracking && !touching);
+        if(selecting)street.setVisibility(GONE);
         arrow.setContentDescription(Double.isFinite(bearing) ? "GPS-Fahrtrichtung" : "GPS-Position");
         arrow.setVisibility(vehicle!=null ? VISIBLE : INVISIBLE);
         projectArrow();
@@ -234,6 +327,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     @Override protected void onMeasure(int widthSpec,int heightSpec) {
         super.onMeasure(widthSpec,heightSpec);
+        if(street.getVisibility()==VISIBLE)street.measure(MeasureSpec.makeMeasureSpec(Math.max(1,getMeasuredWidth()-new DriveUi(getContext()).dp(80)),MeasureSpec.AT_MOST),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
         if (tilted) map.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(Math.round(getMeasuredHeight()*1.55f),MeasureSpec.EXACTLY));
     }
@@ -251,6 +345,10 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         map.setScaleY(tilted ? 1.30f : 1);
         int r=arrow.getLayoutParams().width/2;
         arrow.layout(w/2-r,cy-r,w/2+r,cy+r);
+        if(street.getVisibility()==VISIBLE){
+            int d=new DriveUi(getContext()).dp(8),edge=h-d*3;
+            street.layout(d,edge-street.getMeasuredHeight(),Math.min(w-d*9,d+street.getMeasuredWidth()),edge);
+        }
         if (changed || rotation!=0) rotateMap();
     }
 }

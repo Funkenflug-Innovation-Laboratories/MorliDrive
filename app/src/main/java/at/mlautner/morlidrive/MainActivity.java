@@ -347,6 +347,11 @@ public final class MainActivity extends android.app.Activity {
         clock = label("",16,TEXT);
         add(header,clock,54,-1,0);
 
+        extraMetrics=ui.text("",13,DriveUi.BLUE);
+        extraMetrics.setGravity(Gravity.CENTER);
+        extraMetrics.setPadding(0,0,0,dp(4));
+        extraMetrics.setVisibility(View.GONE);
+        root.addView(extraMetrics,-1,-2);
         directions=new GuidanceBar(this);
         directions.setOnClickListener(v->navigation());
         root.addView(directions,-1,-2);
@@ -451,6 +456,18 @@ public final class MainActivity extends android.app.Activity {
         return value;
     }
 
+    private TextView extraMetrics;
+    private boolean offered;
+    private void offerRoute(){
+        if(offered || RouteOverlay.active!=null || NavTools.saved(this)==null || !driveShown || !introSeen() || !hasGps())return;
+        offered=true;
+        new DriveDialog(this).setTitle("Zielführung fortsetzen?")
+            .setMessage("Letztes Ziel ab deiner aktuellen Position neu berechnen · "+(NavTools.prefs(this).getBoolean("short",false)?"Strecke":"Zeit"))
+            .setPositiveButton("Fortsetzen",(d,i)->{
+                startGPS();
+                startActivity(new Intent(this,NavigationActivity.class).putExtra("resumeRoute",true));
+            }).setNegativeButton("Verwerfen",(d,i)->NavTools.clear(this)).show();
+    }
     public void navigation() {
         if (RouteOverlay.active!=null || settingsAllowed()) {
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED) startGPS();
@@ -544,7 +561,8 @@ public final class MainActivity extends android.app.Activity {
             android.widget.LinearLayout linearLayoutColumn = this.ui.column();
             android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offline-Karten", BLUE);
             DriveUi driveUi = this.ui;
-            ui.action(linearLayoutCard,"Tempolimit und Warnton",DriveUi.AMBER,()->SpeedWarning.settings(this));
+            ui.action(linearLayoutCard,"Fahransicht und OBD",DriveUi.GREEN,()->NavTools.options(this));
+              ui.action(linearLayoutCard,"Tempolimit und Warnton",DriveUi.AMBER,()->SpeedWarning.settings(this));
             ui.action(linearLayoutCard,"Kartenansicht und Ausrichtung",BLUE,()->MapScene.options(this));
             ui.action(linearLayoutCard, "Kartenmanager öffnen", BLUE, ()->startActivity(new Intent(this,NavigationActivity.class).putExtra("catalog",true)));
             if (new MapPacks(this).files(".map").length>0) {
@@ -1420,6 +1438,7 @@ public final class MainActivity extends android.app.Activity {
         hadBluetooth=bt;
         this.h.removeCallbacks(this.tick);
         this.h.post(this.tick);
+        offerRoute();
         immersive();
     }
 
@@ -1436,6 +1455,7 @@ public final class MainActivity extends android.app.Activity {
         this.h.removeCallbacksAndMessages(null);
         if (map!=null) map.release();
         if (fullMap!=null) fullMap.release();
+        if(isFinishing())NavTools.closeVoice();
         this.store.close();
         super.onDestroy();
     }
@@ -1521,6 +1541,9 @@ public final class MainActivity extends android.app.Activity {
             this.map.update(fix, DriveService.driving);
             ObdClient.Snapshot snapshot = ObdClient.latest;
             boolean live = snapshot!=null && SystemClock.elapsedRealtime()-snapshot.time<=TripEngine.MAX_GAP_MS;
+            String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null);
+            extraMetrics.setVisibility(extras.isEmpty()?View.GONE:View.VISIBLE);
+            extraMetrics.setText(extras);
             if (!hasGps() || !hasBluetooth()) updateIndicator(obdText,DriveUi.RED,"Berechtigung fehlt");
             else if (live) updateIndicator(obdText,DriveUi.GREEN,"Verbunden");
             else if (store.obdMac().isEmpty()) updateIndicator(obdText,MUTED,"Adapter auswählen");
@@ -1582,33 +1605,14 @@ public final class MainActivity extends android.app.Activity {
     }
 
     /* JADX INFO: Access modifiers changed from: private */
-    public void history() {
-        if (safe()) {
-            Store store = this.store;
-            org.json.JSONArray jSONArrayQuery = store.query("SELECT * FROM trips WHERE vehicle_id=? ORDER BY id DESC LIMIT 50", store.vehicleArg());
-            Store store2 = this.store;
-            org.json.JSONArray jSONArrayQuery2 = store2.query("SELECT * FROM fuel WHERE vehicle_id=? ORDER BY id DESC LIMIT 50", store2.vehicleArg());
-            StringBuilder sb = new StringBuilder("Gesamt: " + fmt(this.store.totalKm(), 1) + " km\n\nFAHRTEN\n");
-            java.text.SimpleDateFormat simpleDateFormat = new java.text.SimpleDateFormat("dd.MM. HH:mm", java.util.Locale.GERMANY);
-            for (int i = 0; i < jSONArrayQuery.length(); i++) {
-                org.json.JSONObject jSONObjectOptJSONObject = jSONArrayQuery.optJSONObject(i);
-                sb.append(simpleDateFormat.format(new java.util.Date(jSONObjectOptJSONObject.optLong("started")))).append("   ").append(fmt(jSONObjectOptJSONObject.optDouble("meters") / 1000.0d, 1)).append(" km\n");
-            }
-            sb.append("\nTANKBUCH\n");
-            for (int i2 = 0; i2 < jSONArrayQuery2.length(); i2++) {
-                org.json.JSONObject jSONObjectOptJSONObject2 = jSONArrayQuery2.optJSONObject(i2);
-                StringBuilder sbAppend = sb.append(simpleDateFormat.format(new java.util.Date(jSONObjectOptJSONObject2.optLong("time")))).append("   ").append(fmt(jSONObjectOptJSONObject2.optDouble("liters"), 2)).append(" l   ").append(fmt(jSONObjectOptJSONObject2.optDouble("total"), 2)).append(" €");
-                String str = "";
-                if (!jSONObjectOptJSONObject2.optString("paperless", "").isEmpty()) {
-                    str = " · Paperless #" + jSONObjectOptJSONObject2.optString("paperless");
-                }
-                sbAppend.append(str).append("\n");
-            }
-            showText("Fahrten und Tankbuch", sb.toString(), MainActivity.Area.DRIVE, new MainActivity$$ExternalSyntheticLambda21(this));
-        }
+    public void history(){
+        if(safe())new Logbook(this,store).show();
+    }
+    void openTankBook(){fuel();}
+    void showLogbook(LinearLayout box){
+        show(Area.DRIVE,page("Fahrten · "+vehicleCaption(),DriveUi.VIOLET,box,this::openDrive),this::openDrive);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
     public void obdDetails() {
         if (settingsAllowed()) openSensors();
     }
@@ -1693,43 +1697,13 @@ public final class MainActivity extends android.app.Activity {
     public void stats() {
         if (safe()) {
             Store store = this.store;
-            int i = 1;
             double dSum = store.sum("SELECT COALESCE(SUM(liters),0) FROM fuel WHERE vehicle_id=?", store.vehicleArg());
             Store store2 = this.store;
             StringBuilder sbAppend = new StringBuilder("GPS-Strecke: ").append(fmt(this.store.totalKm(), 1)).append(" km\nTankmenge: ").append(fmt(dSum, 2)).append(" l\nTankkosten: ").append(fmt(store2.sum("SELECT COALESCE(SUM(total),0) FROM fuel WHERE vehicle_id=?", store2.vehicleArg()), 2)).append(" €\nTankvorgänge: ");
             Store store3 = this.store;
             String string = sbAppend.append(fmt(store3.sum("SELECT COUNT(*) FROM fuel WHERE vehicle_id=?", store3.vehicleArg()), 0)).toString();
-            Store store4 = this.store;
-            org.json.JSONArray jSONArrayQuery = store4.query("SELECT * FROM fuel WHERE vehicle_id=? AND odo IS NOT NULL ORDER BY time,id", store4.vehicleArg());
-            double d = -1.0d;
-            int i2 = 0;
-            double d2 = 0.0d;
-            double d3 = 0.0d;
-            double dOptDouble = 0.0d;
-            while (i2 < jSONArrayQuery.length()) {
-                org.json.JSONObject jSONObjectOptJSONObject = jSONArrayQuery.optJSONObject(i2);
-                double dOptDouble2 = jSONObjectOptJSONObject.optDouble("odo");
-                int i3 = jSONObjectOptJSONObject.optInt("full") == i ? i : 0;
-                if (d >= 0.0d) {
-                    dOptDouble += jSONObjectOptJSONObject.optDouble("liters");
-                    if (i3 != 0) {
-                        if (dOptDouble2 > d) {
-                            d2 += dOptDouble2 - d;
-                            d3 += dOptDouble;
-                        }
-                        dOptDouble = 0.0d;
-                        d = dOptDouble2;
-                    }
-                } else if (i3 != 0) {
-                    dOptDouble = 0.0d;
-                    d = dOptDouble2;
-                }
-                i2++;
-                i = 1;
-            }
-            if (d2 > 0.0d) {
-                string = string + "\nØ Volltank-Verbrauch: " + fmt((d3 * 100.0d) / d2, 2) + " l/100 km";
-            }
+            Logbook.Rate rate=new Logbook.Rate(store.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",store.vehicleArg()));
+            if(rate.km>0)string+="\nØ Volltank-Verbrauch "+fmt(rate.litres*100/rate.km,2)+" l/100 km";
             showText("Fahrzeugstatistik", string, MainActivity.Area.SETTINGS, new MainActivity$$ExternalSyntheticLambda0(this));
         }
     }

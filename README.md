@@ -1,6 +1,18 @@
-# Morli Drive 0.9.5 Lab
+# Morli Drive 0.9.6 Lab
 
-Unter „Navi“ → „Ziel“ → „Auf Karte wählen“ die Karte unter dem Fadenkreuz verschieben und das Ziel bestätigen. Orte lassen sich lokal benennen und wiederverwenden. Bei Zoom 17 erscheinen verfügbare Hausnummern. Die orange Route bleibt beim Wechsel ins Cockpit im Arbeitsspeicher, die gefahrene Spur ist violett. Die Neuberechnung funktioniert auch im Cockpit. Für Sprachansagen die Navi-Ansicht geöffnet lassen. „Stopp“ beendet die Route.
+Unter „Navi“ → „Ziel“ → „Auf Karte wählen“ die Karte unter dem Fadenkreuz verschieben und das Ziel bestätigen. Orte lassen sich lokal benennen und wiederverwenden. Bei Zoom 17 erscheinen verfügbare Hausnummern. Die orange Route bleibt beim Wechsel ins Cockpit im Arbeitsspeicher, die gefahrene Spur ist violett. Die Neuberechnung funktioniert auch im Cockpit. Die lokale deutsche Stimme kündigt Manöver im Cockpit und im Navi in zwei Stufen an. Nach einem Neustart kann die App die letzte Route ab der aktuellen Position neu berechnen. „Stopp“ beendet die Route.
+
+## Fahransicht und Fahrtenbuch
+
+„Ansicht“ → „Fahransicht und OBD“ steuert die Ansagen, den automatischen Zoom, die Rückkehr zur GPS-Position und Straßennamen aus der Offline-Karte. Nach einem manuellen Zoom pausiert der Autozoom für 30 Sekunden. Nach dem Verschieben kehrt die Karte nach 15 Sekunden zurück. Bei der Zielauswahl bleibt die Karte frei beweglich. Die Straßennamen beruhen auf nahe gelegenen Kartensegmenten und können an Kreuzungen oder parallelen Straßen abweichen.
+
+Der Vergleich von GPS- und OBD-Tempo, die Kühlmitteltemperatur und die Bordspannung sind einzeln zuschaltbar. Fehlende Messwerte erscheinen als Strich. Nach Verbindungsfehlern versucht der Adapter die Verbindung nach 2, 4, 8 und dann jeweils 16 Sekunden erneut.
+
+„Fahrten“ zeigt die Monatsübersicht des aktiven Fahrzeugs. Fahrt antippen, um den aufgezeichneten Weg zu sehen oder die Fahrt als privat oder dienstlich zu markieren. Die Monatsübersicht ordnet Fahrten ihrem Startdatum und bezahlte Tankkosten dem Tankdatum zu. Die Schätzung pro Fahrt verwendet den über alle vollständigen Tankintervalle dieses Fahrzeugs gemittelten Verbrauch und die entsprechenden Kosten. Teilbetankungen zählen mit. Es werden mindestens zwei Volltankungen mit Kilometerstand benötigt.
+
+Unter „Einstellungen“ → „Dawarich“ ist automatisches Senden zunächst ausgeschaltet. Wer es aktiviert, gibt alle offenen und zukünftigen GPS-Punkte sämtlicher Fahrzeuge frei, einschließlich Privatfahrten. Android plant die Übertragung bei Netzverbindung nach Fahrtende oder Wiederaufnahme des GPS-Dienstes. Die Punkte bleiben bis zur Bestätigung in der Warteschlange. Beim Ändern der Adresse oder des Schlüssels muss die Automatik erneut aktiviert werden. Die App verwendet den Bearer-Header für OwnTracks. Die Serverversion muss dies unterstützen.
+
+## Karten
 
 Der Kartenmanager bietet Länder und regionale Karten. Für Österreich lädt er rechteckige Ausschnitte mit Umland aus der Mapsforge-v5-Landesdatei. BRouter-Straßendaten und der österreichweite Suchindex werden gemeinsam genutzt. Eine vorhandene Gesamtkarte deckt alle neun Bundesländer ab. Für den Vergleichstest MORLI_TEST_AUSTRIA auf den Pfad zur Österreich-Datei setzen.
 
@@ -112,7 +124,7 @@ Native Android Java application (minSdk 26 / Android 8.0, target and compile SDK
 ## HomeLAB APIs (experimental)
 
 - Paperless settings contain the HTTPS base URL, a dedicated read-only API token and the search query (default `tag:Tankbeleg`). Open **Tanken → Paperless-Belege öffnen** to fetch up to 200 search results. The list excludes locally imported document IDs. Select a receipt to retrieve and review its OCR content. Import is manual. The token is encrypted by Android Keystore (AES-GCM), tied to the exact server URL and excluded from export.
-- Under **Einstellungen → Dawarich**, save the HTTPS base URL and API key. The key is encrypted by Android Keystore and tied to the saved server. The send action transfers up to 100 locally unsynced points using the OwnTracks API. Use a single tracker per trip. Points are marked sent after a successful response. A timeout after server acceptance can still cause duplicates. The reverse proxy should redact the API key from URL logs.
+- Under **Einstellungen → Dawarich**, save the HTTPS base URL and API key. The key is encrypted by Android Keystore and tied to the saved server. The send action transfers up to 100 locally unsynced points using the OwnTracks API. Use a single tracker per trip. Points are marked sent after a successful response. A timeout after server acceptance can still cause duplicates. The app sends the key in the Authorization header.
 - Firefly III: not implemented, to avoid duplicate imported bank transactions. No server backend, Home Assistant integration, vehicle fleet support, background receipt matching or cloud storage yet.
 
 ## Tests / limitations

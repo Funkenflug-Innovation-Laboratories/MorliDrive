@@ -45,7 +45,7 @@ public final class DriveService extends android.app.Service implements android.l
         super.onCreate();
         Store store = new Store(this);
         this.store = store;
-        store.recover();
+        store.recover();SyncJob.schedule(this,store);
         this.observedVehicle = this.store.activeVehicle();
         heading = Double.NaN;
         lastMeasurement = null;
@@ -152,7 +152,7 @@ public final class DriveService extends android.app.Service implements android.l
                 if (j >= 0) {
                     this.store.point(j, fix, this.engine.distanceM);
                     if (eventAccept == TripEngine.Event.STOP) {
-                        this.store.end(this.trip, fix.wall);
+                        this.store.end(this.trip, fix.wall);SyncJob.schedule(this,store);
                         this.trip = -1L;
                     }
                 }
@@ -189,7 +189,7 @@ public final class DriveService extends android.app.Service implements android.l
         }
         long j = this.trip;
         if (j >= 0) {
-            this.store.end(j, latest != null ? latest.wall : System.currentTimeMillis());
+            this.store.end(j, latest != null ? latest.wall : System.currentTimeMillis());SyncJob.schedule(this,store);
         }
         this.handler.removeCallbacksAndMessages(null);
         this.store.close();

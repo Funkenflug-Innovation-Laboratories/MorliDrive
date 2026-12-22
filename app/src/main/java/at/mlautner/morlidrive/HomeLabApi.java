@@ -129,6 +129,8 @@ final class HomeLabApi {
     }
 
     static void sendPoint(String str, String str2, String str3, org.json.JSONObject jSONObject) throws Exception {
-        request(base(str) + "/api/v1/owntracks/points?api_key=" + enc(str2), null, ownTracksPoint(str3, jSONObject).toString());
+        String response=request(base(str) + "/api/v1/owntracks/points",str2,ownTracksPoint(str3,jSONObject).toString(),true);
+        // Do not acknowledge an HTML sign-in page returned by a proxy.
+        new org.json.JSONArray(response);
     }
 }

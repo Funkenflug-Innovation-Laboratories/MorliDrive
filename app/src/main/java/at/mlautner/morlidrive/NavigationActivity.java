@@ -5,7 +5,6 @@ import android.content.*;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
-import android.speech.tts.TextToSpeech;
 import org.mapsforge.core.model.LatLong;
 import org.mapsforge.core.graphics.Paint;
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
@@ -35,12 +34,12 @@ public final class NavigationActivity extends Activity {
         return super.dispatchTouchEvent(event);
     }
     private CenterButton centerButton;
-    private TextToSpeech voice;
-    private boolean ready,follow=true,busy,showProgress;
+    private boolean restoring;
+    private boolean follow=true,busy,showProgress;
     private LatLong destination;
     private LocalRoute route;
     private long lastRecalc,lastFix;
-    private int generation,lastSpoken=-1,off;
+    private int generation,off;
     private final Runnable tick=new Runnable(){
         public void run(){update();timer.postDelayed(this,1000);}
     };
@@ -113,6 +112,7 @@ public final class NavigationActivity extends Activity {
                     scene.locate(true,new LatLong(here.lat,here.lon));
                 }
             });
+            scene.gesture(e,follow,()->{if(!picking && !busy && (destination==null || route!=null))recenter();});
             return false;
         });
         map.setCenter(new LatLong(47.07,15.43));map.setZoomLevel((byte)13);
@@ -135,14 +135,14 @@ public final class NavigationActivity extends Activity {
             route=RouteOverlay.active.route;
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
+        NavTools.prepare(this);
         goal=new FixedPixelCircle(null,12,paint(0xffd12c46),null);
         map.getLayerManager().getLayers().add(goal);
-        voice=new TextToSpeech(this,status->{
-            if(status==TextToSpeech.SUCCESS && voice!=null){
-                for(android.speech.tts.Voice v:voice.getVoices()==null?Collections.<android.speech.tts.Voice>emptySet():voice.getVoices())
-                    if(v.getLocale().getLanguage().equals("de")&&!v.isNetworkConnectionRequired() && voice.setVoice(v)==TextToSpeech.SUCCESS){ready=true;break;}
-            }
-        });
+        if(route==null && getIntent().getBooleanExtra("resumeRoute",false)){
+            getIntent().removeExtra("resumeRoute");
+            destination=NavTools.saved(this);
+            if(destination!=null){restoring=true;goal.setLatLong(destination);calculate();}
+        }
         if(downloading.get())showProgress=true;
         if((count==0 || getIntent().getBooleanExtra("catalog",false)) && !showProgress)catalog();
         if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -157,7 +157,6 @@ public final class NavigationActivity extends Activity {
     @Override protected void onPause(){chrome.pause();timer.removeCallbacks(tick);super.onPause();}
     @Override protected void onDestroy(){
         generation++;timer.removeCallbacksAndMessages(null);
-        if(voice!=null){voice.stop();voice.shutdown();voice=null;}
         if(map!=null)map.destroyAll();
         super.onDestroy();
     }
@@ -414,13 +413,15 @@ public final class NavigationActivity extends Activity {
         waiting=false;busy=true;follow=true;centerButton.setSelected(true);
         int token=++generation;LatLong dest=destination;
         LocalRoute previous=route;
+        boolean resume=restoring;
+        boolean shortest=resume?NavTools.prefs(this).getBoolean("short",false):previous!=null && previous.shortMode;
         lastRecalc=SystemClock.elapsedRealtime();
         banner.setText(previous==null?"Vergleiche Zeit und Strecke …":"Route wird neu berechnet …");
         work.execute(()->{
             try{
                 LocalRoute first=LocalRoute.route(packs.root,f.lat,f.lon,dest.latitude,dest.longitude,
-                        previous!=null && previous.shortMode);
-                if(previous!=null){ui(()->startRoute(first,dest,token));return;}
+                        shortest);
+                if(previous!=null || resume){ui(()->startRoute(first,dest,token));return;}
                 LocalRoute other;
                 try{other=LocalRoute.route(packs.root,f.lat,f.lon,dest.latitude,dest.longitude,true);}
                 catch(Exception noChoice){other=null;}
@@ -444,7 +445,7 @@ public final class NavigationActivity extends Activity {
     }
     private void startRoute(LocalRoute result,LatLong dest,int token){
         if(token!=generation)return;
-        route=result;busy=false;off=0;lastSpoken=-1;lastFix=0;
+        route=result;busy=false;off=0;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
         RouteOverlay.active=new RouteOverlay.Trip(result,dest);
         overlay.sync();
         map.setZoomLevel((byte)16);
@@ -452,7 +453,7 @@ public final class NavigationActivity extends Activity {
         update();
     }
     private void stop(){
-        generation++;busy=false;waiting=false;route=null;destination=null;voice.stop();
+        generation++;busy=false;waiting=false;route=null;destination=null;restoring=false;NavTools.clear(this);
         sign.setVisibility(View.GONE);goal.setLatLong(null);RouteOverlay.active=null;overlay.sync();
         banner.setText("Morli Navi · Offline");detail.setText("Ziel wählen");
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -469,18 +470,19 @@ public final class NavigationActivity extends Activity {
         }
         if(picking)return;
         TripEngine.Fix f=fix();
-        if(f==null){sign.setVisibility(View.GONE);if(route!=null)banner.setText("GPS-Signal fehlt");return;}
+        if(f==null){sign.setVisibility(View.GONE);if(route!=null || waiting)banner.setText("Warte auf GPS …");return;}
         if(waiting)calculate();
         LatLong here=new LatLong(f.lat,f.lon);
         scene.locate(follow,here);
         if(follow){
+            if(lastFix==0)map.setCenter(here);
             if(lastFix==0 && map.getModel().mapViewPosition.getZoomLevel()<14)map.setZoomLevel((byte)16);
-            map.setCenter(here);
         }
+        scene.move(f,follow,here);
         if(lastFix==f.mono)return;
         lastFix=f.mono;
         if(route==null||busy)return;
-        Guidance g=new Guidance(route,f);
+        Guidance g=Guidance.at(route,f);
         GuidanceBar.updateSign(sign,f,g.limit);
         if(g.gap>65){
             if(!showProgress)detail.setText("Ankunft noch offen");
@@ -490,7 +492,6 @@ public final class NavigationActivity extends Activity {
         }
         off=0;
         boolean arrived=g.arrived;
-        int m=g.meters;
         String action=g.action,hint=g.hint();
         if(g.end)banner.setText(hint);
         else {
@@ -500,9 +501,7 @@ public final class NavigationActivity extends Activity {
             banner.setText(instruction);
         }
         if(!showProgress)detail.setText(g.eta(System.currentTimeMillis()));
-        if(ready && (arrived||m<180 && lastSpoken!=g.next)){
-            voice.speak(arrived?"Ziel erreicht":"In "+m+" Metern "+action,TextToSpeech.QUEUE_FLUSH,null,"turn");lastSpoken=g.next;
-        }
-        if(arrived){route=null;RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+        NavTools.speak(this,route,g,f);
+        if(arrived){route=null;NavTools.prefs(this).edit().remove("destination").apply();RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
     }
 }

@@ -3,7 +3,7 @@ package at.mlautner.morlidrive;
 /* JADX INFO: loaded from: classes.dex */
 final class Store extends android.database.sqlite.SQLiteOpenHelper {
     Store(android.content.Context context) {
-        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 2);
+        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 3);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -14,6 +14,7 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         sQLiteDatabase.execSQL("CREATE TABLE marks(id INTEGER PRIMARY KEY, time INTEGER, lat REAL, lon REAL, kind TEXT)");
         sQLiteDatabase.execSQL("CREATE TABLE config(k TEXT PRIMARY KEY, v TEXT)");
         upgradeProfilesAndMarks(sQLiteDatabase);
+        addPurpose(sQLiteDatabase);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -21,6 +22,12 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         if (i == 1) {
             upgradeProfilesAndMarks(sQLiteDatabase);
         }
+        if(i<3)addPurpose(sQLiteDatabase);
+    }
+
+    private void addPurpose(android.database.sqlite.SQLiteDatabase db){
+        db.execSQL("ALTER TABLE trips ADD COLUMN purpose TEXT NOT NULL DEFAULT ''");
+        db.execSQL("CREATE INDEX points_trip_time ON points(trip,time)");
     }
 
     private void upgradeProfilesAndMarks(android.database.sqlite.SQLiteDatabase sQLiteDatabase) {

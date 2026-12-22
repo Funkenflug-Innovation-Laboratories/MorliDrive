@@ -63,6 +63,7 @@ final class DriveMap extends FrameLayout {
             drag.touch(v,e,follow,()->setFollow(false),()->{
                 if(vector!=null && v.isAttachedToWindow())followGps();
             });
+            scene.gesture(e,follow,this::followGps);
             return false;
         });
         Paint blue = paint(0xffad43d2);
@@ -142,14 +143,15 @@ final class DriveMap extends FrameLayout {
         scene.locate(follow,here);
         if (follow) {
             if (last==null && !userZoom) vector.setZoomLevel((byte)16);
-            vector.setCenter(here);
         }
+        scene.move(fix,follow,here);
         last=fix;
         vector.getLayerManager().redrawLayers();
     }
 
     void zoom(int step) {
         if (raster!=null) { raster.zoom(step); return; }
+        scene.manualZoom();
         userZoom=true;
         int level=vector.getModel().mapViewPosition.getZoomLevel()+step;
         vector.setZoomLevel((byte)Math.max(0,Math.min(20,level)));

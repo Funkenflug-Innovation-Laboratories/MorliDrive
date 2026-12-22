@@ -63,7 +63,18 @@ final class BuildingLayer extends Layer {
         canvas.drawPath(face,edge);
     }
     volatile boolean dark;
-    BuildingLayer(MapDataStore data) { this.data=data; }
+    private final RoadNames names;
+    private final java.util.concurrent.atomic.AtomicReference<Runnable> lookup=new java.util.concurrent.atomic.AtomicReference<>();
+    BuildingLayer(MapDataStore data) { this.data=data; names=new RoadNames(data); }
+    void roads(LatLong current,LatLong next,java.util.function.Consumer<String> display){
+        lookup.set(()->{
+            try{
+                String a=names.find(current),b=names.find(next);
+                display.accept(b.isEmpty() || b.equals(a)?a:a+"  →  "+b);
+            }catch(RuntimeException unavailable){display.accept("");}
+        });
+        requestRedraw();
+    }
 
     private Block buildings(Tile tile) {
         Block found=cache.get(tile);
@@ -98,6 +109,8 @@ final class BuildingLayer extends Layer {
 
     @Override public void draw(BoundingBox bounds,byte zoom,org.mapsforge.core.graphics.Canvas graphics,
                               Point origin,Rotation rotation) {
+        Runnable read=lookup.getAndSet(null);
+        if(read!=null)read.run();
         if (zoom<16) return;
         Canvas canvas=AndroidGraphicFactory.getCanvas(graphics);
         int size=displayModel.getTileSize();

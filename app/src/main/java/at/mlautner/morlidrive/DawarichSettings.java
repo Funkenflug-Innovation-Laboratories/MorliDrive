@@ -2,7 +2,7 @@ package at.mlautner.morlidrive;
 
 /* JADX INFO: loaded from: classes.dex */
 final class DawarichSettings {
-    private static final java.util.concurrent.atomic.AtomicBoolean SYNCING = new java.util.concurrent.atomic.AtomicBoolean();
+    static final java.util.concurrent.atomic.AtomicBoolean SYNCING = new java.util.concurrent.atomic.AtomicBoolean();
     private final MainActivity activity;
     private final java.util.function.BooleanSupplier allowed;
     private final android.content.Context context;
@@ -57,6 +57,25 @@ final class DawarichSettings {
             this.ui.add(linearLayoutCard2, textViewText);
         }
         android.widget.LinearLayout linearLayoutCard3 = this.ui.card(linearLayoutColumn, "GPS-Punkte übertragen", -8141313);
+        android.widget.CheckBox auto=new android.widget.CheckBox(activity);
+        auto.setText("Automatisch an Dawarich senden");
+        auto.setTextColor(DriveUi.TEXT);
+        auto.setChecked(SyncJob.enabled(store));
+        ui.add(linearLayoutCard3,auto);
+        ui.add(linearLayoutCard3,ui.text((int)store.sum("SELECT COUNT(*) FROM points WHERE synced=0")+" offene Punkte · Alle Fahrzeuge, auch private Fahrten. Bei Netzverbindung nach Fahrtende nachholen.",14,DriveUi.MUTED));
+        auto.setOnClickListener(v->{
+            if(!auto.isChecked()){SyncJob.enable(context,store,false);return;}
+            auto.setChecked(false);
+            String url=store.get("dawarich_url","");
+            try{
+                if(url.isEmpty() || secrets.load(url).isEmpty())throw new IllegalStateException();
+            }catch(Exception e){activity.toast("Zuerst die Verbindung speichern");return;}
+            new DriveDialog(activity).setTitle("GPS-Punkte übertragen?")
+                .setMessage("Alle offenen und künftigen GPS-Punkte aller Fahrzeuge werden automatisch an "+url+" gesendet. Das umfasst auch Privatfahrten.")
+                .setNegativeButton("Abbrechen",null).setPositiveButton("Aktivieren",(d,i)->{
+                    SyncJob.enable(context,store,true);auto.setChecked(true);
+                }).show();
+        });
         DriveUi driveUi2 = this.ui;
         driveUi2.add(linearLayoutCard3, driveUi2.text("Pro Aufruf werden bis zu 100 offene Punkte gesendet. Übertrage jede Fahrt nur von einem Gerät.", 15, -4996399));
         final android.widget.TextView textViewText2 = this.ui.text(SYNCING.get() ? "Übertragung läuft …" : "", 15, -4996399);
@@ -83,12 +102,13 @@ final class DawarichSettings {
                     editText2.setError("API-Schlüssel eingeben");
                     return;
                 }
+                if(!strBase.equals(store.get("dawarich_url","")) || !editText2.getText().toString().trim().isEmpty())SyncJob.enable(context,store,false);
                 if (!editText2.getText().toString().trim().isEmpty()) this.secrets.save(strBase, strTrim);
                 editText2.setHint(secrets.status(strBase));
                 this.store.set("dawarich_url", strBase);
                 editText.setText(strBase);
                 editText2.setText("");
-                this.activity.toast("Dawarich gespeichert");
+                this.activity.toast("Dawarich gespeichert");show();
             } catch (Exception unused) {
                 this.activity.toast("HTTPS-Adresse und API-Schlüssel prüfen.");
             }
@@ -98,7 +118,7 @@ final class DawarichSettings {
     /* JADX INFO: renamed from: lambda$show$1$at-mlautner-morlidrive-DawarichSettings, reason: not valid java name */
     /* synthetic */ void m3lambda$show$1$atmlautnermorlidriveDawarichSettings(android.widget.EditText editText) {
         if (this.allowed.getAsBoolean()) {
-            this.secrets.clear();
+            SyncJob.enable(context,store,false);this.secrets.clear();show();
             editText.setHint("Noch kein Schlüssel gespeichert");
             editText.setText("");
             this.activity.toast("Dawarich-Schlüssel entfernt");
@@ -141,8 +161,7 @@ final class DawarichSettings {
             org.json.JSONArray pending = store.pending();
             for (int i = 0; i < pending.length(); i++) {
                 org.json.JSONObject point = pending.getJSONObject(i);
-                HomeLabApi.sendPoint(str, str2, store.get("tracker_device", ""), point);
-                store.synced(point.getLong("id"));
+                SyncJob.deliver(store,point,p->HomeLabApi.sendPoint(str,str2,store.get("tracker_device",""),p));
                 count++;
             }
             message = count == 0 ? "Keine offenen GPS-Punkte." : count + " Punkte übertragen.";
