@@ -26,7 +26,7 @@ public final class NavigationActivity extends Activity {
     private TargetCross cross;
     private boolean picking,beforePick;
     private Places places;
-    private FixedPixelCircle position,goal;
+    private FixedPixelCircle goal;
     private MapPacks packs;
     private TextView banner,detail,sign;
     private final MapControls chrome = new MapControls();
@@ -102,7 +102,7 @@ public final class NavigationActivity extends Activity {
         MapControls.Drag drag = new MapControls.Drag();
         map.setOnTouchListener((v,e)->{
             drag.touch(v,e,follow,()->{
-                follow=false;centerButton.setSelected(false);scene.orient(false,false);position.setVisible(true);
+                follow=false;centerButton.setSelected(false);scene.orient(false);
             },()->{
                 if(picking || !v.isAttachedToWindow() || isFinishing() || isDestroyed())return;
                 follow=true;
@@ -110,7 +110,7 @@ public final class NavigationActivity extends Activity {
                 TripEngine.Fix here=fix();
                 if(here!=null){
                     map.setCenter(new LatLong(here.lat,here.lon));
-                    position.setVisible(!scene.orient(true,true));
+                    scene.locate(true,new LatLong(here.lat,here.lon));
                 }
             });
             return false;
@@ -135,10 +135,8 @@ public final class NavigationActivity extends Activity {
             route=RouteOverlay.active.route;
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
-        position=new FixedPixelCircle(null,8,paint(0xff007bdb),null);
         goal=new FixedPixelCircle(null,12,paint(0xffd12c46),null);
         map.getLayerManager().getLayers().add(goal);
-        map.getLayerManager().getLayers().add(position);
         voice=new TextToSpeech(this,status->{
             if(status==TextToSpeech.SUCCESS && voice!=null){
                 for(android.speech.tts.Voice v:voice.getVoices()==null?Collections.<android.speech.tts.Voice>emptySet():voice.getVoices())
@@ -174,14 +172,14 @@ public final class NavigationActivity extends Activity {
     private void catalog(){
         if(!parked())return;
         if(downloading.get()){
-            new AlertDialog.Builder(this).setTitle("Karten werden geladen").setMessage(MapPacks.progress)
+            new DriveDialog(this).setTitle("Karten werden geladen").setMessage(MapPacks.progress)
                 .setPositiveButton("Weiterladen",null).setNegativeButton("Abbrechen",(d,i)->MapPacks.cancel=true).show();return;
         }
         DriveUi ui=new DriveUi(this);
         LinearLayout list=ui.column();
         ScrollView scroll=ui.scroll(list);
         scroll.setBackgroundColor(DriveUi.BACKGROUND);
-        AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).create();
+        AlertDialog dialog=new DriveDialog(this).setView(scroll).create();
         ui.add(list,ui.title("Kartenmanager",22,DriveUi.TEXT));
         ui.add(list,ui.text(String.format(Locale.GERMAN,"%.1f GB frei · %d Karten",packs.root.getUsableSpace()/1073741824d,packs.files(".map").length),14,DriveUi.MUTED));
         ui.action(list,"Österreich · Gesamtkarte",DriveUi.BLUE,()->{dialog.dismiss();confirmPack(RegionalMap.COUNTRY,null);});
@@ -209,7 +207,7 @@ public final class NavigationActivity extends Activity {
             if(all)labels[i]+=" · in Österreich enthalten";
             else if(file.exists())labels[i]+=" · "+file.length()/1048576+" MB";
         }
-        new AlertDialog.Builder(this).setTitle("Österreich · Bundesländer")
+        new DriveDialog(this).setTitle("Österreich · Bundesländer")
             .setItems(labels,(d,i)->confirmPack(RegionalMap.COUNTRY,keys[i]))
             .setNegativeButton("Zurück",(d,i)->catalog()).show();
     }
@@ -221,7 +219,7 @@ public final class NavigationActivity extends Activity {
         String message=have ? "Karte vorhanden. Nur fehlende Zusatzdaten werden geladen."
                 : state!=null ? "Rechteckiger Kartenausschnitt mit Umland. Das Straßennetz wird in regionalen Blöcken geladen, die Ortssuche für ganz Österreich."
                 : "Vektorkarte, Straßennetz und verfügbare Suchdaten laden? Je nach Land können mehrere GB anfallen.";
-        new AlertDialog.Builder(this).setTitle(name).setMessage(message)
+        new DriveDialog(this).setTitle(name).setMessage(message)
             .setPositiveButton(have?"Ergänzen":"Herunterladen",(d,i)->install(path,state))
             .setNegativeButton("Zurück",(d,i)->catalog()).show();
     }
@@ -246,7 +244,7 @@ public final class NavigationActivity extends Activity {
                     names[i]=packName(entries[i])+(path.endsWith("/")?"  ›":
                             new File(packs.root,path.replace('/','_')).isFile()?" · installiert":"");
                 }
-                ui(()->new AlertDialog.Builder(this).setTitle("Kartenmanager · "+(folder.isEmpty()?"Welt":packName(folder.substring(0,folder.length()-1).replaceFirst(".*/",""))))
+                ui(()->new DriveDialog(this).setTitle("Kartenmanager · "+(folder.isEmpty()?"Welt":packName(folder.substring(0,folder.length()-1).replaceFirst(".*/",""))))
                     .setItems(names,(d,i)->{
                         String path=folder+entries[i];
                         if(path.endsWith("/"))browse(path);
@@ -267,7 +265,7 @@ public final class NavigationActivity extends Activity {
     private void search(){
         if(!parked()||busy||waiting)return;
         String[] actions={"Auf Karte wählen","Ort oder Koordinaten suchen","Gespeicherte Orte","Aktuelle Position speichern"};
-        new AlertDialog.Builder(this).setTitle("Wohin?").setItems(actions,(d,i)->{
+        new DriveDialog(this).setTitle("Wohin?").setItems(actions,(d,i)->{
             if(i==0)pick(true);
             if(i==1)query();
             if(i==2)saved();
@@ -284,7 +282,7 @@ public final class NavigationActivity extends Activity {
         name.setSingleLine();
         name.setHint("z. B. Zuhause");
         Runnable done=()->{if(resume) choose(point);};
-        new AlertDialog.Builder(this).setTitle("Ort speichern").setView(name)
+        new DriveDialog(this).setTitle("Ort speichern").setView(name)
             .setPositiveButton("Speichern",(d,i)->{
                 String key=name.getText().toString().trim();
                 if(key.isEmpty()){Toast.makeText(this,"Name fehlt",Toast.LENGTH_SHORT).show();done.run();return;}
@@ -294,7 +292,7 @@ public final class NavigationActivity extends Activity {
                     done.run();
                 };
                 if(!places.all().containsKey(key))write.run();
-                else new AlertDialog.Builder(this).setTitle("Ort ersetzen?").setMessage(key)
+                else new DriveDialog(this).setTitle("Ort ersetzen?").setMessage(key)
                     .setPositiveButton("Ersetzen",(a,b)->write.run())
                     .setNegativeButton("Abbrechen",(a,b)->done.run()).setOnCancelListener(a->done.run()).show();
             }).setNegativeButton("Abbrechen",(d,i)->done.run()).setOnCancelListener(d->done.run()).show();
@@ -303,13 +301,13 @@ public final class NavigationActivity extends Activity {
     private void saved(){
         Map<String,LatLong> points=places.all();
         String[] names=points.keySet().toArray(new String[0]);
-        AlertDialog.Builder list=new AlertDialog.Builder(this).setTitle("Gespeicherte Orte");
+        AlertDialog.Builder list=new DriveDialog(this).setTitle("Gespeicherte Orte");
         if(names.length==0)list.setMessage("Über „Auf Karte wählen“ ein Ziel markieren und speichern.");
         else list.setItems(names,(d,i)->{
             String name=names[i];
-            new AlertDialog.Builder(this).setTitle(name)
+            new DriveDialog(this).setTitle(name)
                 .setPositiveButton("Als Ziel",(a,b)->choose(points.get(name)))
-                .setNeutralButton("Entfernen",(a,b)->new AlertDialog.Builder(this)
+                .setNeutralButton("Entfernen",(a,b)->new DriveDialog(this)
                     .setTitle("Ort entfernen?").setMessage(name)
                     .setPositiveButton("Entfernen",(x,y)->{places.remove(name);saved();})
                     .setNegativeButton("Abbrechen",null).show())
@@ -327,8 +325,7 @@ public final class NavigationActivity extends Activity {
             beforePick=follow;
             if(map.getModel().mapViewPosition.getZoomLevel()==16)map.setZoomLevel((byte)17);
             follow=false;
-            scene.orient(false,false);
-            position.setVisible(true);
+            scene.orient(false);
             chrome.bind();
             toolbar.setVisibility(View.GONE);
             centerButton.setVisibility(View.GONE);
@@ -351,7 +348,7 @@ public final class NavigationActivity extends Activity {
     private void query(){
         if(!parked()||busy)return;
         EditText input=new EditText(this);input.setSingleLine();input.setHint("Ort, POI oder 47.07, 15.43");
-        new AlertDialog.Builder(this).setTitle("Wohin?").setView(input)
+        new DriveDialog(this).setTitle("Wohin?").setView(input)
             .setNeutralButton("Auf Karte",(d,i)->pick(true))
             .setPositiveButton("Suchen",(d,i)->{
                 String q=input.getText().toString().trim();
@@ -368,7 +365,7 @@ public final class NavigationActivity extends Activity {
                         ui(()->{
                             if(hits.isEmpty()){detail.setText("Kein Treffer · Koordinaten oder Kartenmitte wählen");return;}
                             String[] names=hits.keySet().toArray(new String[0]);
-                            new AlertDialog.Builder(this).setTitle("Treffer").setItems(names,(a,j)->choose(hits.get(names[j]))).show();
+                            new DriveDialog(this).setTitle("Treffer").setItems(names,(a,j)->choose(hits.get(names[j]))).show();
                         });
                     }catch(Exception e){ui(()->detail.setText("Lokaler Suchindex nicht lesbar"));}
                 });
@@ -379,6 +376,7 @@ public final class NavigationActivity extends Activity {
         centerButton.setSelected(true);
         TripEngine.Fix f=fix();
         if(f!=null){
+            scene.locate(true,new LatLong(f.lat,f.lon));
             map.setCenter(new LatLong(f.lat,f.lon));
             if(map.getModel().mapViewPosition.getZoomLevel()<14)map.setZoomLevel((byte)16);
             return;
@@ -390,9 +388,9 @@ public final class NavigationActivity extends Activity {
     }
     private void choose(LatLong point){
         if(!parked())return;
-        goal.setLatLong(point);follow=false;centerButton.setSelected(false);scene.orient(false,false);position.setVisible(true);map.setCenter(point);
+        goal.setLatLong(point);follow=false;centerButton.setSelected(false);scene.orient(false);map.setCenter(point);
         map.setZoomLevel((byte)17);map.getLayerManager().redrawLayers();
-        new AlertDialog.Builder(this).setTitle("Ziel bestätigen").setMessage(String.format(Locale.ROOT,"%.5f, %.5f",point.latitude,point.longitude))
+        new DriveDialog(this).setTitle("Ziel bestätigen").setMessage(String.format(Locale.ROOT,"%.5f, %.5f",point.latitude,point.longitude))
             .setNeutralButton("Ort speichern",(d,i)->save(point,true))
             .setPositiveButton("Routen vergleichen",(d,i)->{
                 if(!parked()){dismissTarget();return;}
@@ -433,7 +431,7 @@ public final class NavigationActivity extends Activity {
                     boolean same=second!=null && Arrays.equals(first.lat,second.lat) && Arrays.equals(first.lon,second.lon);
                     String[] labels=second==null || same ? new String[]{summary(first,"Auto")} :
                             new String[]{summary(first,"Zeit"),summary(second,"Strecke")};
-                    new AlertDialog.Builder(this).setTitle(same?"Beide Wege identisch":second==null?"Eine Route verfügbar":"Welche Route?")
+                    new DriveDialog(this).setTitle(same?"Beide Wege identisch":second==null?"Eine Route verfügbar":"Welche Route?")
                         .setItems(labels,(d,i)->startRoute(i==0?first:second,dest,token))
                         .setNegativeButton("Abbrechen",(d,i)->stop()).setOnCancelListener(d->stop()).show();
                 });
@@ -474,13 +472,13 @@ public final class NavigationActivity extends Activity {
         if(f==null){sign.setVisibility(View.GONE);if(route!=null)banner.setText("GPS-Signal fehlt");return;}
         if(waiting)calculate();
         LatLong here=new LatLong(f.lat,f.lon);
-        position.setVisible(!scene.orient(follow,true));
+        scene.locate(follow,here);
         if(follow){
             if(lastFix==0 && map.getModel().mapViewPosition.getZoomLevel()<14)map.setZoomLevel((byte)16);
             map.setCenter(here);
         }
         if(lastFix==f.mono)return;
-        lastFix=f.mono;position.setLatLong(here);position.requestRedraw();
+        lastFix=f.mono;
         if(route==null||busy)return;
         Guidance g=new Guidance(route,f);
         GuidanceBar.updateSign(sign,f,g.limit);

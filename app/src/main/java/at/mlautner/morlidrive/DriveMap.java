@@ -27,7 +27,6 @@ final class DriveMap extends FrameLayout {
     private final ArrayList<LatLong> points = new ArrayList<>();
     private RouteOverlay route;
     private Polyline trail;
-    private FixedPixelCircle position;
     private GroupLayer marks;
 
     DriveMap(Activity activity, boolean full, boolean offlineOnly) {
@@ -70,14 +69,9 @@ final class DriveMap extends FrameLayout {
         blue.setStyle(Style.STROKE);
         blue.setStrokeWidth(ui.dp(4));
         trail = new Polyline(blue,AndroidGraphicFactory.INSTANCE);
-        Paint ring = paint(0xffffffff);
-        ring.setStyle(Style.STROKE);
-        ring.setStrokeWidth(ui.dp(3));
-        position = new FixedPixelCircle(null,8,paint(0xff007bdb),ring);
         Layers layers = vector.getLayerManager().getLayers();
         layers.add(trail);
         route=new RouteOverlay(vector);
-        layers.add(position);
     }
 
     boolean packsChanged() {
@@ -118,7 +112,7 @@ final class DriveMap extends FrameLayout {
 
     private void setFollow(boolean enabled) {
         follow=enabled;
-        position.setVisible(!scene.orient(follow,last!=null));
+        scene.orient(follow);
         if (center!=null) center.setSelected(enabled);
     }
 
@@ -145,8 +139,7 @@ final class DriveMap extends FrameLayout {
             if (points.size()>3000) points.remove(0);
         } else points.clear();
         trail.setPoints(points);
-        position.setLatLong(here);
-        position.setVisible(!scene.orient(follow,true));
+        scene.locate(follow,here);
         if (follow) {
             if (last==null && !userZoom) vector.setZoomLevel((byte)16);
             vector.setCenter(here);

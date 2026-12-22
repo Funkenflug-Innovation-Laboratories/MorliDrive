@@ -310,7 +310,7 @@ public final class MainActivity extends android.app.Activity {
             obdCheck();
             return;
         }
-        new AlertDialog.Builder(this).setTitle("OBD · Momentaufnahme")
+        new DriveDialog(this).setTitle("OBD · Momentaufnahme")
                 .setMessage("Drehzahl   "+obdValue(data,12," U/min",0)
                     +"\nKühlmittel   "+obdValue(data,5," °C",0)
                     +"\nSpannung   "+obdValue(data,66," V",1)
@@ -340,7 +340,7 @@ public final class MainActivity extends android.app.Activity {
         status = indicator(header,"GPS");
         status.setOnClickListener(v -> {
             if (!hasGps()) requestLocation();
-            else toast(DriveService.status);
+            else new GpsPanel(this);
         });
         obdText = indicator(header,"OBD");
         obdText.setOnClickListener(v -> openObdStatus());
@@ -605,7 +605,7 @@ public final class MainActivity extends android.app.Activity {
         if (!settingsAllowed() || IMPORTING_MAP.get()) {
             return;
         }
-        new android.app.AlertDialog.Builder(this).setTitle("Lokale Kartendatei entfernen?").setNegativeButton("Abbrechen", (android.content.DialogInterface.OnClickListener) null).setPositiveButton("Entfernen", new android.content.DialogInterface.OnClickListener() { // from class: MainActivity$$ExternalSyntheticLambda48
+        new DriveDialog(this).setTitle("Lokale Kartendatei entfernen?").setNegativeButton("Abbrechen", (android.content.DialogInterface.OnClickListener) null).setPositiveButton("Entfernen", new android.content.DialogInterface.OnClickListener() { // from class: MainActivity$$ExternalSyntheticLambda48
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(android.content.DialogInterface dialogInterface, int i) {
                 m41lambda$mapSettings$16$atmlautnermorlidriveMainActivity(dialogInterface, i);
@@ -765,7 +765,7 @@ public final class MainActivity extends android.app.Activity {
     private void explainAccess(int code) {
         if (isFinishing() || isDestroyed()) return;
         boolean gps=code==GPS_ACCESS;
-        new AlertDialog.Builder(this).setTitle(gps?"Genauer Standort fehlt":"Bluetooth-Freigabe fehlt")
+        new DriveDialog(this).setTitle(gps?"Genauer Standort fehlt":"Bluetooth-Freigabe fehlt")
             .setMessage(gps?"Für den Fahrdienst unter Berechtigungen den genauen Standort erlauben."
                            :"Für den gekoppelten OBD-Adapter unter Berechtigungen „Geräte in der Nähe“ erlauben. GPS bleibt unabhängig nutzbar.")
             .setNegativeButton("Später",null)
@@ -1634,25 +1634,38 @@ public final class MainActivity extends android.app.Activity {
                     final ArrayList<android.bluetooth.BluetoothDevice> arrayList = new ArrayList<>(adapter.getBondedDevices());
                     arrayList.removeIf(d -> "IOS-Vlink".equalsIgnoreCase(d.getName()) || d.getType()==android.bluetooth.BluetoothDevice.DEVICE_TYPE_LE);
                     arrayList.sort(Comparator.comparingInt(d -> "Android-Vlink".equalsIgnoreCase(d.getName()) ? 0 : 1));
-                    String[] strArr = new String[arrayList.size() + 1];
-                    strArr[0] = "OBD deaktivieren";
-                    while (i < arrayList.size()) {
-                        int i2 = i + 1;
-                        android.bluetooth.BluetoothDevice device=arrayList.get(i);
-                        strArr[i2] = ("Android-Vlink".equalsIgnoreCase(device.getName()) ? "★ Android-Vlink · Vgate" : device.getName()) + " / " + device.getAddress();
-                        i = i2;
+                    DriveUi u=new DriveUi(this);
+                    android.widget.LinearLayout box=u.column();
+                    AlertDialog pick=new DriveDialog(this).setTitle("OBD-Adapter")
+                            .setView(u.scroll(box)).setNegativeButton("Schließen",null).create();
+                    String current=store.obdMac();
+                    u.add(box,u.title(vehicleCaption(),16,DriveUi.TEXT));
+                    u.add(box,u.text("Für Vgate zuerst Android-Vlink in den Bluetooth-Einstellungen koppeln. PIN 1234.",14,DriveUi.MUTED));
+                    u.action(box,"Bluetooth-Einstellungen",DriveUi.BLUE,()->{
+                        pick.dismiss();m46lambda$obdSetup$34$atmlautnermorlidriveMainActivity(pick,0);
+                    });
+                    u.add(box,u.title("Gekoppelte Geräte",15,DriveUi.MUTED));
+                    if(arrayList.isEmpty())u.add(box,u.text("Kein passendes Gerät gekoppelt.",14,DriveUi.TEXT));
+                    for(int j=0;j<arrayList.size();j++){
+                        android.bluetooth.BluetoothDevice device=arrayList.get(j);
+                        String name=device.getName();
+                        String address=device.getAddress();
+                        boolean active=address.equalsIgnoreCase(current);
+                        boolean vgate="Android-Vlink".equalsIgnoreCase(name);
+                        final int index=j+1;
+                        String label=(active?"✓  ":"")+(vgate?"Android-Vlink · Vgate":name==null?"Bluetooth-Gerät":name);
+                        android.widget.Button b=u.button(label+"\n"+(active?"Ausgewählt  ·  ":"")+address.substring(12),active?DriveUi.GREEN:DriveUi.BLUE,active,()->{
+                            pick.dismiss();m45lambda$obdSetup$33$atmlautnermorlidriveMainActivity(arrayList,pick,index);
+                        });
+                        b.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL);
+                        b.setMaxLines(3);
+                        b.setPadding(u.dp(16),u.dp(10),u.dp(12),u.dp(10));
+                        u.add(box,b);
                     }
-                    new android.app.AlertDialog.Builder(this).setTitle("Vgate · Android-Vlink wählen\nErstkopplung in Android mit PIN 1234").setItems(strArr, new android.content.DialogInterface.OnClickListener() { // from class: MainActivity$$ExternalSyntheticLambda46
-                        @Override // android.content.DialogInterface.OnClickListener
-                        public final void onClick(android.content.DialogInterface dialogInterface, int i3) {
-                            m45lambda$obdSetup$33$atmlautnermorlidriveMainActivity(arrayList, dialogInterface, i3);
-                        }
-                    }).setNeutralButton("Bluetooth-Einstellungen", new android.content.DialogInterface.OnClickListener() { // from class: MainActivity$$ExternalSyntheticLambda47
-                        @Override // android.content.DialogInterface.OnClickListener
-                        public final void onClick(android.content.DialogInterface dialogInterface, int i3) {
-                            m46lambda$obdSetup$34$atmlautnermorlidriveMainActivity(dialogInterface, i3);
-                        }
-                    }).setNegativeButton("Abbrechen", (android.content.DialogInterface.OnClickListener) null).show();
+                    if(!current.isEmpty())u.action(box,"OBD deaktivieren",DriveUi.RED,()->{
+                        pick.dismiss();m45lambda$obdSetup$33$atmlautnermorlidriveMainActivity(arrayList,pick,0);
+                    });
+                    pick.show();
                     return;
                 }
                 toast("Bluetooth in Android aktivieren");
@@ -1784,13 +1797,18 @@ public final class MainActivity extends android.app.Activity {
         } catch (SecurityException | IllegalArgumentException e) {
             device = "Bitte Adapter erneut auswählen";
         }
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("OBD-Verbindung")
-                .setMessage(device + "\nGPS-Berechtigung: " + (gps ? "erteilt" : "fehlt")
-                        + "\nLadestrom: " + (plugged ? "ja" : "fehlt · Test ohne Kabel möglich")
-                        + "\nStatus: " + ObdClient.status)
-                .setNegativeButton("Schließen", null)
-                .setNeutralButton("Adapter wählen", (d, w) -> obdSetup());
-        if (ready) dialog.setPositiveButton("OBD 5 Min. testen", (d, w) -> { ObdClient.testForFiveMinutes(); requestLocation(); });
+        DriveUi u=new DriveUi(this);
+        android.widget.LinearLayout box=u.column();
+        AlertDialog dialog=new DriveDialog(this).setTitle("OBD-Verbindung")
+                .setView(u.scroll(box)).setNegativeButton("Schließen",null).create();
+        android.widget.LinearLayout status=u.card(box,device,ready?DriveUi.GREEN:DriveUi.AMBER);
+        u.add(status,u.text(ObdClient.status,15,DriveUi.TEXT));
+        u.add(status,u.text(gps?"GPS freigegeben":"GPS-Freigabe fehlt",14,gps?DriveUi.GREEN:DriveUi.AMBER));
+        u.add(status,u.text(plugged?"Ladekabel verbunden":"Test auch ohne Ladekabel möglich",14,DriveUi.MUTED));
+        u.action(box,"Adapter wählen",DriveUi.BLUE,()->{dialog.dismiss();obdSetup();});
+        if(ready)u.action(box,"5 Minuten testen",DriveUi.GREEN,()->{
+            dialog.dismiss();ObdClient.testForFiveMinutes();requestLocation();
+        });
         dialog.show();
     }
 

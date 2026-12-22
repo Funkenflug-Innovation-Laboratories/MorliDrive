@@ -91,7 +91,7 @@ final class MarkerSettings {
     /* JADX INFO: renamed from: lambda$list$4$at-mlautner-morlidrive-MarkerSettings, reason: not valid java name */
     /* synthetic */ void m64lambda$list$4$atmlautnermorlidriveMarkerSettings(final String str, final org.json.JSONObject jSONObject, final java.util.function.Consumer consumer) {
         if (this.allowed.getAsBoolean()) {
-            new android.app.AlertDialog.Builder(this.activity).setTitle("Markierung löschen?").setMessage("Parken".equals(str) ? "Dieser Parkplatz ist nur auf diesem Gerät gespeichert." : "Beim nächsten Abgleich wird der Punkt auch auf der gemeinsamen Karte entfernt.").setNegativeButton("Abbrechen", (android.content.DialogInterface.OnClickListener) null).setPositiveButton("Löschen", new android.content.DialogInterface.OnClickListener() { // from class: MarkerSettings$$ExternalSyntheticLambda5
+            new DriveDialog(this.activity).setTitle("Markierung löschen?").setMessage("Parken".equals(str) ? "Dieser Parkplatz ist nur auf diesem Gerät gespeichert." : "Beim nächsten Abgleich wird der Punkt auch auf der gemeinsamen Karte entfernt.").setNegativeButton("Abbrechen", (android.content.DialogInterface.OnClickListener) null).setPositiveButton("Löschen", new android.content.DialogInterface.OnClickListener() { // from class: MarkerSettings$$ExternalSyntheticLambda5
                 @Override // android.content.DialogInterface.OnClickListener
                 public final void onClick(android.content.DialogInterface dialogInterface, int i) {
                     m63lambda$list$3$atmlautnermorlidriveMarkerSettings(jSONObject, str, consumer, dialogInterface, i);

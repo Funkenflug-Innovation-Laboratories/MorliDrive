@@ -105,6 +105,12 @@ final class HomeLabApi {
         return new org.json.JSONObject(request(base(str) + "/api/documents/?query=" + enc(str3) + "&page_size=20", str2, null)).getJSONArray("results");
     }
 
+    static org.json.JSONObject fuelPage(String url,String key,String query,int page,int tag)throws Exception{
+        if(tag<=0)throw new IllegalArgumentException();
+        return new org.json.JSONObject(request(base(url)+"/api/documents/?query="+enc(query)
+                +"&tags__id__all="+tag+"&fields=id,title,tags,created&ordering=-added&page_size=20&page="+page,key,null));
+    }
+
     static org.json.JSONObject receiptPage(String str, String str2, String str3, int i) throws Exception {
         return new org.json.JSONObject(request(base(str) + "/api/documents/?query=" + enc(str3) + "&ordering=-added&page_size=20&page=" + i, str2, null));
     }

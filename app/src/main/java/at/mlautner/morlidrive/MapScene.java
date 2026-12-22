@@ -8,6 +8,7 @@ import android.hardware.*;
 import android.view.*;
 import android.widget.*;
 import org.mapsforge.core.model.Rotation;
+import org.mapsforge.core.model.LatLong;
 import org.mapsforge.map.android.rendertheme.AssetsRenderTheme;
 import org.mapsforge.map.android.view.MapView;
 import org.mapsforge.map.layer.renderer.TileRendererLayer;
@@ -52,7 +53,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         box.setBackgroundColor(DriveUi.BACKGROUND);
         ScrollView scroll=new ScrollView(context);
         scroll.addView(box);
-        AlertDialog dialog=new AlertDialog.Builder(context).setView(scroll).create();
+        AlertDialog dialog=new DriveDialog(context).setView(scroll).create();
         ui.add(box,ui.title("Kartenansicht",20,DriveUi.TEXT));
         ui.add(box,ui.text("Ausrichtung bei GPS-Nachführung",14,DriveUi.TEXT));
         boolean north=p.getBoolean("northUp",false);
@@ -108,7 +109,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         stopSensor();
         tilted=!selecting && prefs.getBoolean("tilt",true);
         arrow.pitch(tilted);
-        orient(tracking,tracking);
+        orient(tracking);
         if (buildings!=null) { buildings.raised=tilted; buildings.requestRedraw(); }
         requestLayout();
         int mode=prefs.getInt("mode",0);
@@ -129,11 +130,13 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        getViewTreeObserver().addOnPreDrawListener(placeArrow);
         prefs.registerOnSharedPreferenceChangeListener(changed);
         configure();
     }
 
     @Override protected void onDetachedFromWindow() {
+        getViewTreeObserver().removeOnPreDrawListener(placeArrow);
         prefs.unregisterOnSharedPreferenceChangeListener(changed);
         stopSensor();
         super.onDetachedFromWindow();
@@ -173,20 +176,56 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         renderer.requestRedraw();
     }
 
-    boolean orient(boolean follow,boolean located) {
+    private LatLong vehicle;
+    private final float[] pixel=new float[2];
+    private final ViewTreeObserver.OnPreDrawListener placeArrow=this::projectArrow;
+
+    void locate(boolean follow,LatLong here){
+        if(!here.equals(vehicle)){
+            vehicle=here;
+            if(!follow)invalidate();
+        }
+        orient(follow);
+    }
+
+    void orient(boolean follow) {
+        tracking=follow && !selecting;
         double bearing=DriveService.heading;
-        boolean directional=follow && located && !selecting;
-        tracking=directional;
         boolean north=prefs.getBoolean("northUp",false);
-        float degrees=-MapMode.course(directional && !north,bearing);
-        arrow.course(MapMode.course(directional && north,bearing));
-        if (rotation!=degrees) {
+        // Keep the frame still while the user is exploring the map.
+        float degrees=north || selecting ? 0 : tracking ? -MapMode.course(true,bearing) : rotation;
+        arrow.course(MapMode.course(true,bearing)+degrees);
+        if(rotation!=degrees){
             rotation=degrees;
             rotateMap();
         }
-        arrow.setContentDescription(Double.isFinite(bearing) ? "GPS-Fahrtrichtung" : "GPS-Position · Norden oben");
-        arrow.setVisibility(directional ? VISIBLE : GONE);
-        return directional;
+        arrow.setContentDescription(Double.isFinite(bearing) ? "GPS-Fahrtrichtung" : "GPS-Position");
+        arrow.setVisibility(vehicle!=null ? VISIBLE : INVISIBLE);
+        projectArrow();
+    }
+
+    // Follow map animations even between GPS fixes. Mapsforge applies rotation,
+    // the Android view matrix adds perspective and scaling.
+    private boolean projectArrow(){
+        if(vehicle==null || !isShown())return true;
+        if(tracking){
+            arrow.setTranslationX(0);
+            arrow.setTranslationY(0);
+            arrow.setAlpha(1f);
+            return true;
+        }
+        org.mapsforge.core.model.Point p=map.getMapViewProjection().toPixels(vehicle,true);
+        if(p==null || p.x<0 || p.y<0 || p.x>map.getWidth() || p.y>map.getHeight()){
+            arrow.setAlpha(0f);
+            return true;
+        }
+        pixel[0]=(float)p.x;
+        pixel[1]=(float)p.y;
+        map.getMatrix().mapPoints(pixel);
+        arrow.setTranslationX(map.getLeft()+pixel[0]-arrow.getLeft()-arrow.getWidth()/2f);
+        arrow.setTranslationY(map.getTop()+pixel[1]-arrow.getTop()-arrow.getHeight()/2f);
+        arrow.setAlpha(1f);
+        return true;
     }
 
     private void rotateMap() {

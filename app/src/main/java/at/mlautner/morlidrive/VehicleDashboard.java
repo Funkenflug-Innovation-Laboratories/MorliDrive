@@ -245,7 +245,7 @@ final class VehicleDashboard {
             }
             android.widget.ScrollView scrollView = new android.widget.ScrollView(this.activity);
             scrollView.addView(linearLayoutBox);
-            final android.app.AlertDialog alertDialogCreate = new android.app.AlertDialog.Builder(this.activity).setTitle("Dashboard bearbeiten – Stand").setView(scrollView).setPositiveButton("Fertig", (android.content.DialogInterface.OnClickListener) null).create();
+            final android.app.AlertDialog alertDialogCreate = new DriveDialog(this.activity).setTitle("Dashboard bearbeiten – Stand").setView(scrollView).setPositiveButton("Fertig", (android.content.DialogInterface.OnClickListener) null).create();
             alertDialogCreate.show();
             for (int index = 0; index < linearLayoutBox.getChildCount(); index++) {
                 final int i = index;
@@ -271,7 +271,7 @@ final class VehicleDashboard {
     /* JADX INFO: renamed from: lambda$edit$2$at-mlautner-morlidrive-VehicleDashboard, reason: not valid java name */
     /* synthetic */ void m74lambda$edit$2$atmlautnermorlidriveVehicleDashboard() {
         if (canEdit()) {
-            new android.app.AlertDialog.Builder(this.activity).setTitle("Spaltenzahl").setItems(new String[]{"2", "3", "4"}, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda3
+            new DriveDialog(this.activity).setTitle("Spaltenzahl").setItems(new String[]{"2", "3", "4"}, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda3
                 @Override // android.content.DialogInterface.OnClickListener
                 public final void onClick(android.content.DialogInterface dialogInterface, int i) {
                     m73lambda$edit$1$atmlautnermorlidriveVehicleDashboard(dialogInterface, i);
@@ -299,7 +299,7 @@ final class VehicleDashboard {
         }
         if (i == 1) {
             if (canEdit()) {
-                new android.app.AlertDialog.Builder(this.activity).setTitle("Spaltenzahl").setItems(new String[]{"2", "3", "4"}, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda5
+                new DriveDialog(this.activity).setTitle("Spaltenzahl").setItems(new String[]{"2", "3", "4"}, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda5
                     @Override // android.content.DialogInterface.OnClickListener
                     public final void onClick(android.content.DialogInterface dialogInterface, int i2) {
                         m76lambda$edit$4$atmlautnermorlidriveVehicleDashboard(dialogInterface, i2);
@@ -344,7 +344,7 @@ final class VehicleDashboard {
                 }
                 strArr[i2] = sbAppend.append(str).toString();
             }
-            new android.app.AlertDialog.Builder(this.activity).setTitle("Messwert hinzufügen").setItems(strArr, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda6
+            new DriveDialog(this.activity).setTitle("Messwert hinzufügen").setItems(strArr, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda6
                 @Override // android.content.DialogInterface.OnClickListener
                 public final void onClick(android.content.DialogInterface dialogInterface, int i3) {
                     m71lambda$choose$6$atmlautnermorlidriveVehicleDashboard(arrayList, dialogInterface, i3);
@@ -377,7 +377,7 @@ final class VehicleDashboard {
     /* JADX INFO: renamed from: tileOptions, reason: merged with bridge method [inline-methods] */
     public void m75lambda$edit$3$atmlautnermorlidriveVehicleDashboard(final VehicleDashboard.Tile tile) {
         if (canEdit()) {
-            new android.app.AlertDialog.Builder(this.activity).setTitle(name(tile.id)).setItems(new String[]{"Nach vorne verschieben", "Nach hinten verschieben", "Kompakt / ganze Zeile", "Zahl / Tacho", "Entfernen"}, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda8
+            new DriveDialog(this.activity).setTitle(name(tile.id)).setItems(new String[]{"Nach vorne verschieben", "Nach hinten verschieben", "Kompakt / ganze Zeile", "Zahl / Tacho", "Entfernen"}, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda8
                 @Override // android.content.DialogInterface.OnClickListener
                 public final void onClick(android.content.DialogInterface dialogInterface, int i) {
                     m78lambda$tileOptions$8$atmlautnermorlidriveVehicleDashboard(tile, dialogInterface, i);

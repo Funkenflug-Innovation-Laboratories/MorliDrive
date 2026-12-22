@@ -41,7 +41,7 @@ final class SpeedWarning {
         TextView note=new TextView(c);
         note.setText("Nur bei vorhandenem Kartenlimit und ausreichend genauem GPS. Beschilderung beachten. Die Schwelle gilt nur für die Warnung.");
         box.addView(note);
-        new AlertDialog.Builder(c).setTitle("Geschwindigkeitswarnung").setView(box)
+        new DriveDialog(c).setTitle("Geschwindigkeitswarnung").setView(box)
             .setPositiveButton("Speichern",(d,i)->{
                 p.edit().putBoolean("show",show.isChecked()).putBoolean("sound",sound.isChecked())
                     .putInt("margin",slider.getProgress()).apply();

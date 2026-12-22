@@ -5,6 +5,7 @@ public final class DriveService extends android.app.Service implements android.l
     private final MapMode.Course course = new MapMode.Course();
     static volatile double heading = Double.NaN;
     public static volatile boolean driving = false;
+    static volatile TripEngine.Fix lastMeasurement;
     public static volatile TripEngine.Fix latest = null;
     public static volatile boolean running = false;
     public static volatile String status = "GPS wartet";
@@ -47,6 +48,7 @@ public final class DriveService extends android.app.Service implements android.l
         store.recover();
         this.observedVehicle = this.store.activeVehicle();
         heading = Double.NaN;
+        lastMeasurement = null;
         latest = null;
         driving = false;
         tripMeters = 0.0d;
@@ -114,6 +116,7 @@ public final class DriveService extends android.app.Service implements android.l
             return;
         }
         TripEngine.Fix fix = new TripEngine.Fix(elapsedRealtimeNanos, location.getTime(), location.getLatitude(), location.getLongitude(), location.hasSpeed() ? ((double) location.getSpeed()) * 3.6d : Double.NaN, location.hasAccuracy() ? location.getAccuracy() : 999.0d);
+        if(lastMeasurement==null || fix.mono>lastMeasurement.mono)lastMeasurement=fix;
         if (!fix.valid()) {
             status = "GPS ungenau / Geschwindigkeit fehlt";
             return;
@@ -161,6 +164,7 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override // android.location.LocationListener
     public void onProviderDisabled(String str) {
+        lastMeasurement=null;
         status = "GPS deaktiviert";
     }
 
@@ -192,6 +196,7 @@ public final class DriveService extends android.app.Service implements android.l
         running = false;
         driving = false;
         heading = Double.NaN;
+        lastMeasurement = null;
         latest = null;
         status = "GPS aus";
         super.onDestroy();

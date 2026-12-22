@@ -30,6 +30,56 @@ final class FuelModule {
         return (this.generation != i || this.activity.isFinishing() || this.activity.isDestroyed()) ? false : true;
     }
 
+    private long reviewVehicle;
+    private void tagHint(android.widget.LinearLayout box,boolean choose){
+        FuelTags tags=new FuelTags(db);
+        String vehicle=db.vehicle().optString("name","");
+        String filter=db.get("fuel_query","tag:Tankbeleg");
+        ui.add(box,ui.title(vehicle.isEmpty()?"Aktuelles Fahrzeug":vehicle,16,DriveUi.GREEN));
+        String required="tag:Tankbeleg".equals(filter)?"Tag „Tankbeleg“":"Suchfilter „"+filter+"“";
+        ui.add(box,ui.text("Paperless braucht "+required+" und "+
+                (tags.id==0?"den Fahrzeug-Tag.":"den Tag „"+tags.name+"“."),15,DriveUi.TEXT));
+        if(choose)ui.action(box,tags.id==0?"Fahrzeug-Tag wählen":"Fahrzeug-Tag ändern",DriveUi.BLUE,this::pickTag);
+    }
+
+    private void pickTag(){
+        if(!allowed.getAsBoolean())return;
+        String url=db.get("paperless_url","");
+        if(url.isEmpty()){activity.toast("Zuerst Paperless speichern");return;}
+        FuelTags before=new FuelTags(db);
+        android.widget.LinearLayout box=ui.column();
+        android.widget.EditText input=ui.field(box,"Fahrzeug-Tag in Paperless","Genauen Namen eingeben",before.name,TEXT);
+        ui.add(box,ui.text("Wähle für jedes Fahrzeug einen eigenen Tag. Die Zuordnung wird nur auf diesem Handy gespeichert.",14,DriveUi.MUTED));
+        android.app.AlertDialog dialog=new DriveDialog(activity).setTitle("Tag für "+db.vehicle().optString("name","Fahrzeug"))
+                .setView(ui.scroll(box)).setNegativeButton("Abbrechen",null).create();
+        android.widget.Button save=ui.button("Prüfen und zuordnen",DriveUi.GREEN,true,()->{});
+        ui.add(box,save);
+        save.setOnClickListener(v->{
+            String name=value(input);
+            if(name.isEmpty()){input.setError("Fahrzeug-Tag eingeben");return;}
+            save.setEnabled(false);
+            save.setText("Tag wird geprüft …");
+            new Thread(()->{
+                java.util.Map<String,Integer> choices=null;
+                try{choices=FuelTags.choices(url,secrets.load(url));}catch(Exception ignored){}
+                final java.util.Map<String,Integer> result=choices;
+                activity.runOnUiThread(()->{
+                    if(!dialog.isShowing() || activity.isDestroyed() || activity.isFinishing())return;
+                    save.setEnabled(true);
+                    save.setText("Prüfen und zuordnen");
+                    if(!allowed.getAsBoolean() || before.vehicle!=db.activeVehicle() || !url.equals(db.get("paperless_url",""))){dialog.dismiss();return;}
+                    if(result==null){input.setError("Paperless nicht erreichbar. Zugang prüfen.");return;}
+                    Integer id=result.get(name);
+                    if(id==null){input.setError("Tag in Paperless nicht gefunden");return;}
+                    if(!new FuelTags(db).select(id,name)){input.setError("Eigenen, freien Fahrzeug-Tag wählen");return;}
+                    dialog.dismiss();
+                    inbox();
+                });
+            },"Paperless tags").start();
+        });
+        dialog.show();
+    }
+
     void open() {
         deactivate();
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
@@ -41,6 +91,7 @@ final class FuelModule {
             }
         });
         this.ui.action(linearLayoutCard, "Paperless-Belege öffnen", -7872586, new FuelModule$$ExternalSyntheticLambda0(this));
+        tagHint(linearLayoutCard,true);
         Store store = this.db;
         org.json.JSONArray jSONArrayQuery = store.query("SELECT * FROM fuel WHERE vehicle_id=? ORDER BY time DESC,id DESC LIMIT 50", store.vehicleArg());
         android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Letzte Tankvorgänge", -1051140);
@@ -79,8 +130,8 @@ final class FuelModule {
         editTextField2.setSaveEnabled(false);
         editTextField2.setHint(secrets.status(str));
         final android.widget.EditText editTextField3 = this.ui.field(linearLayoutCard, "Suchfilter", "tag:Tankbeleg", this.db.get("fuel_query", "tag:Tankbeleg"), TEXT);
-        DriveUi driveUi = this.ui;
-        driveUi.add(linearLayoutCard, driveUi.text("Standardfilter: In Paperless den Tag „Tankbeleg“ vergeben. Bereits importierte Belege werden ausgeblendet.", 14, -4996399));
+        tagHint(linearLayoutCard,false);
+        ui.add(linearLayoutCard,ui.text("Den Fahrzeug-Tag unter Tanken zuordnen. Bereits importierte Belege sind ausgeblendet.",14,DriveUi.MUTED));
         this.ui.action(linearLayoutCard, "Paperless speichern", -7872586, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda13
             @Override // Runnable
             public final void run() {
@@ -148,6 +199,7 @@ final class FuelModule {
                 if (str.isEmpty() || strLoad.isEmpty()) {
                     showInbox(null, "Paperless ist noch nicht eingerichtet.", false);
                 } else {
+                    if(new FuelTags(db).id==0){showInbox(null,"Bitte zuerst den Fahrzeug-Tag wählen.",false);return;}
                     showInbox(null, "Belege werden geladen …", false);
                     new Thread(new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda12
                         @Override // Runnable
@@ -168,14 +220,15 @@ final class FuelModule {
             Store store = new Store(this.context);
             try {
                 final org.json.JSONArray jSONArray = new org.json.JSONArray();
+                FuelTags tags=new FuelTags(store);
                 boolean more = false;
                 for (int i2 = TEXT; i2 <= 10; i2 += TEXT) {
-                    org.json.JSONObject jSONObjectReceiptPage = HomeLabApi.receiptPage(str, str2, str3, i2);
+                    org.json.JSONObject jSONObjectReceiptPage = HomeLabApi.fuelPage(str,str2,str3,i2,tags.id);
                     org.json.JSONArray jSONArray2 = jSONObjectReceiptPage.getJSONArray("results");
                     for (int i3 = 0; i3 < jSONArray2.length(); i3 += TEXT) {
                         org.json.JSONObject jSONObject = jSONArray2.getJSONObject(i3);
                         long j = jSONObject.getLong("id");
-                        if (j > 0 && !store.hasReceipt(Long.toString(j))) {
+                        if (j > 0 && tags.accepts(jSONObject) && !store.hasReceipt(Long.toString(j))) {
                             jSONArray.put(jSONObject);
                         }
                     }
@@ -229,6 +282,7 @@ final class FuelModule {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offene Belege", -7872586);
         DriveUi driveUi = this.ui;
+        tagHint(linearLayoutCard,true);
         driveUi.add(linearLayoutCard, driveUi.text(str, 15, -4996399));
         this.ui.action(linearLayoutCard, "Belege aktualisieren", -7872586, new FuelModule$$ExternalSyntheticLambda0(this));
         DriveUi driveUi2 = this.ui;
@@ -319,6 +373,12 @@ final class FuelModule {
         String str;
         if (this.allowed.getAsBoolean()) {
             deactivate();
+            reviewVehicle=db.activeVehicle();
+            if(jSONObject!=null && !new FuelTags(db).accepts(jSONObject)){
+                activity.toast("Fahrzeug-Tags des Belegs prüfen");
+                inbox();
+                return;
+            }
             final String string = jSONObject == null ? "" : Long.toString(jSONObject.optLong("id"));
             if (jSONObject != null && (jSONObject.optLong("id") <= 0 || this.db.hasReceipt(string))) {
                 this.activity.toast("Beleg bereits übernommen oder ungültig");
@@ -440,7 +500,7 @@ final class FuelModule {
                     }
                 };
                 if (Math.abs(dRound - (dNumber * dNumber2)) > 0.03d) {
-                    new android.app.AlertDialog.Builder(this.activity).setTitle("Abweichender Belegbetrag").setMessage("Soll der eingegebene Belegbetrag gespeichert werden?").setNegativeButton("Korrigieren", (android.content.DialogInterface.OnClickListener) null).setPositiveButton("Speichern", new android.content.DialogInterface.OnClickListener() { // from class: FuelModule$$ExternalSyntheticLambda5
+                    new DriveDialog(this.activity).setTitle("Abweichender Belegbetrag").setMessage("Soll der eingegebene Belegbetrag gespeichert werden?").setNegativeButton("Korrigieren", (android.content.DialogInterface.OnClickListener) null).setPositiveButton("Speichern", new android.content.DialogInterface.OnClickListener() { // from class: FuelModule$$ExternalSyntheticLambda5
                         @Override // android.content.DialogInterface.OnClickListener
                         public final void onClick(android.content.DialogInterface dialogInterface, int i) {
                             runnable.run();
@@ -459,6 +519,7 @@ final class FuelModule {
     /* synthetic */ void m14lambda$review$12$atmlautnermorlidriveFuelModule(long j, double d, double d2, double d3, double d4, String str, boolean z, String str2) {
         if (this.allowed.getAsBoolean()) {
             try {
+                if(reviewVehicle!=db.activeVehicle()){activity.toast("Fahrzeug gewechselt. Beleg erneut prüfen.");open();return;}
                 this.activity.toast(this.db.fuel(j, d, d2, d3, d4, str, z, str2) ? "Tankvorgang gespeichert" : "Beleg bereits übernommen");
                 open();
             } catch (Exception unused) {
