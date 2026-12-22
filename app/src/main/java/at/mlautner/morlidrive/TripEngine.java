@@ -20,7 +20,7 @@ public final class TripEngine {
         previous=f;
         if(!active){
             if(f.kmh>=8){
-                if(candidate<0||!connected){candidate=f.mono;candidateFirst=f;candidateM=0;}
+                if(candidate<0 || !connected || d>Math.max(35,dt*85)){candidate=f.mono;candidateFirst=f;candidateM=0;}
                 else if(plausible)candidateM+=d;
                 if(f.mono-candidate>=START_MS){active=true;distanceM=candidateM;lastMoving=f.mono;return Event.START;}
             }else{candidate=-1;candidateM=0;candidateFirst=null;}

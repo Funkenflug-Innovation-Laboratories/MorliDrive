@@ -41,20 +41,42 @@ final class MapControls {
 
     static final class Drag {
         private float startX, startY;
-        private boolean dragging;
+        private boolean dragging, pinch, startedFollowing;
+        private Runnable pending;
 
-        boolean moved(View view, MotionEvent event) {
-            if (event.getActionMasked()==MotionEvent.ACTION_DOWN) {
+        boolean moved(View view,MotionEvent event){
+            touch(view,event,true,()->{},()->{});
+            return dragging && !pinch;
+        }
+
+        void touch(View view, MotionEvent event, boolean following, Runnable detach, Runnable restore) {
+            int action=event.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                if(pending!=null)view.removeCallbacks(pending);
                 startX=event.getX();
                 startY=event.getY();
-                dragging=false;
+                dragging=pinch=false;
+                startedFollowing=following;
+            }else if(event.getPointerCount()>1){
+                if(!pinch && startedFollowing && dragging)restore.run();
+                pinch=true;
             }
-            if (event.getActionMasked()!=MotionEvent.ACTION_MOVE) return false;
-            if (!dragging) {
+            if(pinch){
+                // Mapsforge can move the pivot until the zoom animation finishes.
+                if(startedFollowing && (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL)){
+                    restore.run();
+                    pending=restore;
+                    view.postDelayed(restore,350);
+                }
+                return;
+            }
+            if(action==MotionEvent.ACTION_MOVE && !dragging && startedFollowing){
                 int slop=android.view.ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
-                dragging=Math.hypot(event.getX()-startX,event.getY()-startY)>slop;
+                if(Math.hypot(event.getX()-startX,event.getY()-startY)>slop){
+                    dragging=true;
+                    detach.run();
+                }
             }
-            return dragging;
         }
     }
 

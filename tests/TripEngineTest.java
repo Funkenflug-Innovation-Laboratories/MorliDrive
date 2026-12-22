@@ -12,6 +12,13 @@ public class TripEngineTest {
     before=e.distanceM;e.accept(f(13000,x+.1,36,5));check(e.distanceM==before,"Reject implausible jump");
     for(int i=14;i<313;i++)e.accept(f(i*1000,x+.1,0,5));check(e.active,"Do not end at traffic light");
     check(e.accept(f(313000,x+.1,0,5))==TripEngine.Event.STOP,"Automatic stop after 5 minutes");
+    TripEngine jump=new TripEngine();
+    for(int i=0;i<15;i++){
+      double lon=x+.0001*i+(i>=5?.08:0);
+      check(jump.accept(f(i*1000,lon,36,4))==TripEngine.Event.NONE && !jump.active,"No early start after jump at second "+i);
+    }
+    check(jump.candidate==5000 && jump.candidateFirst.mono==5000,"Jump resets start time");
+    check(jump.accept(f(15000,x+.0815,36,4))==TripEngine.Event.START && jump.distanceM>70 && jump.distanceM<80,"Only new ten-second window counts");
     TripEngine gap=new TripEngine();gap.accept(f(0,x,40,5));gap.accept(f(20000,x+.002,40,5));check(!gap.active,"Gap resets start candidate");
     TripEngine e2=new TripEngine();for(int i=0;i<=10;i++)e2.accept(f(i*1000,x+i*.0001,36,5));before=e2.distanceM;e2.accept(f(100000,x+.01,36,5));check(e2.distanceM==before,"No distance invented through GPS gap");
   }

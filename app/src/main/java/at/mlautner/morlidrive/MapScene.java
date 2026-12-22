@@ -27,6 +27,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         configure();
     }
     private float rotation;
+    private boolean tracking;
     private Boolean pending;
     private final Runnable switchLight=()->{
         if (pending!=null) setNight(pending);
@@ -49,8 +50,21 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         LinearLayout box=ui.column();
         box.setPadding(ui.dp(16),ui.dp(8),ui.dp(16),ui.dp(16));
         box.setBackgroundColor(DriveUi.BACKGROUND);
-        AlertDialog dialog=new AlertDialog.Builder(context).setView(box).create();
+        ScrollView scroll=new ScrollView(context);
+        scroll.addView(box);
+        AlertDialog dialog=new AlertDialog.Builder(context).setView(scroll).create();
         ui.add(box,ui.title("Kartenansicht",20,DriveUi.TEXT));
+        ui.add(box,ui.text("Ausrichtung bei GPS-Nachführung",14,DriveUi.TEXT));
+        boolean north=p.getBoolean("northUp",false);
+        for(int i=0;i<2;i++){
+            boolean fixed=i==1;
+            String name=fixed ? "Pfeil dreht · Norden oben" : "Karte dreht · Fahrtrichtung oben";
+            ui.add(box,ui.button(name,DriveUi.GREEN,north==fixed,()->{
+                p.edit().putBoolean("northUp",fixed).apply();
+                dialog.dismiss();
+            }));
+        }
+        ui.add(box,ui.text("Beleuchtung",14,DriveUi.TEXT));
         String[] names={"Automatisch · Lichtsensor","Tag","Nacht"};
         for (int i=0;i<names.length;i++) {
             int mode=i;
@@ -94,6 +108,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         stopSensor();
         tilted=!selecting && prefs.getBoolean("tilt",true);
         arrow.pitch(tilted);
+        orient(tracking,tracking);
         if (buildings!=null) { buildings.raised=tilted; buildings.requestRedraw(); }
         requestLayout();
         int mode=prefs.getInt("mode",0);
@@ -161,7 +176,10 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     boolean orient(boolean follow,boolean located) {
         double bearing=DriveService.heading;
         boolean directional=follow && located && !selecting;
-        float degrees=directional && Double.isFinite(bearing) ? -(float)bearing : 0;
+        tracking=directional;
+        boolean north=prefs.getBoolean("northUp",false);
+        float degrees=-MapMode.course(directional && !north,bearing);
+        arrow.course(MapMode.course(directional && north,bearing));
         if (rotation!=degrees) {
             rotation=degrees;
             rotateMap();
@@ -183,7 +201,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom) {
         int w=right-left,h=bottom-top;
-        int cy=tilted ? Math.round(h*.60f) : h/2;
+        int cy=tilted && !prefs.getBoolean("northUp",false) ? Math.round(h*.60f) : h/2;
         int mh=map.getMeasuredHeight();
         map.layout(0,cy-mh/2,w,cy-mh/2+mh);
         map.setPivotX(w/2f);

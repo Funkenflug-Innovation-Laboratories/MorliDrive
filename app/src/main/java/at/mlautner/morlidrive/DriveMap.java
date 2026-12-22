@@ -60,7 +60,10 @@ final class DriveMap extends FrameLayout {
         addView(credit,new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START));
         MapControls.Drag drag = new MapControls.Drag();
         vector.setOnTouchListener((v,e)->{
-            if (drag.moved(v,e)) setFollow(false);
+            if(e.getPointerCount()>1)userZoom=true;
+            drag.touch(v,e,follow,()->setFollow(false),()->{
+                if(vector!=null && v.isAttachedToWindow())followGps();
+            });
             return false;
         });
         Paint blue = paint(0xffad43d2);

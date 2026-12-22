@@ -101,7 +101,18 @@ public final class NavigationActivity extends Activity {
         map.setBuiltInZoomControls(false);
         MapControls.Drag drag = new MapControls.Drag();
         map.setOnTouchListener((v,e)->{
-            if(drag.moved(v,e)){follow=false;centerButton.setSelected(false);scene.orient(false,false);position.setVisible(true);}
+            drag.touch(v,e,follow,()->{
+                follow=false;centerButton.setSelected(false);scene.orient(false,false);position.setVisible(true);
+            },()->{
+                if(picking || !v.isAttachedToWindow() || isFinishing() || isDestroyed())return;
+                follow=true;
+                centerButton.setSelected(true);
+                TripEngine.Fix here=fix();
+                if(here!=null){
+                    map.setCenter(new LatLong(here.lat,here.lon));
+                    position.setVisible(!scene.orient(true,true));
+                }
+            });
             return false;
         });
         map.setCenter(new LatLong(47.07,15.43));map.setZoomLevel((byte)13);

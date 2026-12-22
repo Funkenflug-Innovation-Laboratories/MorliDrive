@@ -2,6 +2,7 @@ package at.mlautner.morlidrive;
 
 /* JADX INFO: loaded from: classes.dex */
 public final class DriveService extends android.app.Service implements android.location.LocationListener {
+    private final MapMode.Course course = new MapMode.Course();
     static volatile double heading = Double.NaN;
     public static volatile boolean driving = false;
     public static volatile TripEngine.Fix latest = null;
@@ -120,7 +121,7 @@ public final class DriveService extends android.app.Service implements android.l
         if (latest == null || elapsedRealtimeNanos > latest.mono) {
             boolean reliable = location.hasBearing() &&
                     (!location.hasBearingAccuracy() || location.getBearingAccuracyDegrees()<=35);
-            heading = MapMode.bearing(latest,fix,reliable ? location.getBearing() : Double.NaN,heading);
+            heading = course.update(fix,reliable ? location.getBearing() : Double.NaN,heading);
             latest = fix;
             this.lastValid = android.os.SystemClock.elapsedRealtime();
             status = "GPS ±" + Math.round(fix.accuracy) + " m";

@@ -10,6 +10,14 @@ final class VehicleArrow extends View {
     private final Path path=new Path();
     private final float[] x=new float[10],y=new float[10];
     private boolean tilted;
+    private float heading,cos=1,sin;
+    void course(float degrees){
+        if(heading==degrees)return;
+        heading=degrees;
+        cos=(float)Math.cos(Math.toRadians(degrees));
+        sin=(float)Math.sin(Math.toRadians(degrees));
+        invalidate();
+    }
 
     VehicleArrow(Context context) {
         super(context);
@@ -20,11 +28,14 @@ final class VehicleArrow extends View {
     void pitch(boolean enabled){if(tilted!=enabled){tilted=enabled;invalidate();}}
 
     private void vertex(int i,float east,float forward,float up){
+        float across=east*cos+forward*sin;
+        forward=forward*cos-east*sin;
+        east=across;
         double pitch=tilted ? Math.toRadians(38) : 0;
         double depth=forward*Math.sin(pitch)-up*Math.cos(pitch);
         float k=(float)(155/(155+depth));
-        x[i]=32+east*k;
-        y[i]=(tilted?34:35)-(float)(forward*Math.cos(pitch)+up*Math.sin(pitch))*k;
+        x[i]=32+east*k*.91f;
+        y[i]=32-(float)(forward*Math.cos(pitch)+up*Math.sin(pitch))*k*.90f;
     }
 
     private void face(int color,int... corners){
@@ -55,9 +66,14 @@ final class VehicleArrow extends View {
             c.save();c.translate(1,3);
             face(0x65051629,0,1,2,3);c.drawPath(path,paint);rim(c,6,0x35051629);
             c.restore();
-            face(0xff713407,4,5,1,2,3,7);c.drawPath(path,paint);rim(c,5,0xff15263a);
-            face(0xff914012,1,2,6,5);c.drawPath(path,paint);
-            face(0xffbf5b15,2,3,7,6);c.drawPath(path,paint);
+            face(0xff713407,0,1,2,3);c.drawPath(path,paint);rim(c,4,0xff15263a);
+            for(int i=0;i<4;i++){
+                int j=(i+1)%4;
+                if(x[j]<x[i]){
+                    face(i%2==0?0xff914012:0xffbf5b15,i,j,j+4,i+4);
+                    c.drawPath(path,paint);
+                }
+            }
         }
         face(0xffed7612,4,5,6,7);
         rim(c,5,0xff122539);

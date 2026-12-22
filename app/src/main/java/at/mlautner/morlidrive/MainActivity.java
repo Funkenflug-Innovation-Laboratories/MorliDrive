@@ -545,7 +545,7 @@ public final class MainActivity extends android.app.Activity {
             android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offline-Karten", BLUE);
             DriveUi driveUi = this.ui;
             ui.action(linearLayoutCard,"Tempolimit und Warnton",DriveUi.AMBER,()->SpeedWarning.settings(this));
-            ui.action(linearLayoutCard,"Kartenansicht · Tag, Nacht, Perspektive",BLUE,()->MapScene.options(this));
+            ui.action(linearLayoutCard,"Kartenansicht und Ausrichtung",BLUE,()->MapScene.options(this));
             ui.action(linearLayoutCard, "Kartenmanager öffnen", BLUE, ()->startActivity(new Intent(this,NavigationActivity.class).putExtra("catalog",true)));
             if (new MapPacks(this).files(".map").length>0) {
                 str = "Cockpit und Navi verwenden dieselben Offline-Karten. Die Raster-Einstellungen gelten nur als Ersatz, falls keine Navi-Karte lesbar ist.";

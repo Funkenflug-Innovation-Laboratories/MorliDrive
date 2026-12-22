@@ -7,6 +7,27 @@ final class MapMode {
         return dark ? lux < 95 : lux <= 35;
     }
 
+    static float course(boolean tracking,double bearing) {
+        return tracking && Double.isFinite(bearing) ? (float)bearing : 0;
+    }
+
+    // Keep an anchor across short fixes until the displacement exceeds GPS noise.
+    static final class Course {
+        private TripEngine.Fix anchor;
+        double update(TripEngine.Fix f,double gps,double last) {
+            if(f.kmh<5 || f.accuracy>25){anchor=null;return last;}
+            if(anchor!=null){
+                long dt=f.mono-anchor.mono;
+                if(dt<=0 || dt>TripEngine.MAX_GAP_MS ||
+                        TripEngine.meters(anchor,f)>Math.max(35,dt*.085)) anchor=null;
+            }
+            double result=bearing(anchor,f,gps,last);
+            if(anchor==null || Double.isFinite(gps) || TripEngine.meters(anchor,f)>=
+                    Math.max(6,Math.max(f.accuracy,anchor.accuracy))) anchor=f;
+            return result;
+        }
+    }
+
     static double bearing(TripEngine.Fix previous, TripEngine.Fix fix, double gps, double last) {
         if (fix.kmh<5 || fix.accuracy>25) return last;
         double raw = gps;

@@ -29,4 +29,20 @@ public class MapModeTest {
         assertFalse(MapMode.desired(false,60));
         assertFalse(MapMode.desired(true,110));
     }
+
+    @Test public void slowMovementBuildsCourseWithoutBearing(){
+        MapMode.Course c=new MapMode.Course();
+        assertTrue(Double.isNaN(c.update(point(0,15,8),Double.NaN,Double.NaN)));
+        assertTrue(Double.isNaN(c.update(point(1000,15.00003,8),Double.NaN,Double.NaN)));
+        assertTrue(Double.isNaN(c.update(point(2000,15.00006,8),Double.NaN,Double.NaN)));
+        assertEquals(90,c.update(point(3000,15.00009,8),Double.NaN,Double.NaN),.1);
+        assertEquals(90,c.update(point(4000,14,8),Double.NaN,90),0);
+        assertEquals(90,c.update(point(5000,14,0),180,90),0);
+    }
+
+    @Test public void noRotationWithoutTrackingOrCourse(){
+        assertEquals(0,MapMode.course(false,155),0);
+        assertEquals(0,MapMode.course(true,Double.NaN),0);
+        assertEquals(215,MapMode.course(true,215),0);
+    }
 }
