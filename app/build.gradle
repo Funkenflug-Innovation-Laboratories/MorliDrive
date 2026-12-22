@@ -1,0 +1,80 @@
+plugins { id 'com.android.application' }
+
+def releaseKeystore = providers.environmentVariable('MORLI_RELEASE_KEYSTORE')
+def releasePassword = providers.environmentVariable('MORLI_RELEASE_STORE_PASSWORD')
+
+android {
+    namespace 'at.mlautner.morlidrive'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'at.mlautner.morlidrive'
+        minSdk 26
+        targetSdk 35
+        versionCode 9
+        versionName '0.8.0'
+        testInstrumentationRunner 'at.mlautner.morlidrive.SmokeInstrumentation'
+    }
+    signingConfigs {
+        if (releaseKeystore.isPresent() && releasePassword.isPresent()) {
+            release {
+                storeFile file(releaseKeystore.get())
+                storeType 'PKCS12'
+                storePassword releasePassword.get()
+                keyAlias 'morlidrive'
+                keyPassword releasePassword.get()
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.recovered'
+            versionNameSuffix '-lab'
+        }
+        release {
+            if (signingConfigs.findByName('release') != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+def hostTestClasses = layout.buildDirectory.dir('host-test-classes')
+def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
+    source fileTree('src/main/java') {
+        include '**/TripEngine.java', '**/ObdCodec.java', '**/ReceiptParser.java'
+    }
+    source fileTree('../tests') { include '*.java' }
+    classpath = files()
+    destinationDirectory = hostTestClasses
+    options.release = 8
+}
+
+def hostTests = tasks.register('hostTests') {
+    group = 'verification'
+    description = 'Runs the existing trip, OBD and receipt tests.'
+}
+['TripEngineTest', 'ObdCodecTest', 'ReceiptParserTest'].each { testClass ->
+    def runTest = tasks.register("run${testClass}", JavaExec) {
+        dependsOn compileHostTests
+        classpath = files(hostTestClasses)
+        mainClass = testClass
+    }
+    hostTests.configure { dependsOn runTest }
+}
+tasks.named('check') { dependsOn hostTests }
+
+
+
+dependencies {
+    implementation files('libs/brouter.jar')
+    implementation 'org.mapsforge:mapsforge-map-android:0.25.0'
+    implementation 'org.mapsforge:mapsforge-map-reader:0.25.0'
+    implementation 'org.mapsforge:mapsforge-themes:0.25.0'
+    implementation 'com.caverock:androidsvg:1.4'
+}
