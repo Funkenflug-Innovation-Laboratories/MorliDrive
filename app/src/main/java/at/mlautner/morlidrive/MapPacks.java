@@ -1,0 +1,126 @@
+package at.mlautner.morlidrive;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import org.mapsforge.map.reader.MapFile;
+import org.mapsforge.core.model.BoundingBox;
+import org.mapsforge.core.model.LatLong;
+import java.io.*;
+import java.net.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.regex.*;
+
+final class MapPacks {
+    static final String MAP="https://download.mapsforge.org/maps/v5/";
+    static final String POI="https://download.mapsforge.org/pois/";
+    static final String ROAD="https://brouter.de/brouter/segments4/";
+    final File root;
+    MapPacks(Context context){
+        root=new File(context.getFilesDir(),"navigation");
+        root.mkdirs();
+    }
+    void profiles(Context context) throws IOException {
+        for(String name:new String[]{"car-vario.brf","lookups.dat"}){
+            try(InputStream in=context.getAssets().open(name)){
+                Files.copy(in,new File(root,name).toPath(),StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+    }
+    File[] files(String ext){
+        File[] a=root.listFiles((d,n)->n.endsWith(ext));
+        return a==null?new File[0]:a;
+    }
+    static List<String> catalog(String folder) throws IOException {
+        List<String> list=new ArrayList<>();
+        HttpURLConnection c=open(MAP+folder);
+        try(BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()))){
+            Pattern p=Pattern.compile("href=\"([a-zA-Z0-9_-]+(?:/|\\.map))\"");
+            for(String line;(line=r.readLine())!=null;){
+                Matcher m=p.matcher(line);
+                while(m.find())list.add(m.group(1));
+            }
+        }finally{c.disconnect();}
+        Collections.sort(list);
+        return list;
+    }
+    static HttpURLConnection open(String url)throws IOException{
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        c.setRequestProperty("User-Agent","MorliDrive/0.8 Android");
+        c.setConnectTimeout(20000); c.setReadTimeout(60000);
+        c.setRequestProperty("Accept-Encoding","identity");
+        c.setInstanceFollowRedirects(false);
+        return c;
+    }
+    static volatile String progress="";
+    static volatile boolean cancel;
+    private void download(String url,String name)throws IOException{
+        File dst=new File(root,name);
+        if(dst.isFile())return;
+        if(cancel)throw new IOException("Abgebrochen");
+        File tmp=new File(root,name+".part");
+        progress=name+" · Verbinde …";
+        HttpURLConnection c=open(url);
+        try{
+            int code=c.getResponseCode();
+            if(code!=200)throw new IOException(name+" · HTTP "+code);
+            long size=c.getContentLengthLong(), total=0;
+            if(size>0 && size+64000000L>root.getUsableSpace()) throw new IOException("Speicherplatz fehlt");
+            try(InputStream in=c.getInputStream();FileOutputStream out=new FileOutputStream(tmp)){
+                byte[] buf=new byte[131072];
+                for(int n;(n=in.read(buf))!=-1;){
+                    if(cancel) throw new IOException("Abgebrochen");
+                    out.write(buf,0,n); total+=n;
+                    progress=name+" · "+total/1048576+" MB"+(size>0?" / "+size/1048576+" MB":"");
+                }
+            }
+            if(total<256 || size>0 && size!=total)throw new IOException("Download unvollständig");
+            progress=name+" · Prüfung …";
+            if(name.endsWith(".map"))new MapFile(tmp).close();
+            else if(name.endsWith(".poi")){
+                try(SQLiteDatabase db=read(tmp);Cursor q=db.rawQuery("SELECT data,lat,lon FROM poi_data JOIN poi_index USING(id) LIMIT 1",null)){q.moveToFirst();}
+            }else if(btools.mapaccess.PhysicalFile.checkVersionIntegrity(tmp)<0)throw new IOException("Straßennetz ungültig");
+            Files.move(tmp.toPath(),dst.toPath(),StandardCopyOption.ATOMIC_MOVE);
+        }finally{c.disconnect();Files.deleteIfExists(tmp.toPath());}
+    }
+    void install(String path)throws IOException{
+        String name=path.replace('/','_');
+        download(MAP+path,name);
+        MapFile map=new MapFile(new File(root,name));
+        BoundingBox b=map.boundingBox();map.close();
+        Set<String> roads=new LinkedHashSet<>();
+        for(int x=(int)Math.floor(b.minLongitude/5);x<=Math.floor(b.maxLongitude/5);x++)
+            for(int y=(int)Math.floor(b.minLatitude/5);y<=Math.floor(b.maxLatitude/5);y++)
+                roads.add(LocalRoute.cell(y*5,x*5));
+        String warning="";
+        for(String s:roads){
+            try{download(ROAD+s,s);}
+            catch(IOException e){if(!e.getMessage().endsWith("404"))throw e;warning=" · Lücken im Straßennetz";}
+        }
+        try{download(POI+path.replace(".map",".poi"),name.replace(".map",".poi"));}
+        catch(IOException e){if(cancel)throw e;warning+=" · Suchdaten fehlen";}
+        progress="Installiert · "+name+warning;
+    }
+    static SQLiteDatabase read(File file){
+        return SQLiteDatabase.openDatabase(file.getPath(),null,SQLiteDatabase.OPEN_READONLY|SQLiteDatabase.NO_LOCALIZED_COLLATORS);
+    }
+    Map<String,LatLong> search(String term){
+        Map<String,LatLong> hits=new LinkedHashMap<>();
+        for(File f:files(".poi")){
+            try(SQLiteDatabase db=read(f);Cursor q=db.rawQuery("SELECT lat,lon,data FROM poi_data JOIN poi_index USING(id) WHERE instr(lower(data),?)>0 LIMIT 100",new String[]{term.toLowerCase(Locale.ROOT)})){
+                while(q.moveToNext() && hits.size()<24){
+                    String title="",place="";
+                    for(String part:q.getString(2).split("\r")){
+                        if(part.startsWith("name="))title=part.substring(5);
+                        if(part.startsWith("addr:city="))place=" · "+part.substring(10);
+                        if(part.startsWith("place="))place=" · "+part.substring(6);
+                    }
+                    if(!title.isEmpty())hits.put(title+place+String.format(Locale.ROOT," · %.3f, %.3f",q.getDouble(0),q.getDouble(1)),new LatLong(q.getDouble(0),q.getDouble(1)));
+                }
+            }
+        }
+        return hits;
+    }
+}

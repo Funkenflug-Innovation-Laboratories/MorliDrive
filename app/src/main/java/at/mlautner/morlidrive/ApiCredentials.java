@@ -21,5 +21,9 @@ final class ApiCredentials {
     private android.content.SharedPreferences prefs(){return context.getSharedPreferences(preferenceName,Context.MODE_PRIVATE);}
     void save(String server,String token)throws Exception{Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key(true));c.updateAAD(server.getBytes(StandardCharsets.UTF_8));byte[] enc=c.doFinal(token.getBytes(StandardCharsets.UTF_8));if(!prefs().edit().putString("iv",Base64.encodeToString(c.getIV(),Base64.NO_WRAP)).putString("cipher",Base64.encodeToString(enc,Base64.NO_WRAP)).commit())throw new IllegalStateException("Speichern fehlgeschlagen");}
     String load(String server)throws Exception{String iv=prefs().getString("iv",null),enc=prefs().getString("cipher",null);if(iv==null||enc==null)return "";Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(false),new GCMParameterSpec(128,Base64.decode(iv,Base64.NO_WRAP)));c.updateAAD(server.getBytes(StandardCharsets.UTF_8));return new String(c.doFinal(Base64.decode(enc,Base64.NO_WRAP)),StandardCharsets.UTF_8);}
+    String status(String server){
+        try {return load(server).isEmpty() ? "Noch kein Schlüssel gespeichert" : "Gespeichert · leer lassen zum Beibehalten";}
+        catch(Exception e){return "Schlüssel nicht lesbar – Serveradresse prüfen";}
+    }
     void clear(){prefs().edit().clear().apply();}
 }

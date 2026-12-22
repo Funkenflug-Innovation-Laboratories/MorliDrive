@@ -8,7 +8,7 @@ fi
 
 apk=app/build/outputs/apk/debug/app-debug.apk
 test_apk=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-app=at.mlautner.morlidrive.debug
+app=at.mlautner.morlidrive.recovered
 runner="$app.test/at.mlautner.morlidrive.SmokeInstrumentation"
 
 run_phase() {

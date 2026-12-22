@@ -11,8 +11,8 @@ android {
         applicationId 'at.mlautner.morlidrive'
         minSdk 26
         targetSdk 35
-        versionCode 7
-        versionName '0.6.0'
+        versionCode 10
+        versionName '0.8.5'
         testInstrumentationRunner 'at.mlautner.morlidrive.SmokeInstrumentation'
     }
     signingConfigs {
@@ -28,8 +28,8 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix '.debug'
-            versionNameSuffix '-debug'
+            applicationIdSuffix '.recovered'
+            versionNameSuffix '-lab'
         }
         release {
             if (signingConfigs.findByName('release') != null) {
@@ -47,7 +47,7 @@ tasks.withType(JavaCompile).configureEach {
 def hostTestClasses = layout.buildDirectory.dir('host-test-classes')
 def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
     source fileTree('src/main/java') {
-        include '**/TripEngine.java', '**/ObdCodec.java', '**/ReceiptParser.java'
+        include '**/LiveData.java', '**/TripEngine.java', '**/ObdCodec.java', '**/ReceiptParser.java'
     }
     source fileTree('../tests') { include '*.java' }
     classpath = files()
@@ -59,7 +59,7 @@ def hostTests = tasks.register('hostTests') {
     group = 'verification'
     description = 'Runs the existing trip, OBD and receipt tests.'
 }
-['TripEngineTest', 'ObdCodecTest', 'ReceiptParserTest'].each { testClass ->
+['LiveDataTest', 'TripEngineTest', 'ObdCodecTest', 'ReceiptParserTest'].each { testClass ->
     def runTest = tasks.register("run${testClass}", JavaExec) {
         dependsOn compileHostTests
         classpath = files(hostTestClasses)
@@ -68,3 +68,13 @@ def hostTests = tasks.register('hostTests') {
     hostTests.configure { dependsOn runTest }
 }
 tasks.named('check') { dependsOn hostTests }
+
+
+
+dependencies {
+    implementation files('libs/brouter.jar')
+    implementation 'org.mapsforge:mapsforge-map-android:0.25.0'
+    implementation 'org.mapsforge:mapsforge-map-reader:0.25.0'
+    implementation 'org.mapsforge:mapsforge-themes:0.25.0'
+    implementation 'com.caverock:androidsvg:1.4'
+}

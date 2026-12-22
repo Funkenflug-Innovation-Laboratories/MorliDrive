@@ -1,3 +1,63 @@
+# Morli Drive 0.8.5 Lab
+
+Die Lab-Version basiert auf der rekonstruierten 0.7.0. Der Paketname at.mlautner.morlidrive.recovered bleibt für Lab-Updates gleich. Original und Lab verwenden getrennte Daten und Schlüssel. Für Updates über die Original-App braucht es den ursprünglichen Release-Schlüssel. Die aktuelle Lab-APK ist für Einzeltests vorgesehen.
+
+## Fahrzeugdaten in 0.8.5
+
+Unter „Fahrzeug“ stehen „Meine Anzeigen“ und „Live-Sensoren“ zur Wahl. Die zweite Ansicht zeigt die im unterstützten Katalog gemeldeten Sensoren. Fehlt die Liste des Steuergeräts, erscheint der Katalog mit Platzhaltern. Nur im geöffneten Sensorbereich fragt die App pro Runde bis zu drei weitere gemeldete Werte ab. Zahlenkacheln zeigen einen Verlauf. Minima und Maxima beziehen sich auf die letzten 60 Sekunden der Anzeige. Die App speichert diese Messreihe nicht dauerhaft.
+
+Die bestehende Kachelauswahl bleibt erhalten. Ohne eigene Auswahl werden jetzt zehn Anzeigen geladen. Im Stand mit gültigem GPS öffnet „Anpassen“ die Anordnung der eigenen Anzeigen. Der Test mit dem Golf betraf die OBD-Verbindung in der 0.8.0-Basis. Die neue Anzeige muss im Fahrzeug noch erprobt werden.
+
+## Auf dem Galaxy A71 testen
+
+1. Im Stand den genauen Standort und bei der OBD-Einrichtung den Zugriff auf Geräte in der Nähe erlauben. Im Fahrbereich „Navi“ öffnen.
+2. Unter „Karten“ Österreich oder über „Weltweit“ einzelne Regionen laden. Die App während des Downloads offen lassen. Die bereits auf das A71 übertragenen fünf Österreich-Dateien belegen zusammen rund 1,34 GB. Das Navi nutzt eigene Vektorkarten. Die kleinere Cockpitkarte verwendet weiterhin das bisherige Rasterformat.
+3. Über „Ziel“ nach einem Ort oder POI suchen, Koordinaten eingeben oder die Kartenmitte wählen. Das Fadenkreuz unten rechts aktiviert die GPS-Verfolgung wieder. Die Sprachansagen setzen eine lokale deutsche Android-Stimme voraus. Nur das Autoprofil ist integriert. Es gibt keine vollständige Hausnummernsuche. Die Navigation ist für die Nutzung im Vordergrund ausgelegt.
+4. Unter Einstellungen im Bereich OBD „Android-Vlink“ wählen. Für die Kopplung des Vgate iCar Pro 2S nennt der Hersteller die PIN 1234. Der manuelle Test funktioniert fünf Minuten ohne externe Stromversorgung. Der automatische Betrieb bleibt an den Ladestrom gekoppelt.
+5. Die Einstellungen zeigen gespeicherte Paperless- und Dawarich-Schlüssel als Hinweis. Bei unveränderter Serveradresse bleibt ein leeres Eingabefeld beim Speichern folgenlos. App-Daten nicht löschen oder deinstallieren, wenn die Schlüssel erhalten bleiben sollen.
+
+## Build und Tests
+
+JDK 17, Gradle 8.9, Android SDK 35 mit Build Tools 35.0.0. Im Projektordner ausführen.
+
+    gradle :app:hostTests :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+    node tests/profiles.cjs
+
+In 0.8.0 auf dem Galaxy A71 mit Android 13 geprüft wurden das Update der Lab-App mit zwei separaten Testschlüsseln, der Start des Navis, die Zentrierung mit einem simulierten GPS-Punkt, die Suche nach Graz sowie eine lokale Autoroute durch Graz. Für die Phase navi müssen die Österreich-Dateien installiert sein. Android Lint meldete 0 Fehler und 37 Warnungen. Offen bleiben reale Fahrtests, Bluetooth-Verbindung zum Fahrzeug, Sprachansagen im Betrieb, direkte Paketdownloads in der App und die Anbindung an die privaten Server. Die älteren Emulatorprüfungen, TEST-RESULTS.txt und ältere Dokumente beziehen sich auf frühere Versionen.
+
+## Karten und Bibliotheken
+
+- Mapsforge 0.25.0 für Vektorkarten. Daten von https://download.mapsforge.org/ und https://brouter.de/brouter/segments4/ auf Grundlage von OpenStreetMap. © OpenStreetMap-Mitwirkende, ODbL, https://www.openstreetmap.org/copyright
+- BRouter https://github.com/abrensch/brouter/tree/ddceb13809a78ed8e0305f6ccf7b9dfa9bef2b68 unter MIT-Lizenz. Die Datei app/libs/brouter.jar enthält die Java-Module core, util, codec, expressions und mapaccess, kompiliert mit javac --release 11. Profil, Lookup-Tabelle und Lizenz liegen unter app/src/main/assets.
+- Die Karten werden separat abgelegt. Quellarchiv und APK enthalten keine Karten oder persönlichen Zugangsdaten.
+
+---
+
+## Historische Basis
+# Morli Drive 0.7 Lab
+
+Diese Arbeitskopie rekonstruiert die APK 0.7.0 (Version 8) mit JADX 1.5.7. Sie enthält zusätzlich die neue OBD-Diagnose mit fahrzeugspezifischer Adapterwahl. Die Debug-App verwendet at.mlautner.morlidrive.recovered und hat einen eigenen, zunächst leeren Datenspeicher.
+
+## Herkunft
+
+- SHA-256 der Eingabe: E537B6D9489BE5B44BB6E43ABA3BB22B39BEF128DDD1A2A52FF997D23073F1A4
+- Die APK nennt Git-Revision 34b0a6c31f5686888114cad36e4a711bf95246d0. GitHub konnte diesen Stand nicht liefern.
+- Build, Manifest, Ressourcen, Tests, ApiCredentials, DriveUi, ObdCodec, ReceiptParser und TripEngine stammen aus der Basis 18cfdfe. ObdClient enthält lokale Diagnoseänderungen. Die übrigen App-Klassen wurden aus der APK rekonstruiert. Repariert wurden unter anderem Callbacks, Fehlerbehandlung, Kartenimport, Netzwerkzugriffe und Android-Konstanten.
+- Die Quelltexte enthalten noch automatisch erzeugte Namen. Funktionsgleichheit mit der Original-App ist nicht belegt.
+
+## Bauen und prüfen
+
+Mit JDK 17, Gradle 8.9, Android SDK 35 und Build Tools 35.0.0 im Projektordner ausführen:
+
+    gradle :app:hostTests :app:assembleDebug :app:lintDebug
+    node tests/profiles.cjs
+
+Der zweite Befehl nutzt Node 24 und SQLite im Speicher. Er prüft SQL aus Store.java mit synthetischen Daten. Die 59 Host-Prüfungen betreffen Fahrterkennung, OBD-Codec und Belege. Android Lint meldete 0 Fehler und 13 Warnungen. Die neue APK wurde noch nicht auf einem Gerät getestet.
+
+Vor einem Release Fahrzeugwechsel, Neustart, Kartenvollbild, MBTiles-Import, OBD im Stand, WebDAV mit einer separaten Testdatei und Dawarich mit Testdaten prüfen. Die Migration auf dem Gerät mit einer Kopie von Testdaten prüfen. Keine Release-Installation über vorhandene Nutzerdaten. Die ältere Dokumentation, die Emulatorprüfungen und TEST-RESULTS.txt beziehen sich auf die 0.6-Basis.
+
+---
+
 # Morli Drive v0.6.0 – Funkenflug Innovation Labs
 
 Native Android Java application (minSdk 26 / Android 8.0, target and compile SDK 35) with portrait and landscape layouts. The Galaxy Tab A6 family includes devices with different Android versions. See the installation guide for the SM-T580 and SM-T280. Runs on ARM32 and ARM64 without Google Play Services. An in-place upgrade retains SQLite data when the application ID and signing key match. The database schema remains at version 1 and dashboard preferences use the existing config table.

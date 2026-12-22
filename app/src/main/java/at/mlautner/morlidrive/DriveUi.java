@@ -18,11 +18,11 @@ import android.widget.TextView;
 
 final class DriveUi {
     static final int BACKGROUND = 0xff101720;
-    static final int SURFACE = 0xff1a2532;
-    static final int BORDER = 0xff344454;
+    static final int SURFACE = 0xff172536;
+    static final int BORDER = 0xff2b4155;
     static final int TEXT = 0xffeff5fc;
     static final int MUTED = 0xffb3c2d1;
-    static final int BLUE = 0xff83c5ff;
+    static final int BLUE = 0xff69cfff;
     static final int GREEN = 0xff87dfb6;
     static final int VIOLET = 0xffc7b5ff;
     static final int AMBER = 0xffffcc83;
@@ -81,9 +81,10 @@ final class DriveUi {
                 | ((Color.green(tint) * 4 + Color.green(accent)) / 5 << 8)
                 | (Color.blue(tint) * 4 + Color.blue(accent)) / 5;
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x35ffffff),
-                panel(fill, 12, selected ? accent : BORDER), null));
+                panel(selected ? accent : fill, 14, selected ? accent : BORDER), null));
         button.setText(text);
-        button.setTextColor(accent);
+        button.setTextColor(selected ? 0xff0b1c2a : accent);
+        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setTextSize(15);
         button.setAllCaps(false);
         button.setSingleLine(true);

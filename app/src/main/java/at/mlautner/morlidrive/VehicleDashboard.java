@@ -1,28 +1,585 @@
 package at.mlautner.morlidrive;
-import android.app.*;import android.graphics.*;import android.view.*;import android.widget.*;import android.os.*;import org.json.*;import java.util.*;
-/** Local dashboard configuration. No arbitrary OBD commands or write access. */
+
+/* JADX INFO: loaded from: classes.dex */
 final class VehicleDashboard {
-    static final int GPS=-1,TRIP=-2,ODO=-3,CONSUMPTION=-4;static final int BG=0xff101820,PANEL=0xff1d2b37,BLUE=0xff62b4ff,TEXT=0xffeef4fa,MUTED=0xffaebfce;
-    static final class Tile {int id;boolean wide,gauge;Tile(int i,boolean w,boolean g){id=i;wide=w;gauge=g;}}
-    private final MainActivity activity;private final Store store;private final Runnable back;private final ArrayList<Tile> tiles=new ArrayList<>();private final ArrayList<Meter> meters=new ArrayList<>();private LinearLayout root,grid;private TextView status;private int columns=3;
-    VehicleDashboard(MainActivity a,Store s,Runnable b){activity=a;store=s;back=b;load();}
-    private int dp(int n){return Math.round(n*activity.getResources().getDisplayMetrics().density);}
-    private LinearLayout box(boolean v){LinearLayout l=new LinearLayout(activity);l.setOrientation(v ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);return l;}
-    private TextView text(String t,int size,int color){TextView v=new TextView(activity);v.setText(t);v.setTextSize(size);v.setTextColor(color);v.setGravity(Gravity.CENTER);return v;}
-    private Button btn(String t,Runnable r){Button b=new Button(activity);b.setText(t);b.setAllCaps(false);b.setTextColor(TEXT);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(PANEL));b.setOnClickListener(v->r.run());return b;}
-    private void load(){try{columns=Math.max(2,Math.min(4,Integer.parseInt(store.get("vehicle_columns","3"))));JSONArray a=new JSONArray(store.get("vehicle_tiles","[]"));Set<Integer> seen=new HashSet<>();for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i);int id=j.getInt("id");if(valid(id)&&seen.add(id))tiles.add(new Tile(id,j.optBoolean("wide"),j.optBoolean("gauge")));}}catch(Exception ignored){}if(tiles.isEmpty()){for(int id:new int[]{GPS,0x0C,0x05,0x42,0x2F,0x04,TRIP,ODO})tiles.add(new Tile(id,false,id==GPS||id==0x0C));}request();}
-    private boolean valid(int id){return (id>=CONSUMPTION&&id<=GPS)||ObdCodec.find(id)!=null;}
-    private void request(){Set<Integer> ids=new LinkedHashSet<>();for(Tile t:tiles){if(t.id>0)ids.add(t.id);if(t.id==CONSUMPTION){ids.add(0x0D);ids.add(0x5E);}}ObdClient.requested=Collections.unmodifiableSet(ids);}
-    private void save(){JSONArray a=new JSONArray();for(Tile t:tiles)try{a.put(new JSONObject().put("id",t.id).put("wide",t.wide).put("gauge",t.gauge));}catch(JSONException ignored){}store.set("vehicle_columns",Integer.toString(columns));store.set("vehicle_tiles",a.toString());request();}
-    View create(){root=box(true);root.setBackgroundColor(BG);LinearLayout bar=box(false);bar.addView(btn("‹ Cockpit",back));status=text("Fahrzeugdaten",16,TEXT);bar.addView(status,new LinearLayout.LayoutParams(0,-1,1));bar.addView(btn("Bearbeiten",this::edit));root.addView(bar,new LinearLayout.LayoutParams(-1,dp(52)));ScrollView sc=new ScrollView(activity);grid=box(true);sc.addView(grid);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));rebuild();return root;}
-    private void rebuild(){if(grid==null)return;grid.removeAllViews();meters.clear();LinearLayout row=null;int used=0;for(Tile t:tiles){int span=t.wide?columns:1;if(row==null||used+span>columns){if(row!=null&&used<columns)row.addView(new View(activity),new LinearLayout.LayoutParams(0,1,columns-used));row=box(false);grid.addView(row,new LinearLayout.LayoutParams(-1,dp(155)));used=0;}Meter m=new Meter(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,span);lp.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(m,lp);meters.add(m);used+=span;}if(row!=null&&used<columns)row.addView(new View(activity),new LinearLayout.LayoutParams(0,1,columns-used));update();}
-    private boolean canEdit(){TripEngine.Fix f=DriveService.latest;boolean stationary=f!=null&&SystemClock.elapsedRealtime()-f.mono<=10000&&f.kmh<3;if(!stationary)Toast.makeText(activity,"Bearbeiten nur im Stand mit gültigem GPS",Toast.LENGTH_SHORT).show();return stationary;}
-    private void edit(){if(!canEdit())return;LinearLayout l=box(true);l.addView(btn("+ Messwert hinzufügen",this::choose));l.addView(btn("Spalten: "+columns,()->{if(!canEdit())return;new AlertDialog.Builder(activity).setTitle("Spaltenzahl").setItems(new String[]{"2","3","4"},(d,i)->{if(!canEdit())return;columns=i+2;save();rebuild();}).show();}));for(Tile t:new ArrayList<>(tiles)){Button b=btn(name(t.id)+"  •  "+(t.wide?"Breit":"Kompakt")+" / "+(t.gauge?"Tacho":"Zahl"),()->tileOptions(t));l.addView(b);}ScrollView sc=new ScrollView(activity);sc.addView(l);AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Dashboard bearbeiten – Stand").setView(sc).setPositiveButton("Fertig",null).create();dialog.show();for(int i=0;i<l.getChildCount();i++){View v=l.getChildAt(i);final int index=i;v.setOnClickListener(x->{dialog.dismiss();if(index==0)choose();else if(index==1){if(!canEdit())return;new AlertDialog.Builder(activity).setTitle("Spaltenzahl").setItems(new String[]{"2","3","4"},(d,n)->{if(!canEdit())return;columns=n+2;save();rebuild();edit();}).show();}else if(index-2<tiles.size())tileOptions(tiles.get(index-2));});}}
-    private void choose(){if(!canEdit())return;List<Integer> ids=new ArrayList<>();for(int id:new int[]{GPS,TRIP,ODO,CONSUMPTION})ids.add(id);for(ObdCodec.Signal s:ObdCodec.SIGNALS)ids.add(s.pid);for(Tile t:tiles)ids.remove(Integer.valueOf(t.id));Set<Integer> supported=ObdClient.supported;String[] names=new String[ids.size()];for(int i=0;i<ids.size();i++){int id=ids.get(i);names[i]=name(id)+(id<0?"":supported==null?" · noch ungeprüft":supported.contains(id)?" · unterstützt":" · nicht gemeldet");}new AlertDialog.Builder(activity).setTitle("Messwert hinzufügen").setItems(names,(d,i)->{if(!canEdit())return;tiles.add(new Tile(ids.get(i),false,false));save();rebuild();edit();}).setNegativeButton("Zurück",(d,w)->edit()).show();}
-    private void tileOptions(Tile t){if(!canEdit())return;new AlertDialog.Builder(activity).setTitle(name(t.id)).setItems(new String[]{"Nach vorne verschieben","Nach hinten verschieben","Kompakt / ganze Zeile","Zahl / Tacho","Entfernen"},(d,i)->{if(!canEdit())return;int n=tiles.indexOf(t);if(n<0)return;if(i==0&&n>0)Collections.swap(tiles,n,n-1);if(i==1&&n<tiles.size()-1)Collections.swap(tiles,n,n+1);if(i==2)t.wide=!t.wide;if(i==3)t.gauge=!t.gauge;if(i==4&&tiles.size()>1)tiles.remove(t);save();rebuild();edit();}).setNegativeButton("Zurück",(d,w)->edit()).show();}
-    void update(){if(status==null)return;status.setText("Fahrzeugdaten · "+ObdClient.status);for(Meter m:meters)m.invalidate();}
-    private String name(int id){switch(id){case GPS:return "GPS-Geschwindigkeit";case TRIP:return "Fahrtstrecke";case ODO:return "GPS-Kilometerstand";case CONSUMPTION:return "Momentanverbrauch (berechnet)";default:return ObdCodec.find(id).name;}}
-    private String unit(int id){switch(id){case GPS:return "km/h";case TRIP:case ODO:return "km";case CONSUMPTION:return "l/100 km";default:return ObdCodec.find(id).unit;}}
-    private double value(int id){TripEngine.Fix f=DriveService.latest;ObdClient.Snapshot o=ObdClient.latest;switch(id){case GPS:return f!=null&&SystemClock.elapsedRealtime()-f.mono<=10000?f.kmh:Double.NaN;case TRIP:return DriveService.tripMeters/1000;case ODO:return store.calibrated()?store.odo():Double.NaN;case CONSUMPTION:if(o==null)return Double.NaN;double v=o.get(0x0D),rate=o.get(0x5E);return v>=5?rate*100/v:Double.NaN;default:return o==null?Double.NaN:o.get(id);}}
-    private final class Meter extends View {final Tile t;final Paint p=new Paint(3);Meter(Tile tile){super(activity);t=tile;setBackgroundColor(PANEL);setOnLongClickListener(v->{tileOptions(t);return true;});}private void line(Canvas c,String s,float y,int size,int color){p.setColor(color);p.setTextAlign(Paint.Align.CENTER);float font=dp(size);p.setTextSize(font);while(p.measureText(s)>getWidth()-dp(12)&&font>dp(8)){font-=1;p.setTextSize(font);}c.drawText(s,getWidth()/2f,y,p);}protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight();double v=value(t.id);line(c,name(t.id),dp(22),14,MUTED);if(t.gauge){ObdCodec.Signal s=ObdCodec.find(t.id);double min=s==null?0:s.min,max=s==null?(t.id==GPS?240:t.id==CONSUMPTION?30:t.id==TRIP?500:500000):s.max;float r=Math.min(w*.38f,h*.34f),cx=w/2,cy=h*.56f;p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(7));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xff354655);RectF arc=new RectF(cx-r,cy-r,cx+r,cy+r);c.drawArc(arc,150,240,false,p);if(Double.isFinite(v)){p.setColor(BLUE);c.drawArc(arc,150,(float)(240*Math.max(0,Math.min(1,(v-min)/(max-min)))),false,p);}p.setStyle(Paint.Style.FILL);}int dec=t.id<0?(t.id==GPS?0:1):ObdCodec.find(t.id).decimals;line(c,Double.isFinite(v)?String.format(Locale.GERMANY,"%,."+dec+"f",v):"–",h*.64f,31,TEXT);line(c,unit(t.id),h*.84f,12,MUTED);}}
+    static final int BG = 0xff0c1522;
+    static final int BLUE = 0xff69cfff;
+    static final int CONSUMPTION = -4;
+    static final int GPS = -1;
+    static final int MUTED = -5324850;
+    static final int ODO = -3;
+    static final int PANEL = 0xff172536;
+    static final int TEXT = -1116934;
+    static final int TRIP = -2;
+    private final MainActivity activity;
+    private final Runnable back;
+    private android.widget.LinearLayout grid;
+    private android.widget.LinearLayout root;
+    private android.widget.TextView status;
+    private final Store store;
+    private final java.util.ArrayList<VehicleDashboard.Tile> tiles = new java.util.ArrayList<>();
+    private final java.util.ArrayList<VehicleDashboard.Meter> meters = new java.util.ArrayList<>();
+    private int columns = 3;
+
+    static final class Tile {
+        boolean gauge;
+        int id;
+        boolean wide;
+
+        Tile(int i, boolean z, boolean z2) {
+            this.id = i;
+            this.wide = z;
+            this.gauge = z2;
+        }
+    }
+
+    VehicleDashboard(MainActivity mainActivity, Store store, Runnable runnable) {
+        this.activity = mainActivity;
+        this.store = store;
+        this.back = runnable;
+        load();
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public int dp(int i) {
+        return Math.round(i * this.activity.getResources().getDisplayMetrics().density);
+    }
+
+    private android.widget.LinearLayout box(boolean z) {
+        android.widget.LinearLayout linearLayout = new android.widget.LinearLayout(this.activity);
+        linearLayout.setOrientation(z ? android.widget.LinearLayout.VERTICAL : android.widget.LinearLayout.HORIZONTAL);
+        return linearLayout;
+    }
+
+    private android.widget.TextView text(String str, int i, int i2) {
+        android.widget.TextView textView = new android.widget.TextView(this.activity);
+        textView.setText(str);
+        textView.setTextSize(i);
+        textView.setTextColor(i2);
+        textView.setGravity(17);
+        return textView;
+    }
+
+    private android.widget.Button btn(String str, final Runnable runnable) {
+        return new DriveUi(activity).button(str,BLUE,false,runnable);
+    }
+
+    private void load() {
+        try {
+            this.columns = Math.max(2, Math.min(4, Integer.parseInt(this.store.get("vehicle_columns", "3"))));
+            org.json.JSONArray jSONArray = new org.json.JSONArray(this.store.get("vehicle_tiles", "[]"));
+            java.util.HashSet hashSet = new java.util.HashSet();
+            for (int i = 0; i < jSONArray.length(); i++) {
+                org.json.JSONObject jSONObject = jSONArray.getJSONObject(i);
+                int i2 = jSONObject.getInt("id");
+                if (valid(i2) && hashSet.add(Integer.valueOf(i2))) {
+                    this.tiles.add(new VehicleDashboard.Tile(i2, jSONObject.optBoolean("wide"), jSONObject.optBoolean("gauge")));
+                }
+            }
+        } catch (Exception unused) {
+        }
+        if (this.tiles.isEmpty()) {
+            int[] iArr = {GPS, 12, 5, 66, 4, 15, 13, 47, TRIP, ODO};
+            for (int i3 = 0; i3 < iArr.length; i3++) {
+                int i4 = iArr[i3];
+                this.tiles.add(new VehicleDashboard.Tile(i4, false, i4 == GPS || i4 == 12));
+            }
+        }
+        request();
+    }
+
+    private boolean valid(int i) {
+        return (i >= CONSUMPTION && i <= GPS) || ObdCodec.find(i) != null;
+    }
+
+    private void request() {
+        java.util.LinkedHashSet linkedHashSet = new java.util.LinkedHashSet();
+        for (VehicleDashboard.Tile tile : this.tiles) {
+            if (tile.id > 0) {
+                linkedHashSet.add(Integer.valueOf(tile.id));
+            }
+            if (tile.id == CONSUMPTION) {
+                linkedHashSet.add(13);
+                linkedHashSet.add(94);
+            }
+        }
+        ObdClient.requested = java.util.Collections.unmodifiableSet(linkedHashSet);
+    }
+
+    private void save() {
+        org.json.JSONArray jSONArray = new org.json.JSONArray();
+        for (VehicleDashboard.Tile tile : this.tiles) {
+            try {
+                jSONArray.put(new org.json.JSONObject().put("id", tile.id).put("wide", tile.wide).put("gauge", tile.gauge));
+            } catch (org.json.JSONException unused) {
+            }
+        }
+        this.store.set("vehicle_columns", Integer.toString(this.columns));
+        this.store.set("vehicle_tiles", jSONArray.toString());
+        request();
+    }
+
+    boolean showingSensors() { return all; }
+    private boolean all;
+    private java.util.Set<Integer> displayed;
+    private android.widget.ScrollView scroll;
+    private android.widget.Button overview, sensors;
+    private final java.util.Map<Integer,LiveData> history = new java.util.HashMap<>();
+
+    android.view.View create(boolean showAll) {
+        all=showAll;
+        history.clear();
+        root=box(true);
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(6),dp(4),dp(6),0);
+        android.widget.LinearLayout bar=box(false);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        bar.addView(btn("‹ Cockpit",back));
+        android.widget.TextView heading=text("Fahrzeug",18,TEXT);
+        heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        bar.addView(heading,new android.widget.LinearLayout.LayoutParams(0,-2,1));
+        bar.addView(btn("Anpassen",()->{ if(canEdit()){mode(false);edit();} }));
+        root.addView(bar,new android.widget.LinearLayout.LayoutParams(-1,dp(54)));
+        android.widget.LinearLayout tabs=box(false);
+        overview=btn("Meine Anzeigen",()->mode(false));
+        sensors=btn("Live-Sensoren",()->mode(true));
+        for(android.widget.Button b:new android.widget.Button[]{overview,sensors}){
+            android.widget.LinearLayout.LayoutParams lp=new android.widget.LinearLayout.LayoutParams(0,dp(48),1);
+            lp.setMargins(dp(4),0,dp(4),0);
+            tabs.addView(b,lp);
+        }
+        root.addView(tabs);
+        status=text("",13,MUTED);
+        status.setPadding(dp(6),dp(7),dp(6),dp(7));
+        root.addView(status,new android.widget.LinearLayout.LayoutParams(-1,-2));
+        scroll=new android.widget.ScrollView(activity);
+        grid=box(true);
+        scroll.addView(grid);
+        root.addView(scroll,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+        rebuild();
+        return root;
+    }
+
+    private void mode(boolean showAll) {
+        if (all==showAll) return;
+        if (!showAll) ObdClient.exploreUntil=0;
+        all=showAll;
+        rebuild();
+        scroll.scrollTo(0,0);
+    }
+
+    private void styleTab(android.widget.Button button, boolean selected) {
+        button.setSelected(selected);
+        button.setBackground(new DriveUi(activity).panel(selected?0xff16435a:PANEL,14,
+                selected?BLUE:0xff2b4155));
+        button.setTextColor(selected?0xffb7edff:MUTED);
+    }
+
+    private void rebuild() {
+        if(grid==null)return;
+        styleTab(overview,!all);
+        styleTab(sensors,all);
+        displayed=ObdClient.supported;
+        java.util.List<Tile> visible=new java.util.ArrayList<>();
+        if(!all) visible.addAll(tiles);
+        else {
+            for(ObdCodec.Signal s:ObdCodec.SIGNALS)
+                if(displayed==null || displayed.contains(s.pid)) visible.add(new Tile(s.pid,false,false));
+        }
+        grid.removeAllViews();
+        meters.clear();
+        int width=activity.getResources().getConfiguration().screenWidthDp;
+        int count=Math.min(all?4:columns,Math.max(1,(width-12)/151));
+        android.widget.LinearLayout row=null;
+        int used=0;
+        for(Tile tile:visible) {
+            int span=tile.wide?count:1;
+            if(row==null||used+span>count){
+                if(row!=null && used<count) row.addView(new android.view.View(activity),new android.widget.LinearLayout.LayoutParams(0,1,count-used));
+                row=box(false);
+                grid.addView(row,new android.widget.LinearLayout.LayoutParams(-1,dp(168)));
+                used=0;
+            }
+            Meter meter=new Meter(tile);
+            android.widget.LinearLayout.LayoutParams lp=new android.widget.LinearLayout.LayoutParams(0,-1,span);
+            lp.setMargins(dp(4),dp(4),dp(4),dp(4));
+            row.addView(meter,lp);meters.add(meter);used+=span;
+        }
+        if(row!=null && used<count)row.addView(new android.view.View(activity),new android.widget.LinearLayout.LayoutParams(0,1,count-used));
+        if(visible.isEmpty())grid.addView(text("Keine passenden Sensoren gemeldet",16,MUTED));
+        update();
+    }
+
+    private boolean canEdit() {
+        TripEngine.Fix fix = DriveService.latest;
+        boolean z = fix != null && android.os.SystemClock.elapsedRealtime() - fix.mono <= TripEngine.START_MS && fix.kmh < 3.0d;
+        if (!z) {
+            android.widget.Toast.makeText(this.activity, "Bearbeiten nur im Stand mit gültigem GPS", android.widget.Toast.LENGTH_SHORT).show();
+        }
+        return z;
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public void edit() {
+        if (canEdit()) {
+            android.widget.LinearLayout linearLayoutBox = box(true);
+            linearLayoutBox.addView(btn("+ Messwert hinzufügen", new Runnable() { // from class: VehicleDashboard$$ExternalSyntheticLambda10
+                @Override // Runnable
+                public final void run() {
+                    choose();
+                }
+            }));
+            linearLayoutBox.addView(btn("Spalten: " + this.columns, new Runnable() { // from class: VehicleDashboard$$ExternalSyntheticLambda11
+                @Override // Runnable
+                public final void run() {
+                    m74lambda$edit$2$atmlautnermorlidriveVehicleDashboard();
+                }
+            }));
+            for (final VehicleDashboard.Tile tile : new java.util.ArrayList<VehicleDashboard.Tile>(this.tiles)) {
+                linearLayoutBox.addView(btn(name(tile.id) + "  •  " + (tile.wide ? "Breit" : "Kompakt") + " / " + (tile.gauge ? "Tacho" : "Zahl"), new Runnable() { // from class: VehicleDashboard$$ExternalSyntheticLambda1
+                    @Override // Runnable
+                    public final void run() {
+                        m75lambda$edit$3$atmlautnermorlidriveVehicleDashboard(tile);
+                    }
+                }));
+            }
+            android.widget.ScrollView scrollView = new android.widget.ScrollView(this.activity);
+            scrollView.addView(linearLayoutBox);
+            final android.app.AlertDialog alertDialogCreate = new android.app.AlertDialog.Builder(this.activity).setTitle("Dashboard bearbeiten – Stand").setView(scrollView).setPositiveButton("Fertig", (android.content.DialogInterface.OnClickListener) null).create();
+            alertDialogCreate.show();
+            for (int index = 0; index < linearLayoutBox.getChildCount(); index++) {
+                final int i = index;
+                linearLayoutBox.getChildAt(i).setOnClickListener(new android.view.View.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda2
+                    @Override // android.view.View.OnClickListener
+                    public final void onClick(android.view.View view) {
+                        m77lambda$edit$5$atmlautnermorlidriveVehicleDashboard(alertDialogCreate, i, view);
+                    }
+                });
+            }
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$edit$1$at-mlautner-morlidrive-VehicleDashboard, reason: not valid java name */
+    /* synthetic */ void m73lambda$edit$1$atmlautnermorlidriveVehicleDashboard(android.content.DialogInterface dialogInterface, int i) {
+        if (canEdit()) {
+            this.columns = i + 2;
+            save();
+            rebuild();
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$edit$2$at-mlautner-morlidrive-VehicleDashboard, reason: not valid java name */
+    /* synthetic */ void m74lambda$edit$2$atmlautnermorlidriveVehicleDashboard() {
+        if (canEdit()) {
+            new android.app.AlertDialog.Builder(this.activity).setTitle("Spaltenzahl").setItems(new String[]{"2", "3", "4"}, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda3
+                @Override // android.content.DialogInterface.OnClickListener
+                public final void onClick(android.content.DialogInterface dialogInterface, int i) {
+                    m73lambda$edit$1$atmlautnermorlidriveVehicleDashboard(dialogInterface, i);
+                }
+            }).show();
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$edit$4$at-mlautner-morlidrive-VehicleDashboard, reason: not valid java name */
+    /* synthetic */ void m76lambda$edit$4$atmlautnermorlidriveVehicleDashboard(android.content.DialogInterface dialogInterface, int i) {
+        if (canEdit()) {
+            this.columns = i + 2;
+            save();
+            rebuild();
+            edit();
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$edit$5$at-mlautner-morlidrive-VehicleDashboard, reason: not valid java name */
+    /* synthetic */ void m77lambda$edit$5$atmlautnermorlidriveVehicleDashboard(android.app.AlertDialog alertDialog, int i, android.view.View view) {
+        alertDialog.dismiss();
+        if (i == 0) {
+            choose();
+            return;
+        }
+        if (i == 1) {
+            if (canEdit()) {
+                new android.app.AlertDialog.Builder(this.activity).setTitle("Spaltenzahl").setItems(new String[]{"2", "3", "4"}, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda5
+                    @Override // android.content.DialogInterface.OnClickListener
+                    public final void onClick(android.content.DialogInterface dialogInterface, int i2) {
+                        m76lambda$edit$4$atmlautnermorlidriveVehicleDashboard(dialogInterface, i2);
+                    }
+                }).show();
+            }
+        } else {
+            int i2 = i - 2;
+            if (i2 < this.tiles.size()) {
+                m75lambda$edit$3$atmlautnermorlidriveVehicleDashboard(this.tiles.get(i2));
+            }
+        }
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public void choose() {
+        String str;
+        if (canEdit()) {
+            final java.util.ArrayList arrayList = new java.util.ArrayList();
+            int[] iArr = {GPS, TRIP, ODO, CONSUMPTION};
+            for (int i = 0; i < 4; i++) {
+                arrayList.add(Integer.valueOf(iArr[i]));
+            }
+            for (ObdCodec.Signal signal : ObdCodec.SIGNALS) {
+                arrayList.add(Integer.valueOf(signal.pid));
+            }
+            java.util.Iterator<VehicleDashboard.Tile> it = this.tiles.iterator();
+            while (it.hasNext()) {
+                arrayList.remove(Integer.valueOf(it.next().id));
+            }
+            java.util.Set<Integer> set = ObdClient.supported;
+            String[] strArr = new String[arrayList.size()];
+            for (int i2 = 0; i2 < arrayList.size(); i2++) {
+                int iIntValue = ((Integer) arrayList.get(i2)).intValue();
+                StringBuilder sbAppend = new StringBuilder().append(name(iIntValue));
+                if (iIntValue < 0) {
+                    str = "";
+                } else if (set == null) {
+                    str = " · noch ungeprüft";
+                } else {
+                    str = set.contains(Integer.valueOf(iIntValue)) ? " · unterstützt" : " · nicht gemeldet";
+                }
+                strArr[i2] = sbAppend.append(str).toString();
+            }
+            new android.app.AlertDialog.Builder(this.activity).setTitle("Messwert hinzufügen").setItems(strArr, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda6
+                @Override // android.content.DialogInterface.OnClickListener
+                public final void onClick(android.content.DialogInterface dialogInterface, int i3) {
+                    m71lambda$choose$6$atmlautnermorlidriveVehicleDashboard(arrayList, dialogInterface, i3);
+                }
+            }).setNegativeButton("Zurück", new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda7
+                @Override // android.content.DialogInterface.OnClickListener
+                public final void onClick(android.content.DialogInterface dialogInterface, int i3) {
+                    m72lambda$choose$7$atmlautnermorlidriveVehicleDashboard(dialogInterface, i3);
+                }
+            }).show();
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$choose$6$at-mlautner-morlidrive-VehicleDashboard, reason: not valid java name */
+    /* synthetic */ void m71lambda$choose$6$atmlautnermorlidriveVehicleDashboard(java.util.List list, android.content.DialogInterface dialogInterface, int i) {
+        if (canEdit()) {
+            this.tiles.add(new VehicleDashboard.Tile(((Integer) list.get(i)).intValue(), false, false));
+            save();
+            rebuild();
+            edit();
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$choose$7$at-mlautner-morlidrive-VehicleDashboard, reason: not valid java name */
+    /* synthetic */ void m72lambda$choose$7$atmlautnermorlidriveVehicleDashboard(android.content.DialogInterface dialogInterface, int i) {
+        edit();
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    /* JADX INFO: renamed from: tileOptions, reason: merged with bridge method [inline-methods] */
+    public void m75lambda$edit$3$atmlautnermorlidriveVehicleDashboard(final VehicleDashboard.Tile tile) {
+        if (canEdit()) {
+            new android.app.AlertDialog.Builder(this.activity).setTitle(name(tile.id)).setItems(new String[]{"Nach vorne verschieben", "Nach hinten verschieben", "Kompakt / ganze Zeile", "Zahl / Tacho", "Entfernen"}, new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda8
+                @Override // android.content.DialogInterface.OnClickListener
+                public final void onClick(android.content.DialogInterface dialogInterface, int i) {
+                    m78lambda$tileOptions$8$atmlautnermorlidriveVehicleDashboard(tile, dialogInterface, i);
+                }
+            }).setNegativeButton("Zurück", new android.content.DialogInterface.OnClickListener() { // from class: VehicleDashboard$$ExternalSyntheticLambda9
+                @Override // android.content.DialogInterface.OnClickListener
+                public final void onClick(android.content.DialogInterface dialogInterface, int i) {
+                    m79lambda$tileOptions$9$atmlautnermorlidriveVehicleDashboard(dialogInterface, i);
+                }
+            }).show();
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$tileOptions$8$at-mlautner-morlidrive-VehicleDashboard, reason: not valid java name */
+    /* synthetic */ void m78lambda$tileOptions$8$atmlautnermorlidriveVehicleDashboard(VehicleDashboard.Tile tile, android.content.DialogInterface dialogInterface, int i) {
+        int iIndexOf;
+        if (canEdit() && (iIndexOf = this.tiles.indexOf(tile)) >= 0) {
+            if (i == 0 && iIndexOf > 0) {
+                java.util.Collections.swap(this.tiles, iIndexOf, iIndexOf + GPS);
+            }
+            if (i == 1 && iIndexOf < this.tiles.size() - 1) {
+                java.util.Collections.swap(this.tiles, iIndexOf, iIndexOf + 1);
+            }
+            if (i == 2) {
+                tile.wide = !tile.wide;
+            }
+            if (i == 3) {
+                tile.gauge = !tile.gauge;
+            }
+            if (i == 4 && this.tiles.size() > 1) {
+                this.tiles.remove(tile);
+            }
+            save();
+            rebuild();
+            edit();
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$tileOptions$9$at-mlautner-morlidrive-VehicleDashboard, reason: not valid java name */
+    /* synthetic */ void m79lambda$tileOptions$9$atmlautnermorlidriveVehicleDashboard(android.content.DialogInterface dialogInterface, int i) {
+        edit();
+    }
+
+    void update() {
+        if(status==null)return;
+        if(all && displayed!=ObdClient.supported){rebuild();return;}
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(all)ObdClient.exploreUntil=now+2500;
+        int received=0;
+        for(Meter m:meters){
+            double v=value(m.t.id);
+            if(m.t.id>0 && Double.isFinite(v))received++;
+            m.refresh(now/1000,v);
+        }
+        boolean connected="OBD verbunden".equals(ObdClient.status);
+        status.setTextColor(connected?0xff75e4c4:MUTED);
+        status.setText((connected?"●  Verbunden":ObdClient.status)+(all?
+                "   ·   "+received+" live   ·   "+(displayed==null?"Katalog":meters.size()+" gemeldet")+"   ·   60 s":""));
+    }
+
+    public String name(int i) {
+        if (i == CONSUMPTION) {
+            return "Momentanverbrauch (berechnet)";
+        }
+        if (i == ODO) {
+            return "GPS-Kilometerstand";
+        }
+        if (i != TRIP) {
+            return i != GPS ? ObdCodec.find(i).name : "GPS-Geschwindigkeit";
+        }
+        return "Fahrtstrecke";
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public String unit(int i) {
+        if (i == CONSUMPTION) {
+            return "l/100 km";
+        }
+        if (i == ODO || i == TRIP) {
+            return "km";
+        }
+        return i != GPS ? ObdCodec.find(i).unit : "km/h";
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    final class Meter extends android.view.View {
+        final Tile t;
+        final LiveData series;
+        final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        final android.graphics.Path plot=new android.graphics.Path();
+        final android.graphics.RectF arc=new android.graphics.RectF();
+        final int accent;
+        final String title,unitText;
+        final ObdCodec.Signal signal;
+        String reading="–",range="";
+        double current=Double.NaN;
+
+        Meter(Tile tile) {
+            super(activity);
+            t=tile;signal=ObdCodec.find(tile.id);
+            series=history.computeIfAbsent(tile.id, k->new LiveData());
+            title=name(t.id);unitText=unit(t.id);
+            accent=unitText.equals("°C")?0xffffbb72:
+                    unitText.equals("%")?0xff73e0bc:t.id==66?0xffc7afff:BLUE;
+            setBackground(new DriveUi(activity).panel(PANEL,18,0xff293c51));
+            if(!all)setOnLongClickListener(v->{m75lambda$edit$3$atmlautnermorlidriveVehicleDashboard(t);return true;});
+        }
+        String format(double v){
+            if(!Double.isFinite(v))return "–";
+            int decimals=signal!=null?signal.decimals:t.id==GPS?0:1;
+            return String.format(java.util.Locale.GERMANY,"%,."+decimals+"f",v);
+        }
+        void refresh(long sec,double v){
+            current=v;
+            series.add(sec,v);
+            reading=format(v);
+            range=Double.isFinite(series.min())?"Min "+format(series.min())+"   Max "+format(series.max()):"";
+            setContentDescription(title+", "+(Double.isFinite(v)?reading+" "+unitText:"kein Messwert")+", "+range);
+            invalidate();
+        }
+        void caption(android.graphics.Canvas c,String s,float y,int size,int color,boolean bold){
+            ink.setStyle(android.graphics.Paint.Style.FILL);
+            ink.setTextAlign(android.graphics.Paint.Align.CENTER);
+            ink.setTypeface(bold?android.graphics.Typeface.DEFAULT_BOLD:android.graphics.Typeface.DEFAULT);
+            ink.setColor(color);
+            ink.setTextSize(dp(size));
+            float max=getWidth()-dp(18);
+            float actual=ink.measureText(s);
+            if(actual>max && max>0)ink.setTextSize(ink.getTextSize()*max/actual);
+            c.drawText(s,getWidth()/2f,dp(Math.round(y)),ink);
+        }
+        @Override protected void onDraw(android.graphics.Canvas c){
+            float w=getWidth(), mid=w/2;
+            boolean live=Double.isFinite(current);
+            caption(c,title,23,14,0xffd0deef,true);
+            ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            ink.setStyle(android.graphics.Paint.Style.STROKE);
+            if(t.gauge){
+                float r=Math.min(dp(49),mid-dp(13));
+                arc.set(mid-r,dp(91)-r,mid+r,dp(91)+r);
+                ink.setStrokeWidth(dp(6));ink.setColor(0xff304258);
+                c.drawArc(arc,150,240,false,ink);
+                double low=signal==null?0:signal.min;
+                double high=signal!=null?signal.max:t.id==GPS?240:t.id==CONSUMPTION?30:t.id==TRIP?500:500000;
+                if(live){
+                    ink.setColor(accent);
+                    c.drawArc(arc,150,(float)(240*Math.max(0,Math.min(1,(current-low)/(high-low)))),false,ink);
+                }
+            }else{
+                float x0=dp(14),x1=w-x0;
+                ink.setColor(0xff33485e);ink.setStrokeWidth(dp(1));
+                c.drawLine(x0,dp(113),x1,dp(113),ink);
+                double lo=series.min(),hi=series.max();
+                plot.rewind();boolean start=true;
+                for(int age=LiveData.WINDOW-1;age>=0;age--){
+                    double v=series.at(age);
+                    if(!Double.isFinite(v)){start=true;continue;}
+                    float x=x1-(x1-x0)*age/(LiveData.WINDOW-1);
+                    float y=dp(113)-(float)((hi==lo?0:(v-lo)/(hi-lo)-.5)*dp(25));
+                    if(start)plot.moveTo(x,y);else plot.lineTo(x,y);
+                    start=false;
+                }
+                ink.setColor(accent);ink.setStrokeWidth(dp(2));c.drawPath(plot,ink);
+            }
+            caption(c,reading,t.gauge?90:65,t.gauge?27:34,live?TEXT:MUTED,true);
+            caption(c,unitText,t.gauge?109:86,13,accent,false);
+            caption(c,range.isEmpty()?"Kein Messwert":range,148,12,MUTED,false);
+        }
+    }
+
+    public double value(int i) {
+        TripEngine.Fix fix = DriveService.latest;
+        ObdClient.Snapshot snapshot = ObdClient.latest;
+        if (i == CONSUMPTION) {
+            if (snapshot == null) {
+                return Double.NaN;
+            }
+            double d = snapshot.get(13);
+            double d2 = snapshot.get(94);
+            if (d >= 5.0d) {
+                return (d2 * 100.0d) / d;
+            }
+            return Double.NaN;
+        }
+        if (i == ODO) {
+            if (this.store.calibrated()) {
+                return this.store.odo();
+            }
+            return Double.NaN;
+        }
+        if (i == TRIP) {
+            return DriveService.tripMeters / 1000.0d;
+        }
+        if (i != GPS) {
+            if (snapshot == null) {
+                return Double.NaN;
+            }
+            return snapshot.get(i);
+        }
+        if (fix == null || android.os.SystemClock.elapsedRealtime() - fix.mono > TripEngine.START_MS) {
+            return Double.NaN;
+        }
+        return fix.kmh;
+    }
 }

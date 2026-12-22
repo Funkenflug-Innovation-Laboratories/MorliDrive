@@ -1,12 +1,124 @@
 package at.mlautner.morlidrive;
-import java.io.*;import java.net.*;import java.nio.charset.StandardCharsets;import javax.net.ssl.HttpsURLConnection;import org.json.*;
-/** HTTPS only, no redirects, no secrets persisted. Explicit user-triggered operations. */
+
+/* JADX INFO: loaded from: classes.dex */
 final class HomeLabApi {
-    static String base(String raw)throws Exception{URI u=new URI(raw.trim());if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null||u.getQuery()!=null||u.getFragment()!=null)throw new IOException("HTTPS-Basisadresse erforderlich");return u.toString().replaceAll("/+$","");}
-    static String enc(String x)throws Exception{return URLEncoder.encode(x,"UTF-8");}
-    static String request(String url,String token,String json)throws Exception{HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();try{c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setRequestProperty("Accept","application/json");if(token!=null)c.setRequestProperty("Authorization","Token "+token);if(json!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(json.getBytes(StandardCharsets.UTF_8));}}int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("HTTP "+code);try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>4000000)throw new IOException("Antwort zu groß");out.write(b,0,n);}return out.toString("UTF-8");}}finally{c.disconnect();}}
-    static JSONArray receipts(String server,String token,String query)throws Exception{return new JSONObject(request(base(server)+"/api/documents/?query="+enc(query)+"&page_size=20",token,null)).getJSONArray("results");}
-    static JSONObject receiptPage(String server,String token,String query,int page)throws Exception{return new JSONObject(request(base(server)+"/api/documents/?query="+enc(query)+"&ordering=-added&page_size=20&page="+page,token,null));}
-    static JSONObject receipt(String server,String token,long id)throws Exception{return new JSONObject(request(base(server)+"/api/documents/"+id+"/",token,null));}
-    static void sendPoint(String server,String key,JSONObject p)throws Exception{JSONObject x=new JSONObject();x.put("_type","location");x.put("lat",p.getDouble("lat"));x.put("lon",p.getDouble("lon"));x.put("tst",p.getLong("time")/1000);x.put("acc",Math.round(p.getDouble("accuracy")));x.put("vel",Math.round(p.getDouble("kmh")));x.put("tid","MD");x.put("topic","owntracks/morlidrive/tablet");request(base(server)+"/api/v1/owntracks/points?api_key="+enc(key),null,x.toString());}
+    HomeLabApi() {
+    }
+
+    static String base(String str) throws Exception {
+        java.net.URI uri = new java.net.URI(str.trim());
+        if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null && uri.getQuery() == null && uri.getFragment() == null) {
+            return uri.toString().replaceAll("/+$", "");
+        }
+        throw new java.io.IOException("HTTPS-Basisadresse erforderlich");
+    }
+
+    static String enc(String str) throws Exception {
+        return java.net.URLEncoder.encode(str, "UTF-8");
+    }
+
+    static String request(String str, String str2, String str3) throws Exception {
+        javax.net.ssl.HttpsURLConnection httpsURLConnection = (javax.net.ssl.HttpsURLConnection) new java.net.URL(str).openConnection();
+        try {
+            httpsURLConnection.setInstanceFollowRedirects(false);
+            httpsURLConnection.setConnectTimeout(10000);
+            httpsURLConnection.setReadTimeout(15000);
+            httpsURLConnection.setRequestProperty("Accept", "application/json");
+            if (str2 != null) {
+                httpsURLConnection.setRequestProperty("Authorization", "Token " + str2);
+            }
+            if (str3 != null) {
+                httpsURLConnection.setRequestMethod("POST");
+                httpsURLConnection.setDoOutput(true);
+                httpsURLConnection.setRequestProperty("Content-Type", "application/json");
+                java.io.OutputStream outputStream = httpsURLConnection.getOutputStream();
+                try {
+                    outputStream.write(str3.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    if (outputStream != null) {
+                        outputStream.close();
+                    }
+                } catch (Throwable th) {
+                    if (outputStream != null) {
+                        try {
+                            outputStream.close();
+                        } catch (Throwable th2) {
+                            th.addSuppressed(th2);
+                        }
+                    }
+                    throw th;
+                }
+            }
+            int responseCode = httpsURLConnection.getResponseCode();
+            if (responseCode < 200 || responseCode >= 300) {
+                throw new java.io.IOException("HTTP " + responseCode);
+            }
+            java.io.InputStream inputStream = httpsURLConnection.getInputStream();
+            try {
+                java.io.ByteArrayOutputStream byteArrayOutputStream = new java.io.ByteArrayOutputStream();
+                try {
+                    byte[] bArr = new byte[4096];
+                    while (true) {
+                        int i = inputStream.read(bArr);
+                        if (i == -1) {
+                            String string = byteArrayOutputStream.toString("UTF-8");
+                            byteArrayOutputStream.close();
+                            if (inputStream != null) {
+                                inputStream.close();
+                            }
+                            httpsURLConnection.disconnect();
+                            return string;
+                        }
+                        if (byteArrayOutputStream.size() + i > 4000000) {
+                            throw new java.io.IOException("Antwort zu groß");
+                        }
+                        byteArrayOutputStream.write(bArr, 0, i);
+                    }
+                } catch (Throwable th3) {
+                    try {
+                        byteArrayOutputStream.close();
+                    } catch (Throwable th4) {
+                        th3.addSuppressed(th4);
+                    }
+                    throw th3;
+                }
+            } catch (Throwable th5) {
+                if (inputStream != null) {
+                    try {
+                        inputStream.close();
+                    } catch (Throwable th6) {
+                        th5.addSuppressed(th6);
+                    }
+                }
+                throw th5;
+            }
+        } catch (Throwable th7) {
+            httpsURLConnection.disconnect();
+            throw th7;
+        }
+    }
+
+    static org.json.JSONArray receipts(String str, String str2, String str3) throws Exception {
+        return new org.json.JSONObject(request(base(str) + "/api/documents/?query=" + enc(str3) + "&page_size=20", str2, null)).getJSONArray("results");
+    }
+
+    static org.json.JSONObject receiptPage(String str, String str2, String str3, int i) throws Exception {
+        return new org.json.JSONObject(request(base(str) + "/api/documents/?query=" + enc(str3) + "&ordering=-added&page_size=20&page=" + i, str2, null));
+    }
+
+    static org.json.JSONObject receipt(String str, String str2, long j) throws Exception {
+        return new org.json.JSONObject(request(base(str) + "/api/documents/" + j + "/", str2, null));
+    }
+
+    static String trackerId(String str, String str2) {
+        return "md-" + str.substring(0, 12) + "-" + str2.substring(0, 12);
+    }
+
+    static org.json.JSONObject ownTracksPoint(String str, org.json.JSONObject jSONObject) throws org.json.JSONException {
+        String strTrackerId = trackerId(str, jSONObject.getString("vehicle_tracker"));
+        return new org.json.JSONObject().put("_type", "location").put("lat", jSONObject.getDouble("lat")).put("lon", jSONObject.getDouble("lon")).put("tst", jSONObject.getLong("time") / 1000).put("acc", Math.round(jSONObject.getDouble("accuracy"))).put("vel", Math.round(jSONObject.getDouble("kmh"))).put("tid", strTrackerId).put("topic", "owntracks/morlidrive/" + strTrackerId);
+    }
+
+    static void sendPoint(String str, String str2, String str3, org.json.JSONObject jSONObject) throws Exception {
+        request(base(str) + "/api/v1/owntracks/points?api_key=" + enc(str2), null, ownTracksPoint(str3, jSONObject).toString());
+    }
 }

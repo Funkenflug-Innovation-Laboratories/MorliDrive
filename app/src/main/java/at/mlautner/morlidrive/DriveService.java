@@ -1,53 +1,196 @@
 package at.mlautner.morlidrive;
-import android.app.*;import android.content.*;import android.location.*;import android.os.*;import java.util.*;
 
-public final class DriveService extends Service implements LocationListener {
-    public static volatile TripEngine.Fix latest; public static volatile boolean driving; public static volatile double tripMeters; public static volatile long tripStarted; public static volatile String status="GPS wartet";
-    private ObdClient obd;private String obdMac="";private Store store;private LocationManager lm;private final TripEngine engine=new TripEngine();private long trip=-1;private final ArrayList<TripEngine.Fix> pre=new ArrayList<>();private Handler handler;private long lastValid=-1;
-    private final Runnable watchdog=new Runnable(){public void run(){if(lastValid>=0&&SystemClock.elapsedRealtime()-lastValid>30000)status="GPS-Signal fehlt";handler.postDelayed(this,5000);}};
-    @Override public void onCreate(){super.onCreate();store=new Store(this);store.recover();latest=null;driving=false;tripMeters=0;handler=new Handler(Looper.getMainLooper());handler.post(watchdog);}
-    @Override public int onStartCommand(Intent intent,int flags,int id){
-        if(intent!=null&&"stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
-        NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("drive","GPS-Fahrtenbuch",NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,DriveService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
-        Notification notification=new Notification.Builder(this,"drive").setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Morli Drive – GPS aktiv").setContentText("Automatische Fahrterkennung läuft").setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(null,"GPS stoppen",stop).build()).build();
-        String mac=store.get("obd_mac",""); boolean bt=android.os.Build.VERSION.SDK_INT<31||checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-        try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                int type = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
-                if (bt && !mac.isEmpty()) {
-                    type |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
-                }
-                startForeground(12, notification, type);
-            } else {
-                startForeground(12, notification);
+/* JADX INFO: loaded from: classes.dex */
+public final class DriveService extends android.app.Service implements android.location.LocationListener {
+    public static volatile boolean driving = false;
+    public static volatile TripEngine.Fix latest = null;
+    public static volatile boolean running = false;
+    public static volatile String status = "GPS wartet";
+    public static volatile double tripMeters;
+    public static volatile long tripStarted;
+    private android.os.Handler handler;
+    private android.location.LocationManager lm;
+    private ObdClient obd;
+    private long observedVehicle;
+    private Store store;
+    private String obdMac = "";
+    private TripEngine engine = new TripEngine();
+    private long trip = -1;
+    private final java.util.ArrayList<TripEngine.Fix> pre = new java.util.ArrayList<>();
+    private long lastValid = -1;
+    private final Runnable watchdog = new Runnable() { // from class: DriveService.1
+        @Override // Runnable
+        public void run() {
+            if (DriveService.this.lastValid >= 0 && android.os.SystemClock.elapsedRealtime() - DriveService.this.lastValid > 30000) {
+                DriveService.status = "GPS-Signal fehlt";
             }
-        } catch (SecurityException unavailablePermission) {
+            DriveService.this.handler.postDelayed(this, 5000L);
+        }
+    };
+
+    @Override // android.app.Service
+    public android.os.IBinder onBind(android.content.Intent intent) {
+        return null;
+    }
+
+    @Override // android.location.LocationListener
+    public void onStatusChanged(String str, int i, android.os.Bundle bundle) {
+    }
+
+    @Override // android.app.Service
+    public void onCreate() {
+        super.onCreate();
+        Store store = new Store(this);
+        this.store = store;
+        store.recover();
+        this.observedVehicle = this.store.activeVehicle();
+        latest = null;
+        driving = false;
+        tripMeters = 0.0d;
+        running = true;
+        android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        this.handler = handler;
+        handler.post(this.watchdog);
+    }
+
+    @Override // android.app.Service
+    public int onStartCommand(android.content.Intent intent, int i, int i2) {
+        if (intent != null && "stop".equals(intent.getAction())) {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if(!bt||!mac.equals(obdMac)){if(obd!=null)obd.close();obd=null;obdMac="";}
-        if(bt&&!mac.isEmpty()&&obd==null){obd=new ObdClient(this,mac);obdMac=mac;}
-        if(lm==null){try{lm=getSystemService(LocationManager.class);lm.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0,this,Looper.getMainLooper());}catch(Exception e){status="GPS nicht verfügbar / Berechtigung fehlt";stopSelf();return START_NOT_STICKY;}}
-        return START_NOT_STICKY;
+        ((android.app.NotificationManager) getSystemService(android.app.NotificationManager.class)).createNotificationChannel(new android.app.NotificationChannel("drive", "GPS-Fahrtenbuch", android.app.NotificationManager.IMPORTANCE_LOW));
+        android.app.Notification notificationBuild = new android.app.Notification.Builder(this, "drive").setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Morli Drive – GPS aktiv").setContentText("Automatische Fahrterkennung läuft").setContentIntent(android.app.PendingIntent.getActivity(this, 0, new android.content.Intent(this, (Class<?>) MainActivity.class), android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT)).setOngoing(true).addAction(new android.app.Notification.Action.Builder((android.graphics.drawable.Icon) null, "GPS stoppen", android.app.PendingIntent.getService(this, 1, new android.content.Intent(this, (Class<?>) DriveService.class).setAction("stop"), android.app.PendingIntent.FLAG_IMMUTABLE)).build()).build();
+        String strObdMac = this.store.obdMac();
+        boolean z = android.os.Build.VERSION.SDK_INT < 31 || checkSelfPermission("android.permission.BLUETOOTH_CONNECT") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                startForeground(12, notificationBuild, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION | (z && !strObdMac.isEmpty() ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE : 0));
+            } else {
+                startForeground(12, notificationBuild);
+            }
+            if (!z || !strObdMac.equals(this.obdMac) || (obd!=null && !obd.isRunning())) {
+                ObdClient obdClient = this.obd;
+                if (obdClient != null) {
+                    obdClient.close();
+                }
+                this.obd = null;
+                this.obdMac = "";
+            }
+            if (z && !strObdMac.isEmpty() && this.obd == null) {
+                this.obd = new ObdClient(this, strObdMac);
+                this.obdMac = strObdMac;
+            }
+            if (this.lm == null) {
+                try {
+                    android.location.LocationManager locationManager = (android.location.LocationManager) getSystemService(android.location.LocationManager.class);
+                    this.lm = locationManager;
+                    locationManager.requestLocationUpdates("gps", 1000L, 0.0f, this, android.os.Looper.getMainLooper());
+                } catch (Exception unused) {
+                    status = "GPS nicht verfügbar / Berechtigung fehlt";
+                    stopSelf();
+                }
+            }
+            return START_NOT_STICKY;
+        } catch (SecurityException unused2) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
     }
-    @Override public void onLocationChanged(Location l){
-        long mono=l.getElapsedRealtimeNanos()/1000000; if(SystemClock.elapsedRealtime()-mono>15000)return;
-        double speed=l.hasSpeed()?l.getSpeed()*3.6:Double.NaN;
-        TripEngine.Fix f=new TripEngine.Fix(mono,l.getTime(),l.getLatitude(),l.getLongitude(),speed,l.hasAccuracy()?l.getAccuracy():999);
-        if(!f.valid()){status="GPS ungenau / Geschwindigkeit fehlt";return;}
-        if(latest!=null&&mono<=latest.mono)return;
-        latest=f;lastValid=SystemClock.elapsedRealtime();status="GPS ±"+Math.round(f.accuracy)+" m";
-        boolean was=engine.active;TripEngine.Event e=engine.accept(f);
-        if(!was){if(engine.candidate<0)pre.clear();else{if(!pre.isEmpty()&&pre.get(pre.size()-1).mono<engine.candidate)pre.clear();pre.add(f);}}
-        if(e==TripEngine.Event.START){trip=store.start(engine.candidateFirst.wall);tripStarted=engine.candidateFirst.wall;for(TripEngine.Fix p:pre)store.point(trip,p,engine.distanceM);pre.clear();}
-        else if(was&&trip>=0){store.point(trip,f,engine.distanceM);if(e==TripEngine.Event.STOP){store.end(trip,f.wall);trip=-1;}}
-        driving=engine.active;tripMeters=engine.active?engine.distanceM:0;
+
+    @Override // android.location.LocationListener
+    public void onLocationChanged(android.location.Location location) {
+        long jActiveVehicle = this.store.activeVehicle();
+        if (this.observedVehicle != jActiveVehicle && !this.engine.active) {
+            this.observedVehicle = jActiveVehicle;
+            this.engine = new TripEngine();
+            this.pre.clear();
+        }
+        long elapsedRealtimeNanos = location.getElapsedRealtimeNanos() / 1000000;
+        if (android.os.SystemClock.elapsedRealtime() - elapsedRealtimeNanos > TripEngine.MAX_GAP_MS) {
+            return;
+        }
+        TripEngine.Fix fix = new TripEngine.Fix(elapsedRealtimeNanos, location.getTime(), location.getLatitude(), location.getLongitude(), location.hasSpeed() ? ((double) location.getSpeed()) * 3.6d : Double.NaN, location.hasAccuracy() ? location.getAccuracy() : 999.0d);
+        if (!fix.valid()) {
+            status = "GPS ungenau / Geschwindigkeit fehlt";
+            return;
+        }
+        if (latest == null || elapsedRealtimeNanos > latest.mono) {
+            latest = fix;
+            this.lastValid = android.os.SystemClock.elapsedRealtime();
+            status = "GPS ±" + Math.round(fix.accuracy) + " m";
+            boolean z = this.engine.active;
+            TripEngine.Event eventAccept = this.engine.accept(fix);
+            if (!z) {
+                if (this.engine.candidate < 0) {
+                    this.pre.clear();
+                } else {
+                    if (!this.pre.isEmpty()) {
+                        java.util.ArrayList<TripEngine.Fix> arrayList = this.pre;
+                        if (arrayList.get(arrayList.size() - 1).mono < this.engine.candidate) {
+                            this.pre.clear();
+                        }
+                    }
+                    this.pre.add(fix);
+                }
+            }
+            if (eventAccept == TripEngine.Event.START) {
+                this.trip = this.store.start(this.engine.candidateFirst.wall);
+                tripStarted = this.engine.candidateFirst.wall;
+                java.util.Iterator<TripEngine.Fix> it = this.pre.iterator();
+                while (it.hasNext()) {
+                    this.store.point(this.trip, it.next(), this.engine.distanceM);
+                }
+                this.pre.clear();
+            } else if (z) {
+                long j = this.trip;
+                if (j >= 0) {
+                    this.store.point(j, fix, this.engine.distanceM);
+                    if (eventAccept == TripEngine.Event.STOP) {
+                        this.store.end(this.trip, fix.wall);
+                        this.trip = -1L;
+                    }
+                }
+            }
+            driving = this.engine.active;
+            tripMeters = this.engine.active ? this.engine.distanceM : 0.0d;
+        }
     }
-    @Override public void onProviderDisabled(String provider){status="GPS deaktiviert";}
-    @Override public void onProviderEnabled(String provider){status="GPS wartet";}
-    @Override public void onStatusChanged(String provider,int s,Bundle b){}
-    @Override public void onDestroy(){if(obd!=null)obd.close();if(lm!=null)lm.removeUpdates(this);if(trip>=0)store.end(trip,latest!=null?latest.wall:System.currentTimeMillis());handler.removeCallbacksAndMessages(null);store.close();driving=false;latest=null;status="GPS aus";super.onDestroy();}
-    @Override public IBinder onBind(Intent i){return null;}
+
+    @Override // android.location.LocationListener
+    public void onProviderDisabled(String str) {
+        status = "GPS deaktiviert";
+    }
+
+    @Override // android.location.LocationListener
+    public void onProviderEnabled(String str) {
+        status = "GPS wartet";
+    }
+
+    @Override protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
+        out.println("MorliDrive: gps="+running+" configured="+!store.obdMac().isEmpty()+" obdWorker="+(obd!=null && obd.isRunning())+" status="+ObdClient.status);
+    }
+
+    @Override // android.app.Service
+    public void onDestroy() {
+        ObdClient obdClient = this.obd;
+        if (obdClient != null) {
+            obdClient.close();
+        }
+        android.location.LocationManager locationManager = this.lm;
+        if (locationManager != null) {
+            locationManager.removeUpdates(this);
+        }
+        long j = this.trip;
+        if (j >= 0) {
+            this.store.end(j, latest != null ? latest.wall : System.currentTimeMillis());
+        }
+        this.handler.removeCallbacksAndMessages(null);
+        this.store.close();
+        running = false;
+        driving = false;
+        latest = null;
+        status = "GPS aus";
+        super.onDestroy();
+    }
 }
