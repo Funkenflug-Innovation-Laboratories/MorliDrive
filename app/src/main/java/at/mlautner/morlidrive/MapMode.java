@@ -1,0 +1,27 @@
+package at.mlautner.morlidrive;
+
+/** Navigation display policy, independent of Android sensors and rendering. */
+final class MapMode {
+    static final long DELAY = 3500;
+    static boolean desired(boolean dark, float lux) {
+        return dark ? lux < 95 : lux <= 35;
+    }
+
+    static double bearing(TripEngine.Fix previous, TripEngine.Fix fix, double gps, double last) {
+        if (fix.kmh<5 || fix.accuracy>25) return last;
+        double raw = gps;
+        if (!Double.isFinite(raw) && previous!=null && fix.mono-previous.mono<=TripEngine.MAX_GAP_MS
+                && TripEngine.meters(previous,fix)>=Math.max(6,Math.max(fix.accuracy,previous.accuracy))) {
+            double a=Math.toRadians(previous.lat), b=Math.toRadians(fix.lat);
+            double dl=Math.toRadians(fix.lon-previous.lon);
+            raw=Math.toDegrees(Math.atan2(Math.sin(dl)*Math.cos(b),
+                    Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(dl)));
+        }
+        if (!Double.isFinite(raw)) return last;
+        raw=(raw+360)%360;
+        if (!Double.isFinite(last)) return raw;
+        double delta=(raw-last+540)%360-180;
+        if (Math.abs(delta)<2) return last;
+        return (last+delta*(Math.abs(delta)>35 ? .85 : .6)+360)%360;
+    }
+}

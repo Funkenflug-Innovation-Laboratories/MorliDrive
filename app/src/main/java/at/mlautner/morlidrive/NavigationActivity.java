@@ -21,6 +21,7 @@ public final class NavigationActivity extends Activity {
     private static final AtomicBoolean downloading=new AtomicBoolean();
     private final Handler timer=new Handler(Looper.getMainLooper());
     private org.mapsforge.map.android.view.MapView map;
+    private MapScene scene;
     private Polyline line;
     private FixedPixelCircle position,goal;
     private MapPacks packs;
@@ -73,27 +74,29 @@ public final class NavigationActivity extends Activity {
         map=OfflineBasemap.create(this);
         map.setTag("offline-map");
         FrameLayout mapPanel=new FrameLayout(this);
-        mapPanel.addView(map,new FrameLayout.LayoutParams(-1,-1));
         root.addView(mapPanel,new LinearLayout.LayoutParams(-1,0,1));
-        centerButton=CenterButton.attach(mapPanel,this::recenter);
-        chrome.bind(row,centerButton);
-        centerButton.setSelected(true);
+
         label(root,11,0xffcbd5e1).setText("© OpenStreetMap-Mitwirkende · ODbL · Mapsforge · BRouter");
         map.setBuiltInZoomControls(false);
         MapControls.Drag drag = new MapControls.Drag();
         map.setOnTouchListener((v,e)->{
-            if(drag.moved(v,e)){follow=false;centerButton.setSelected(false);}
+            if(drag.moved(v,e)){follow=false;centerButton.setSelected(false);scene.orient(false,false);position.setVisible(true);}
             return false;
         });
         map.setCenter(new LatLong(47.07,15.43));map.setZoomLevel((byte)13);
-        int count=OfflineBasemap.load(map,packs,"morli-navi",
+        int count=OfflineBasemap.load(map,packs,
                 f->banner.setText("Karte unlesbar · "+f.getName()));
         if(count>0){
             detail.setText("Ziel suchen oder Karte verschieben und Mitte wählen");
         }else detail.setText("Unter Karten zuerst die Region herunterladen");
+        scene=new MapScene(map);
+        mapPanel.addView(scene,new FrameLayout.LayoutParams(-1,-1));
+        centerButton=CenterButton.attach(mapPanel,this::recenter);
+        chrome.bind(row,centerButton);
+        centerButton.setSelected(true);
         Paint routeColor=paint(0xff2962ff);routeColor.setStrokeWidth(12);routeColor.setStyle(org.mapsforge.core.graphics.Style.STROKE);
         line=new Polyline(routeColor,AndroidGraphicFactory.INSTANCE);
-        position=new FixedPixelCircle(null,12,paint(0xff007bdb),null);
+        position=new FixedPixelCircle(null,8,paint(0xff007bdb),null);
         goal=new FixedPixelCircle(null,12,paint(0xffd12c46),null);
         map.getLayerManager().getLayers().add(line);
         map.getLayerManager().getLayers().add(goal);
@@ -208,7 +211,7 @@ public final class NavigationActivity extends Activity {
     }
     private void choose(LatLong point){
         if(!parked())return;
-        stop();destination=point;goal.setLatLong(point);follow=false;centerButton.setSelected(false);map.setCenter(point);
+        stop();destination=point;goal.setLatLong(point);follow=false;centerButton.setSelected(false);scene.orient(false,false);position.setVisible(true);map.setCenter(point);
         map.setZoomLevel((byte)16);map.getLayerManager().redrawLayers();
         new AlertDialog.Builder(this).setTitle("Ziel bestätigen").setMessage(String.format(Locale.ROOT,"%.5f, %.5f",point.latitude,point.longitude))
             .setPositiveButton("Auto · Start",(d,i)->calculate()).setNegativeButton("Abbrechen",(d,i)->stop()).setOnCancelListener(d->stop()).show();
@@ -260,7 +263,11 @@ public final class NavigationActivity extends Activity {
         if(f==null){if(route!=null)banner.setText("GPS-Signal fehlt");return;}
         if(waiting)calculate();
         LatLong here=new LatLong(f.lat,f.lon);
-        if(follow)map.setCenter(here);
+        position.setVisible(!scene.orient(follow,true));
+        if(follow){
+            if(lastFix==0 && map.getModel().mapViewPosition.getZoomLevel()<14)map.setZoomLevel((byte)16);
+            map.setCenter(here);
+        }
         if(lastFix==f.mono)return;
         lastFix=f.mono;position.setLatLong(here);position.requestRedraw();
         if(route==null||busy)return;

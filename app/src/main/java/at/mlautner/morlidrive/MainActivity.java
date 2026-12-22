@@ -381,6 +381,13 @@ public final class MainActivity extends android.app.Activity {
         expand.setOnClickListener(v -> openFullMap(null));
         expand.setContentDescription("Vollbild");
         add(controls,expand,48,48,0);
+        if (frame.getChildAt(0).findViewWithTag("cockpit-offline-map")!=null) {
+            Button style=ui.button("Ansicht",DriveUi.BLUE,false,()->{
+                if (settingsAllowed()) MapScene.options(this);
+            });
+            style.setTextSize(13);
+            add(controls,style,74,48,0);
+        }
         add(controls,new Space(this),0,1,1);
         for (int step : new int[]{-1,1}) {
             Button zoom = ui.button(step>0 ? "+" : "−",TEXT,false,()->map.zoom(step));
@@ -530,6 +537,7 @@ public final class MainActivity extends android.app.Activity {
             android.widget.LinearLayout linearLayoutColumn = this.ui.column();
             android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offline-Karten", BLUE);
             DriveUi driveUi = this.ui;
+            ui.action(linearLayoutCard,"Kartenansicht · Tag, Nacht, Perspektive",BLUE,()->MapScene.options(this));
             ui.action(linearLayoutCard, "Navi-Karten herunterladen", BLUE, this::navigation);
             if (new MapPacks(this).files(".map").length>0) {
                 str = "Cockpit und Navi verwenden dieselben Offline-Karten. Die Raster-Einstellungen gelten nur als Ersatz, falls keine Navi-Karte lesbar ist.";

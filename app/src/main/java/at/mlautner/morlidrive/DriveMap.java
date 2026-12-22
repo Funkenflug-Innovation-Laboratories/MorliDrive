@@ -20,6 +20,7 @@ final class DriveMap extends FrameLayout {
     private final String revision;
     private MapView raster;
     private org.mapsforge.map.android.view.MapView vector;
+    private MapScene scene;
     private CenterButton center;
     private boolean follow = true, userZoom;
     private TripEngine.Fix last;
@@ -35,7 +36,7 @@ final class DriveMap extends FrameLayout {
         if (!revision.isEmpty()) {
             vector = OfflineBasemap.create(activity);
             vector.setZoomLevel((byte)13);
-            if (OfflineBasemap.load(vector,packs,full ? "morli-full" : "morli-drive",
+            if (OfflineBasemap.load(vector,packs,
                     file -> android.util.Log.w("MorliDrive","Karte unlesbar: "+file.getName())) == 0) {
                 vector.destroyAll();
                 vector = null;
@@ -49,7 +50,8 @@ final class DriveMap extends FrameLayout {
         }
         vector.setTag("cockpit-offline-map");
         vector.setContentDescription("Offline-Karte · Mapsforge");
-        addView(vector,-1,-1);
+        scene=new MapScene(vector);
+        addView(scene,-1,-1);
         DriveUi ui = new DriveUi(activity);
         TextView credit = ui.text("© OpenStreetMap-Mitwirkende · ODbL · Mapsforge",10,DriveUi.TEXT);
         credit.setBackgroundColor(0xdd09121e);
@@ -67,7 +69,7 @@ final class DriveMap extends FrameLayout {
         Paint ring = paint(0xffffffff);
         ring.setStyle(Style.STROKE);
         ring.setStrokeWidth(ui.dp(3));
-        position = new FixedPixelCircle(null,ui.dp(8),paint(0xff007bdb),ring);
+        position = new FixedPixelCircle(null,8,paint(0xff007bdb),ring);
         Layers layers = vector.getLayerManager().getLayers();
         layers.add(trail);
         layers.add(position);
@@ -87,7 +89,7 @@ final class DriveMap extends FrameLayout {
         if (raster!=null) { raster.setMarks(values); return; }
         GroupLayer next = new GroupLayer();
         Paint radar=paint(0xffffcc83), hazard=paint(0xffed4444), parking=paint(0xff12ad78);
-        int radius = new DriveUi(getContext()).dp(6);
+        int radius = 6;
         for (int i=0;i<values.length();i++) {
             JSONObject item = values.optJSONObject(i);
             if (item==null) continue;
@@ -100,7 +102,7 @@ final class DriveMap extends FrameLayout {
         Layers layers=vector.getLayerManager().getLayers();
         if (marks!=null) layers.remove(marks,false);
         marks=next;
-        layers.add(2,marks);
+        layers.add(3,marks);
     }
 
     void attachCenter(FrameLayout frame, Runnable request) {
@@ -111,6 +113,7 @@ final class DriveMap extends FrameLayout {
 
     private void setFollow(boolean enabled) {
         follow=enabled;
+        position.setVisible(!scene.orient(follow,last!=null));
         if (center!=null) center.setSelected(enabled);
     }
 
@@ -137,6 +140,7 @@ final class DriveMap extends FrameLayout {
         } else points.clear();
         trail.setPoints(points);
         position.setLatLong(here);
+        position.setVisible(!scene.orient(follow,true));
         if (follow) {
             if (last==null && !userZoom) vector.setZoomLevel((byte)16);
             vector.setCenter(here);

@@ -22,6 +22,7 @@ final class OfflineBasemap {
         }
         MapView map = new MapView(activity);
         map.setBuiltInZoomControls(false);
+        map.getModel().displayModel.setBackgroundColor(MapScene.initialNight(activity) ? 0xff091b34 : 0xffeeeeef);
         return map;
     }
 
@@ -34,7 +35,7 @@ final class OfflineBasemap {
         return key.toString();
     }
 
-    static int load(MapView map, MapPacks packs, String cache, Consumer<File> unreadable) {
+    static int load(MapView map, MapPacks packs, Consumer<File> unreadable) {
         MultiMapDataStore maps = new MultiMapDataStore(MultiMapDataStore.DataPolicy.RETURN_FIRST);
         int count = 0;
         for (File file : packs.files(".map")) {
@@ -48,8 +49,10 @@ final class OfflineBasemap {
         }
         if (count > 0) {
             map.getLayerManager().getLayers().add(AndroidUtil.createTileRendererLayer(
-                AndroidUtil.createTileCache(map.getContext(),cache,map.getModel().displayModel.getTileSize(),1f,1.3),
-                map.getModel().mapViewPosition,maps,MapsforgeThemes.DEFAULT));
+                new org.mapsforge.map.layer.cache.InMemoryTileCache(48),
+                map.getModel().mapViewPosition,maps,MapScene.initialNight(map.getContext())
+                ? new org.mapsforge.map.android.rendertheme.AssetsRenderTheme(map.getResources().getAssets(),"","night.xml")
+                : MapsforgeThemes.DEFAULT));
         } else maps.close();
         return count;
     }

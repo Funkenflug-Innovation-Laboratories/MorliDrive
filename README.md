@@ -1,4 +1,8 @@
-# Morli Drive 0.9.1 Lab
+# Morli Drive 0.9.2 Lab
+
+Unter „Ansicht“ im Cockpit lässt sich die Darstellung für Cockpit, Vollbild und Navi einstellen. Standard ist die Schrägansicht. Die Gebäude ab Zoom 16 nutzen lokale Grundrisse mit schematischer Höhe. Bei aktiver GPS-Nachführung dreht sich die Karte ab 5 km/h mit dem Kurs. Im Stand bleibt die letzte Richtung erhalten. Nach manuellem Verschieben schaltet das Fadenkreuz wieder auf Nachführung.
+
+Im Automatikmodus wechselt der Lichtsensor nach 3,5 Sekunden bei höchstens 35 Lux zur Nachtkarte und ab 95 Lux zur Tageskarte. Ohne Sensor gilt die Android-Nachteinstellung. Die Wahl von Tag, Nacht oder Automatik sowie die Perspektive werden lokal gespeichert. Die Bildschirmhelligkeit selbst bleibt unverändert.
 
 Das Cockpit zeigt GPS-Tempo, Fahrtstrecke, Kilometerstand und OBD-Status zusammen an. Die Karte liegt im Hochformat darunter und im Querformat links. Weitere Schnellaktionen sind durch seitliches Wischen erreichbar. Tanken bleibt unten fest angeheftet. Cockpit, Vollbild und Navi laden dieselben lokalen Mapsforge-Karten. Die Rasterkarte dient im Cockpit und Vollbild als Ersatz, wenn keine lesbare Vektorkarte vorhanden ist.
 

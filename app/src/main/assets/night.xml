@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rendertheme xmlns="http://mapsforge.org/renderTheme" version="6" map-background="#091b33" map-background-outside="#071326">
+    <rule e="way" k="landuse" v="residential|commercial|retail|industrial">
+        <area fill="#112742"/>
+    </rule>
+    <rule e="way" k="landuse|natural|leisure" v="forest|wood|grass|meadow|park|recreation_ground">
+        <area fill="#0c353b"/>
+    </rule>
+    <rule e="way" k="natural|waterway|landuse" v="water|riverbank|reservoir|basin">
+        <area fill="#084772"/>
+    </rule>
+    <rule e="way" k="waterway" v="river|stream|canal">
+        <line stroke="#15649b" stroke-width="1.1"/>
+    </rule>
+    <rule e="way" k="building" v="*" zoom-min="14">
+        <area fill="#354a62" stroke="#455d76" stroke-width="0.3"/>
+    </rule>
+    <rule e="way" k="railway" v="rail|tram" zoom-min="12">
+        <line stroke="#637994" stroke-width="0.7" stroke-dasharray="6,3"/>
+    </rule>
+    <rule e="way" k="highway" v="path|footway|cycleway|track|steps" zoom-min="15">
+        <line stroke="#4b7091" stroke-width="0.55" stroke-dasharray="4,2"/>
+    </rule>
+    <rule e="way" k="highway" v="service|living_street|pedestrian" zoom-min="14">
+        <line stroke="#6898be" stroke-width="0.9"/>
+    </rule>
+    <rule e="way" k="highway" v="residential|unclassified|road" zoom-min="12">
+        <line stroke="#6cc2ff" stroke-width="1.15"/>
+    </rule>
+    <rule e="way" k="highway" v="tertiary|secondary|tertiary_link|secondary_link" zoom-min="10">
+        <line stroke="#81d3ff" stroke-width="1.7"/>
+    </rule>
+    <rule e="way" k="highway" v="primary|primary_link|trunk|trunk_link|motorway|motorway_link">
+        <line stroke="#ffc46a" stroke-width="2.1"/>
+    </rule>
+    <rule e="way" k="highway" v="*" zoom-min="14">
+        <pathText k="name" font-size="12" font-style="bold" fill="#ecf7ff" stroke="#091b33" stroke-width="2.4" repeat="true"/>
+    </rule>
+    <rule e="node" k="place" v="city|town">
+        <caption k="name" font-size="16" font-style="bold" fill="#ffffff" stroke="#091b33" stroke-width="3" priority="10"/>
+    </rule>
+    <rule e="node" k="place" v="village|suburb|hamlet|neighbourhood" zoom-min="11">
+        <caption k="name" font-size="13" fill="#cdeaff" stroke="#091b33" stroke-width="2"/>
+    </rule>
+    <rule e="any" k="addr:housenumber" v="*" zoom-min="17">
+        <caption k="addr:housenumber" font-size="10" fill="#ffffff" stroke="#122539" stroke-width="1.2"/>
+    </rule>
+</rendertheme>
