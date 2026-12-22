@@ -13,6 +13,7 @@ public final class MainActivity extends android.app.Activity {
     private android.view.View drivePage;
     private boolean driveShown;
     private DriveMap fullMap;
+    private GuidanceBar directions, fullDirections;
     private android.widget.EditText introKm;
     private android.widget.EditText introName;
     private android.widget.EditText introPlate;
@@ -346,6 +347,9 @@ public final class MainActivity extends android.app.Activity {
         clock = label("",16,TEXT);
         add(header,clock,54,-1,0);
 
+        directions=new GuidanceBar(this);
+        directions.setOnClickListener(v->navigation());
+        root.addView(directions,-1,-2);
         LinearLayout body = box(portrait);
         root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout panel = ui.column();
@@ -492,6 +496,9 @@ public final class MainActivity extends android.app.Activity {
             }
         }), 38, 48, 0.0f);
         linearLayoutColumn.addView(linearLayoutRow, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        fullDirections=new GuidanceBar(this);
+        fullDirections.setOnClickListener(v->navigation());
+        linearLayoutColumn.addView(fullDirections,-1,-2);
         FrameLayout fullFrame = new FrameLayout(this);
         fullFrame.addView(mapViewCreateMap, new FrameLayout.LayoutParams(-1,-1));
         mapViewCreateMap.attachCenter(fullFrame, this::ensureGps);
@@ -537,6 +544,7 @@ public final class MainActivity extends android.app.Activity {
             android.widget.LinearLayout linearLayoutColumn = this.ui.column();
             android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offline-Karten", BLUE);
             DriveUi driveUi = this.ui;
+            ui.action(linearLayoutCard,"Tempolimit und Warnton",DriveUi.AMBER,()->SpeedWarning.settings(this));
             ui.action(linearLayoutCard,"Kartenansicht · Tag, Nacht, Perspektive",BLUE,()->MapScene.options(this));
             ui.action(linearLayoutCard, "Kartenmanager öffnen", BLUE, ()->startActivity(new Intent(this,NavigationActivity.class).putExtra("catalog",true)));
             if (new MapPacks(this).files(".map").length>0) {
@@ -1492,6 +1500,7 @@ public final class MainActivity extends android.app.Activity {
         }
         DriveMap mapView = this.fullMap;
         if (mapView != null) {
+            fullDirections.update(DriveService.latest);
             mapView.update(DriveService.latest, DriveService.driving);
             return;
         }
@@ -1508,6 +1517,7 @@ public final class MainActivity extends android.app.Activity {
             this.clock.setText(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date()));
             this.trip.setText(DriveService.driving ? fmt(DriveService.tripMeters / 1000.0d, 1) + " km" : "Bereit");
             this.odo.setText(this.store.calibrated() ? fmt(this.store.odo(), 1) + " km" : "Nicht kalibriert");
+            directions.update(fix);
             this.map.update(fix, DriveService.driving);
             ObdClient.Snapshot snapshot = ObdClient.latest;
             boolean live = snapshot!=null && SystemClock.elapsedRealtime()-snapshot.time<=TripEngine.MAX_GAP_MS;

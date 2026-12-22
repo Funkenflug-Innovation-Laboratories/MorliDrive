@@ -11,6 +11,7 @@
 ---context:global
 
 # Car profile
+assign distance_bias = 0
 assign validForCars        = true
 
 # Use the following switches to change behaviour
@@ -236,6 +237,7 @@ assign costfactor =
   else if is_avoided_toll_road then 10000
   else if is_avoided_motorway then 10
   else min 9999
+  add distance_bias
   add town_penalty
   add no_forest_penalty
   add no_river_penalty

@@ -18,6 +18,10 @@ final class HomeLabApi {
     }
 
     static String request(String str, String str2, String str3) throws Exception {
+        return request(str,str2,str3,false);
+    }
+
+    static String request(String str,String str2,String str3,boolean bearer)throws Exception{
         javax.net.ssl.HttpsURLConnection httpsURLConnection = (javax.net.ssl.HttpsURLConnection) new java.net.URL(str).openConnection();
         try {
             httpsURLConnection.setInstanceFollowRedirects(false);
@@ -25,7 +29,7 @@ final class HomeLabApi {
             httpsURLConnection.setReadTimeout(15000);
             httpsURLConnection.setRequestProperty("Accept", "application/json");
             if (str2 != null) {
-                httpsURLConnection.setRequestProperty("Authorization", "Token " + str2);
+                httpsURLConnection.setRequestProperty("Authorization", (bearer ? "Bearer " : "Token ") + str2);
             }
             if (str3 != null) {
                 httpsURLConnection.setRequestMethod("POST");

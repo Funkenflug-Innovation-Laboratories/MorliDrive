@@ -33,6 +33,7 @@ final class DawarichSettings {
                 m2lambda$show$0$atmlautnermorlidriveDawarichSettings(editTextField, editTextField2);
             }
         });
+        ServiceCheck.add(activity,ui,linearLayoutCard,store,secrets,false);
         this.ui.action(linearLayoutCard, "API-Schlüssel entfernen", -13181, new Runnable() { // from class: DawarichSettings$$ExternalSyntheticLambda1
             @Override // Runnable
             public final void run() {

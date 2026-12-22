@@ -1,6 +1,6 @@
-# Morli Drive 0.9.3 Lab
+# Morli Drive 0.9.4 Lab
 
-Unter „Navi“ → „Ziel“ → „Auf Karte wählen“ die Karte unter dem Fadenkreuz verschieben und das Ziel bestätigen. Orte lassen sich lokal benennen und wiederverwenden. Bei Zoom 17 erscheinen verfügbare Hausnummern. Die orange Route bleibt beim Wechsel ins Cockpit im Arbeitsspeicher, die gefahrene Spur ist violett. Sprachansagen und Neuberechnung laufen in der geöffneten Navi-Ansicht. „Stopp“ beendet die Route.
+Unter „Navi“ → „Ziel“ → „Auf Karte wählen“ die Karte unter dem Fadenkreuz verschieben und das Ziel bestätigen. Orte lassen sich lokal benennen und wiederverwenden. Bei Zoom 17 erscheinen verfügbare Hausnummern. Die orange Route bleibt beim Wechsel ins Cockpit im Arbeitsspeicher, die gefahrene Spur ist violett. Die Neuberechnung funktioniert auch im Cockpit. Für Sprachansagen die Navi-Ansicht geöffnet lassen. „Stopp“ beendet die Route.
 
 Der Kartenmanager bietet Länder und regionale Karten. Für Österreich lädt er rechteckige Ausschnitte mit Umland aus der Mapsforge-v5-Landesdatei. BRouter-Straßendaten und der österreichweite Suchindex werden gemeinsam genutzt. Eine vorhandene Gesamtkarte deckt alle neun Bundesländer ab. Für den Vergleichstest MORLI_TEST_AUSTRIA auf den Pfad zur Österreich-Datei setzen.
 

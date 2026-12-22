@@ -20,7 +20,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private final Sensor light;
     private final TileRendererLayer renderer;
     private final BuildingLayer buildings;
-    private final View arrow;
+    private final VehicleArrow arrow;
     private boolean dark, listening, tilted, selecting;
     void picking(boolean value){
         selecting=value;
@@ -81,24 +81,8 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             map.getLayerManager().getLayers().add(buildings);
         } else { renderer=null; buildings=null; }
         addView(map,-1,-1);
-        arrow=new View(getContext()) {
-            final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
-            final Path shape=new Path();
-            @Override protected void onDraw(Canvas c) {
-                float s=getWidth()/40f;
-                c.scale(s,s);
-                shape.rewind();
-                shape.moveTo(20,3); shape.lineTo(35,35); shape.lineTo(20,28); shape.lineTo(5,35); shape.close();
-                pen.setStrokeJoin(Paint.Join.ROUND);
-                pen.setStyle(Paint.Style.STROKE);
-                pen.setStrokeWidth(7); pen.setColor(0xd8101c26); c.drawPath(shape,pen);
-                pen.setStrokeWidth(3.5f); pen.setColor(Color.WHITE); c.drawPath(shape,pen);
-                pen.setStyle(Paint.Style.FILL); pen.setColor(0xffffb520); c.drawPath(shape,pen);
-                shape.rewind();shape.moveTo(20,3);shape.lineTo(20,28);shape.lineTo(35,35);shape.close();
-                pen.setColor(0xffed630b);c.drawPath(shape,pen);
-            }
-        };
-        int side=new DriveUi(getContext()).dp(44);
+        arrow=new VehicleArrow(getContext());
+        int side=new DriveUi(getContext()).dp(56);
         arrow.setVisibility(GONE);
         addView(arrow,side,side);
         map.getMapScaleBar().setVisible(false);
@@ -109,6 +93,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private void configure() {
         stopSensor();
         tilted=!selecting && prefs.getBoolean("tilt",true);
+        arrow.pitch(tilted);
         if (buildings!=null) { buildings.raised=tilted; buildings.requestRedraw(); }
         requestLayout();
         int mode=prefs.getInt("mode",0);

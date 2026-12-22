@@ -131,27 +131,39 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         return getWritableDatabase().insertOrThrow("trips", null, contentValues);
     }
 
-    synchronized void point(long j, TripEngine.Fix fix, double d) {
-        android.database.sqlite.SQLiteDatabase writableDatabase = getWritableDatabase();
-        writableDatabase.beginTransaction();
+    synchronized long startBuffered(java.util.List<TripEngine.Fix> fixes,double total) {
+        android.database.sqlite.SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
         try {
-            android.content.ContentValues contentValues = new android.content.ContentValues();
-            contentValues.put("trip", Long.valueOf(j));
-            contentValues.put("time", Long.valueOf(fix.wall));
-            contentValues.put("lat", Double.valueOf(fix.lat));
-            contentValues.put("lon", Double.valueOf(fix.lon));
-            contentValues.put("kmh", Double.valueOf(fix.kmh));
-            contentValues.put("accuracy", Double.valueOf(fix.accuracy));
-            writableDatabase.insertOrThrow("points", null, contentValues);
-            android.content.ContentValues contentValues2 = new android.content.ContentValues();
-            contentValues2.put("meters", Double.valueOf(d));
-            writableDatabase.update("trips", contentValues2, "id=?", new String[]{"" + j});
-            writableDatabase.setTransactionSuccessful();
-            writableDatabase.endTransaction();
-        } catch (Throwable th) {
-            writableDatabase.endTransaction();
-            throw th;
-        }
+            long trip=start(fixes.get(0).wall);
+            for(TripEngine.Fix fix:fixes)insertFix(db,trip,fix);
+            updateDistance(db,trip,total);
+            db.setTransactionSuccessful();
+            return trip;
+        } finally {db.endTransaction();}
+    }
+
+    private void insertFix(android.database.sqlite.SQLiteDatabase db,long trip,TripEngine.Fix fix){
+        android.content.ContentValues row=new android.content.ContentValues();
+        row.put("trip",trip);row.put("time",fix.wall);row.put("lat",fix.lat);
+        row.put("lon",fix.lon);row.put("kmh",fix.kmh);row.put("accuracy",fix.accuracy);
+        db.insertOrThrow("points",null,row);
+    }
+
+    private void updateDistance(android.database.sqlite.SQLiteDatabase db,long trip,double meters){
+        android.content.ContentValues row=new android.content.ContentValues();
+        row.put("meters",meters);
+        db.update("trips",row,"id=?",new String[]{Long.toString(trip)});
+    }
+
+    synchronized void point(long trip, TripEngine.Fix fix, double meters) {
+        android.database.sqlite.SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            insertFix(db,trip,fix);
+            updateDistance(db,trip,meters);
+            db.setTransactionSuccessful();
+        } finally {db.endTransaction();}
     }
 
     synchronized void end(long j, long j2) {

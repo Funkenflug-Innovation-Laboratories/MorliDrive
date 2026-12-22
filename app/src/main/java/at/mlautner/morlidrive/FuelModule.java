@@ -80,13 +80,14 @@ final class FuelModule {
         editTextField2.setHint(secrets.status(str));
         final android.widget.EditText editTextField3 = this.ui.field(linearLayoutCard, "Suchfilter", "tag:Tankbeleg", this.db.get("fuel_query", "tag:Tankbeleg"), TEXT);
         DriveUi driveUi = this.ui;
-        driveUi.add(linearLayoutCard, driveUi.text("Ein lesender API-Token reicht für den Import.", 14, -4996399));
+        driveUi.add(linearLayoutCard, driveUi.text("Standardfilter: In Paperless den Tag „Tankbeleg“ vergeben. Bereits importierte Belege werden ausgeblendet.", 14, -4996399));
         this.ui.action(linearLayoutCard, "Paperless speichern", -7872586, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda13
             @Override // Runnable
             public final void run() {
                 m16lambda$settings$1$atmlautnermorlidriveFuelModule(editTextField, editTextField3, str, editTextField2);
             }
         });
+        ServiceCheck.add(activity,ui,linearLayoutCard,db,secrets,true);
         this.ui.action(linearLayoutCard, "API-Token entfernen", -13181, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda14
             @Override // Runnable
             public final void run() {

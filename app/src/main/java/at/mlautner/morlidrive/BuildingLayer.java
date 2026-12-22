@@ -55,6 +55,13 @@ final class BuildingLayer extends Layer {
     }
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path walls = new Path(), roof = new Path();
+    private final Path bright=new Path(), shaded=new Path();
+    private void drawPlane(Canvas canvas,Path face,int color){
+        if(face.isEmpty())return;
+        ink.setColor(color);
+        canvas.drawPath(face,ink);
+        canvas.drawPath(face,edge);
+    }
     volatile boolean dark;
     BuildingLayer(MapDataStore data) { this.data=data; }
 
@@ -109,53 +116,77 @@ final class BuildingLayer extends Layer {
         occupied.clear();
         placed.clear();
         ArrayList<PointOfInterest> addresses=new ArrayList<>();
+        ArrayList<Way> visible=new ArrayList<>();
         for (Tile tile:LayerUtil.getTiles(bounds,zoom,size)) {
             Block block=buildings(tile);
             if(zoom>=17)addresses.addAll(block.addresses);
-            for (Way way:block.ways) {
-                if (!drawn.add(way)) continue;
-                // Project the vertical height onto the tilted ground plane. Limit tall
-                // silhouettes so streets and nearby entrances remain visible.
-                double height=tilted ? Math.min(20*scale,elevation(way.tags)*slope) : 0;
-                float dx=(float)(-sin*height),dy=(float)(-cos*height);
-                roof.rewind();
-                roof.setFillType(Path.FillType.EVEN_ODD);
-                walls.rewind();
-                for (LatLong[] ring:way.latLongs) {
-                    if (ring.length<4) continue;
-                    LatLong first=ring[0], end=ring[ring.length-1];
-                    // Delta decoded map coordinates may differ by a rounding error.
-                    if (Math.abs(first.latitude-end.latitude)>0.000002 ||
-                        Math.abs(first.longitude-end.longitude)>0.000002) continue;
-                    float a=0,b=0;
-                    for (int i=0;i<ring.length;i++) {
-                        float x=(float)(MercatorProjection.longitudeToPixelX(ring[i].longitude,world)-origin.x);
-                        float y=(float)(MercatorProjection.latitudeToPixelY(ring[i].latitude,world)-origin.y);
-                        if (i==0) roof.moveTo(x+dx,y+dy);
-                        else {
-                            roof.lineTo(x+dx,y+dy);
-                            walls.moveTo(a,b); walls.lineTo(x,y);
-                            walls.lineTo(x+dx,y+dy); walls.lineTo(a+dx,b+dy); walls.close();
+            if(tilted || zoom>=17)for(Way way:block.ways)
+                if(way.latLongs.length>0 && way.latLongs[0].length>=4 && drawn.add(way))visible.add(way);
+        }
+        // Paint far buildings before those nearer the driver, including after a turn.
+        double longitudeScale=Math.cos(Math.toRadians(bounds.getCenterPoint().latitude));
+        visible.sort(java.util.Comparator.comparingDouble(w->{
+            LatLong v=w.latLongs[0][0];
+            return sin*v.longitude*longitudeScale-cos*v.latitude;
+        }));
+        int sun=night?0xff526b88:0xffbcb6af;
+        int shade=night?0xff243954:0xff958b82;
+        int front=night?0xff354f6d:0xffa89f95;
+        for(Way way:visible){
+            double height=tilted ? Math.min(24*scale,elevation(way.tags)*slope) : 0;
+            float dx=(float)(-sin*height),dy=(float)(-cos*height);
+            roof.rewind();
+            roof.setFillType(Path.FillType.EVEN_ODD);
+            walls.rewind();
+            bright.rewind();
+            shaded.rewind();
+            for(LatLong[] ring:way.latLongs){
+                if(ring.length<4)continue;
+                LatLong first=ring[0],end=ring[ring.length-1];
+                if(Math.abs(first.latitude-end.latitude)>.000002 ||
+                        Math.abs(first.longitude-end.longitude)>.000002)continue;
+                double winding=0;
+                for(int i=1;i<ring.length;i++)
+                    winding+=(ring[i-1].longitude-first.longitude)*(first.latitude-ring[i].latitude)
+                            -(ring[i].longitude-first.longitude)*(first.latitude-ring[i-1].latitude);
+                float a=0,b=0;
+                for(int i=0;i<ring.length;i++){
+                    float x=(float)(MercatorProjection.longitudeToPixelX(ring[i].longitude,world)-origin.x);
+                    float y=(float)(MercatorProjection.latitudeToPixelY(ring[i].latitude,world)-origin.y);
+                    if(i==0)roof.moveTo(x+dx,y+dy);
+                    else{
+                        roof.lineTo(x+dx,y+dy);
+                        double run=(x-a)*cos-(y-b)*sin;
+                        double depth=(x-a)*sin+(y-b)*cos;
+                        boolean facing=run*winding<0;
+                        if(tilted && (ring==way.latLongs[0] ? facing : !facing)){
+                            double normal=Math.copySign(1,run)*depth/Math.max(.1,Math.hypot(run,depth));
+                            Path face=normal<-.32?bright:normal>.32?shaded:walls;
+                            face.moveTo(a,b);face.lineTo(x,y);
+                            face.lineTo(x+dx,y+dy);face.lineTo(a+dx,b+dy);face.close();
                         }
-                        a=x; b=y;
                     }
-                    roof.close();
+                    a=x;b=y;
                 }
-                if(tilted){
-                    ink.setColor(night ? 0xff293a52 : 0xffa19b99);
-                    canvas.drawPath(walls,ink);
-                    edge.setColor(night?0xff111e30:0xff756d6a);
-                    canvas.drawPath(walls,edge);
-                    ink.setColor(night ? 0xff516580 : 0xffd7cfca);
-                    canvas.drawPath(roof,ink);
-                    edge.setColor(night?0xff91a9c1:0xff887e78);
-                    canvas.drawPath(roof,edge);
-                }
-                if(zoom>=17 && !roof.isEmpty()){
-                    roof.computeBounds(boundsRoof,true);
-                    label(canvas,number(way.tags),boundsRoof.centerX(),boundsRoof.centerY(),scale,angle);
-                }
+                roof.close();
             }
+            if(roof.isEmpty())continue;
+            roof.computeBounds(boundsRoof,true);
+            if(tilted){
+                // Soft contact shadow, distinct wall planes and a fine roof rim.
+                canvas.save();
+                canvas.translate(-dx+(float)(cos*height*.35),-dy-(float)(sin*height*.35));
+                ink.setColor(night?0x78020c1b:0x372a2621);
+                canvas.drawPath(roof,ink);
+                canvas.restore();
+                edge.setColor(night?0xff152942:0xff857e75);
+                drawPlane(canvas,walls,front);
+                drawPlane(canvas,bright,sun);
+                drawPlane(canvas,shaded,shade);
+                edge.setColor(night?0xff8299b0:0xff9a938b);
+                drawPlane(canvas,roof,night?0xff52667e:0xffddd8d1);
+            }
+            if(zoom>=17)label(canvas,number(way.tags),boundsRoof.centerX(),boundsRoof.centerY(),scale,angle);
         }
         for(PointOfInterest point:addresses){
             float x=(float)(MercatorProjection.longitudeToPixelX(point.position.longitude,world)-origin.x);

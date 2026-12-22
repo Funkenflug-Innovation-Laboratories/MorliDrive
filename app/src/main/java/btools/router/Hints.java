@@ -1,6 +1,15 @@
 package btools.router;
 import java.util.*;
 public final class Hints {
+    public static int speedLimit(OsmPathElement p){
+        if(p.message==null)return 0;
+        int n=p.message.vmaxExplicit;
+        if(n<5 || n>160)return 0;
+        String way=p.message.wayKeyValues;
+        if(way!=null && (way.contains("maxspeed:conditional=") || way.contains("maxspeed:forward=")
+            || way.contains("maxspeed:backward=")))return 0;
+        return n;
+    }
     public static SortedMap<Integer,String> read(OsmTrack t){
         SortedMap<Integer,String> out = new TreeMap<>();
         if(t.voiceHints != null) for(VoiceHint h:t.voiceHints.list){

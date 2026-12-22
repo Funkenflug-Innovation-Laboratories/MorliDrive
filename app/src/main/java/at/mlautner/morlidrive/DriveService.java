@@ -140,13 +140,9 @@ public final class DriveService extends android.app.Service implements android.l
                 }
             }
             if (eventAccept == TripEngine.Event.START) {
-                this.trip = this.store.start(this.engine.candidateFirst.wall);
-                tripStarted = this.engine.candidateFirst.wall;
-                java.util.Iterator<TripEngine.Fix> it = this.pre.iterator();
-                while (it.hasNext()) {
-                    this.store.point(this.trip, it.next(), this.engine.distanceM);
-                }
-                this.pre.clear();
+                this.trip = store.startBuffered(pre,engine.distanceM);
+                tripStarted = engine.candidateFirst.wall;
+                pre.clear();
             } else if (z) {
                 long j = this.trip;
                 if (j >= 0) {
