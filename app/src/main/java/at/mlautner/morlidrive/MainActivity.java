@@ -24,7 +24,7 @@ public final class MainActivity extends android.app.Activity {
     private android.widget.TextView odo;
     private android.widget.FrameLayout pages;
     private CockpitActions shortcuts;
-    private android.widget.TextView speed;
+    private SpeedDial speed;
     private android.widget.TextView status;
     private Store store;
     private FuelModule tankBook;
@@ -91,7 +91,7 @@ public final class MainActivity extends android.app.Activity {
         android.widget.LinearLayout linearLayoutRow = this.ui.row();
         this.navigationBar = linearLayoutRow;
         linearLayoutRow.setPadding(dp(9), dp(6), dp(9), dp(8));
-        this.navigationBar.setBackgroundColor(-15722720);
+        this.navigationBar.setBackgroundColor(DriveUi.BACKGROUND);
         linearLayoutColumn.addView(this.navigationBar, new android.widget.LinearLayout.LayoutParams(-1, -2));
         setContentView(linearLayoutColumn);
         if (!introSeen() || (bundle != null && MainActivity.Area.INTRO.name().equals(bundle.getString("area")))) {
@@ -186,25 +186,27 @@ public final class MainActivity extends android.app.Activity {
         }
         view.requestFocus();
         this.driveShown = view == this.drivePage;
+        if (driveShown) chrome.bind(shortcutsBar,zoomBar,gpsButton,navigationBar);
+        else chrome.bind();
         if (this.vehicleOpen) ObdClient.exploreUntil=0;
         this.vehicleOpen = false;
         this.area = area;
         this.backAction = runnable;
         this.navigationBar.setVisibility(area != MainActivity.Area.INTRO ? android.view.View.VISIBLE : android.view.View.GONE);
         this.navigationBar.removeAllViews();
-        add(this.navigationBar, this.ui.button("Fahren", BLUE, area == MainActivity.Area.DRIVE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda42
+        add(this.navigationBar, this.ui.tab("Fahren", R.drawable.ic_car, area == MainActivity.Area.DRIVE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda42
             @Override // Runnable
             public final void run() {
                 m49lambda$show$0$atmlautnermorlidriveMainActivity();
             }
         }), 0, 52, 1.0f);
-        add(this.navigationBar, this.ui.button("Tanken", -7872586, area == MainActivity.Area.FUEL, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda44
+        add(this.navigationBar, this.ui.tab("Tanken", R.drawable.ic_fuel, area == MainActivity.Area.FUEL, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda44
             @Override // Runnable
             public final void run() {
                 m50lambda$show$1$atmlautnermorlidriveMainActivity(area);
             }
         }), 0, 52, 1.0f);
-        add(this.navigationBar, this.ui.button("Einstellungen", -3688961, area == MainActivity.Area.SETTINGS, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda45
+        add(this.navigationBar, this.ui.tab("Einstellungen", R.drawable.ic_sliders, area == MainActivity.Area.SETTINGS, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda45
             @Override // Runnable
             public final void run() {
                 m51lambda$show$2$atmlautnermorlidriveMainActivity(area);
@@ -268,214 +270,175 @@ public final class MainActivity extends android.app.Activity {
         return linearLayoutColumn;
     }
 
-    private android.view.View buildDrive() {
-        Runnable mainActivity$$ExternalSyntheticLambda56;
-        int i;
-        Runnable runnable;
-        boolean z = getResources().getConfiguration().orientation == 1;
-        android.widget.LinearLayout linearLayoutBox = box(true);
-        linearLayoutBox.setBackgroundColor(-15722720);
-        linearLayoutBox.setPadding(dp(9), dp(5), dp(9), dp(2));
-        android.widget.LinearLayout linearLayoutBox2 = box(false);
-        add(linearLayoutBox, linearLayoutBox2, -1, 44, 0.0f);
-        android.widget.TextView textViewTitle = this.ui.title(vehicleCaption(), 17, TEXT);
-        this.vehicleTitle = textViewTitle;
-        textViewTitle.setMaxLines(2);
-        this.vehicleTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        this.vehicleTitle.setGravity(16);
-        this.vehicleTitle.setOnClickListener(new android.view.View.OnClickListener() { // from class: MainActivity$$ExternalSyntheticLambda4
-            @Override // android.view.View.OnClickListener
-            public final void onClick(android.view.View view) {
-                m24lambda$buildDrive$3$atmlautnermorlidriveMainActivity(view);
-            }
-        });
-        this.vehicleTitle.setContentDescription("Fahrzeugprofil wechseln");
-        add(linearLayoutBox2, this.vehicleTitle, 0, -1, 3.0f);
-        android.widget.TextView textViewLabel = label("GPS wartet", 14, BLUE);
-        this.status = textViewLabel;
-        add(linearLayoutBox2, textViewLabel, 0, -1, 2.0f);
-        android.widget.TextView textViewLabel2 = label("", 16, TEXT);
-        this.clock = textViewLabel2;
-        add(linearLayoutBox2, textViewLabel2, 0, -1, 1.0f);
-        android.widget.TextView textViewLabel3 = label("OBD aus", 13, MUTED);
-        this.obdText = textViewLabel3;
-        obdText.setOnClickListener(v -> {
-            if (!settingsAllowed()) return;
+    private final MapControls chrome = new MapControls();
+    private View shortcutsBar, zoomBar, gpsButton;
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        chrome.touch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    private TextView indicator(LinearLayout parent, String title) {
+        TextView view = label(title,12,TEXT);
+        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dot.setSize(dp(9),dp(9));
+        dot.setColor(MUTED);
+        view.setCompoundDrawablesRelativeWithIntrinsicBounds(dot,null,null,null);
+        view.setCompoundDrawablePadding(dp(5));
+        view.setPaddingRelative(dp(6),0,dp(4),0);
+        parent.addView(view,dp(56),dp(48));
+        return view;
+    }
+
+    private void updateIndicator(TextView view, int color, String detail) {
+        android.graphics.drawable.GradientDrawable dot =
+            (android.graphics.drawable.GradientDrawable)view.getCompoundDrawablesRelative()[0];
+        dot.setColor(color);
+        view.setContentDescription(view.getText()+" · "+detail);
+        view.setTooltipText(detail);
+    }
+
+    private void openObdStatus() {
+        if (!settingsAllowed()) return;
+        if (!hasGps()) { requestLocation(); return; }
+        if (store.obdMac().isEmpty()) { obdSetup(); return; }
+        ObdClient.Snapshot data = ObdClient.latest;
+        if (!hasBluetooth() || data==null || SystemClock.elapsedRealtime()-data.time>TripEngine.MAX_GAP_MS) {
+            obdCheck();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("OBD · Momentaufnahme")
+                .setMessage("Drehzahl   "+obdValue(data,12," U/min",0)
+                    +"\nKühlmittel   "+obdValue(data,5," °C",0)
+                    +"\nSpannung   "+obdValue(data,66," V",1)
+                    +"\nTank   "+obdValue(data,47," %",0))
+                .setPositiveButton("Schließen",null)
+                .setNeutralButton("Verbindung",(d,i)->obdCheck()).show();
+    }
+
+    private View buildDrive() {
+        boolean portrait = getResources().getConfiguration().orientation == 1;
+        LinearLayout root = ui.column();
+        root.setBackgroundColor(DriveUi.BACKGROUND);
+        root.setPadding(dp(6),0,dp(6),0);
+        LinearLayout header = ui.row();
+        root.addView(header,-1,dp(52));
+        vehicleTitle = ui.title(vehicleCaption(),16,TEXT);
+        vehicleTitle.setSingleLine();
+        vehicleTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        vehicleTitle.setGravity(Gravity.CENTER_VERTICAL);
+        vehicleTitle.setOnClickListener(v -> vehiclePicker());
+        vehicleTitle.setContentDescription("Fahrzeugprofil wechseln");
+        android.graphics.drawable.Drawable car = getDrawable(R.drawable.ic_car).mutate();
+        car.setTint(DriveUi.BLUE);
+        vehicleTitle.setCompoundDrawablesRelativeWithIntrinsicBounds(car,null,null,null);
+        vehicleTitle.setCompoundDrawablePadding(dp(7));
+        add(header,vehicleTitle,0,-1,1);
+        status = indicator(header,"GPS");
+        status.setOnClickListener(v -> {
             if (!hasGps()) requestLocation();
-            else if (store.obdMac().isEmpty()) obdSetup();
-            else obdCheck();
+            else toast(DriveService.status);
         });
-        add(linearLayoutBox, textViewLabel3, -1, -2, 0.0f);
-        android.widget.LinearLayout linearLayoutBox3 = box(z);
-        add(linearLayoutBox, linearLayoutBox3, -1, 0, 1.0f);
-        android.widget.FrameLayout frameLayout = new android.widget.FrameLayout(this);
-        frameLayout.setBackground(this.ui.panel(-15063758, 16, -13351852));
-        frameLayout.setClipToOutline(true);
-        MapView mapViewCreateMap = createMap();
-        this.map = mapViewCreateMap;
-        frameLayout.addView(mapViewCreateMap, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        mapViewCreateMap.attachCenter(frameLayout, this::ensureGps);
-        android.widget.LinearLayout linearLayoutBox4 = box(true);
-        linearLayoutBox4.addView(btn("+", new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda5
-            @Override // Runnable
-            public final void run() {
-                m25lambda$buildDrive$4$atmlautnermorlidriveMainActivity();
-            }
-        }));
-        linearLayoutBox4.addView(btn("-", new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda6
-            @Override // Runnable
-            public final void run() {
-                m26lambda$buildDrive$5$atmlautnermorlidriveMainActivity();
-            }
-        }));
-        frameLayout.addView(linearLayoutBox4, new android.widget.FrameLayout.LayoutParams(dp(54), -2, 8388661));
-        android.widget.FrameLayout.LayoutParams layoutParams = new android.widget.FrameLayout.LayoutParams(dp(108), dp(48), 8388659);
-        layoutParams.setMargins(dp(5), dp(5), 0, 0);
-        frameLayout.addView(this.ui.button("Vollbild", BLUE, false, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda7
-            @Override // Runnable
-            public final void run() {
-                m27lambda$buildDrive$6$atmlautnermorlidriveMainActivity();
-            }
-        }), layoutParams);
-        android.widget.LinearLayout linearLayoutBox5 = box(true);
-        linearLayoutBox5.setBackground(this.ui.panel(-15063758, 16, -13351852));
-        linearLayoutBox5.setPadding(dp(8), dp(6), dp(8), dp(8));
-        add(linearLayoutBox5, label("GPS-Tacho", 14, MUTED), -1, -2, 0.0f);
-        android.widget.TextView textViewLabel4 = label("–", z ? 38 : 68, TEXT);
-        this.speed = textViewLabel4;
-        textViewLabel4.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
-        add(linearLayoutBox5, this.speed, -1, -2, 0.0f);
-        add(linearLayoutBox5, label("km/h", 18, MUTED), -1, -2, 0.0f);
-        android.widget.TextView textViewLabel5 = label("Keine Fahrt", 16, BLUE);
-        this.trip = textViewLabel5;
-        add(linearLayoutBox5, textViewLabel5, -1, -2, 0.0f);
-        android.widget.TextView textViewLabel6 = label("Kilometerstand: -", 15, TEXT);
-        this.odo = textViewLabel6;
-        add(linearLayoutBox5, textViewLabel6, -1, -2, 0.0f);
-        android.widget.TextView textViewLabel7 = label("", 14, -16535);
-        this.warning = textViewLabel7;
-        add(linearLayoutBox5, textViewLabel7, -1, -2, 0.0f);
-        android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
-        scrollView.addView(linearLayoutBox5);
-        scrollView.setFillViewport(true);
-        if (z) {
-            add(linearLayoutBox3, scrollView, -1, -2, 0.0f);
-            add(linearLayoutBox3, frameLayout, -1, 0, 1.0f);
+        obdText = indicator(header,"OBD");
+        obdText.setOnClickListener(v -> openObdStatus());
+        clock = label("",16,TEXT);
+        add(header,clock,54,-1,0);
+
+        LinearLayout body = box(portrait);
+        root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout panel = ui.column();
+        android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff17394b,0xff14263a,0xff111e30});
+        surface.setCornerRadius(dp(20));
+        panel.setBackground(surface);
+        LinearLayout metrics = ui.row();
+        panel.addView(metrics,-1,portrait ? dp(122) : -1);
+        speed = new SpeedDial(this);
+        add(metrics,speed,0,-1,1);
+        LinearLayout readings = ui.column();
+        readings.setGravity(Gravity.CENTER_VERTICAL);
+        readings.setPadding(dp(8),0,dp(8),0);
+        add(metrics,readings,0,-1,1);
+        trip = reading(readings,"FAHRT",DriveUi.GREEN);
+        odo = reading(readings,"KILOMETERSTAND",TEXT);
+        warning = label("",15,DriveUi.AMBER);
+        warning.setVisibility(View.GONE);
+        add(root,warning,-1,-2,0);
+
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackground(ui.panel(DriveUi.SURFACE,18,0));
+        frame.setClipToOutline(true);
+        map = createMap();
+        frame.addView(map,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout controls = ui.row();
+        controls.setPadding(dp(5),dp(5),dp(5),0);
+        ImageButton expand = new ImageButton(this);
+        expand.setBackground(ui.panel(DriveUi.SURFACE,14,DriveUi.BORDER));
+        expand.setImageResource(R.drawable.ic_expand);
+        expand.setOnClickListener(v -> openFullMap(null));
+        expand.setContentDescription("Vollbild");
+        add(controls,expand,48,48,0);
+        add(controls,new Space(this),0,1,1);
+        for (int step : new int[]{-1,1}) {
+            Button zoom = ui.button(step>0 ? "+" : "−",TEXT,false,()->map.zoom(step));
+            zoom.setContentDescription(step>0 ? "Vergrößern" : "Verkleinern");
+            zoom.setTextSize(24);
+            add(controls,zoom,48,48,0);
+        }
+        frame.addView(controls,new FrameLayout.LayoutParams(-1,-2));
+        map.attachCenter(frame,this::ensureGps);
+        zoomBar = controls;
+        gpsButton = frame.findViewWithTag("gps-center");
+        if (portrait) {
+            add(body,panel,-1,-2,0);
+            add(body,frame,-1,0,1);
         } else {
-            add(linearLayoutBox3, frameLayout, 0, -1, 3.0f);
-            add(linearLayoutBox3, scrollView, 0, -1, 2.0f);
+            add(body,frame,0,-1,1.5f);
+            ScrollView scroll = new ScrollView(this);
+            scroll.setFillViewport(true);
+            scroll.addView(panel);
+            add(body,scroll,0,-1,1);
         }
-        android.widget.LinearLayout linearLayoutBox6 = box(false);
-        add(linearLayoutBox, linearLayoutBox6, -1, 54, 0.0f);
-        android.widget.HorizontalScrollView horizontalScrollView = new android.widget.HorizontalScrollView(this);
-        horizontalScrollView.setFillViewport(true);
-        android.widget.LinearLayout linearLayoutBox7 = box(false);
-        horizontalScrollView.addView(linearLayoutBox7);
-        add(linearLayoutBox6, horizontalScrollView, 0, -1, 1.0f);
-        for (String str : this.shortcuts.visible()) {
-            str.hashCode();
-            switch (str) {
-                case "Parken":
-                    mainActivity$$ExternalSyntheticLambda56 = new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda10
-                        @Override // Runnable
-                        public final void run() {
-                            m30lambda$buildDrive$9$atmlautnermorlidriveMainActivity();
-                        }
-                    };
-                    i = -7872586;
-                    add(linearLayoutBox7, this.ui.button(str, i, false, mainActivity$$ExternalSyntheticLambda56), 86, -1, 1.0f);
-                    break;
-                case "Navi":
-                    mainActivity$$ExternalSyntheticLambda56 = new MainActivity$$ExternalSyntheticLambda56(this);
-                    i = BLUE;
-                    add(linearLayoutBox7, this.ui.button(str, i, false, mainActivity$$ExternalSyntheticLambda56), 86, -1, 1.0f);
-                    break;
-                case "Radar":
-                    mainActivity$$ExternalSyntheticLambda56 = new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda8
-                        @Override // Runnable
-                        public final void run() {
-                            m28lambda$buildDrive$7$atmlautnermorlidriveMainActivity();
-                        }
-                    };
-                    i = -13181;
-                    add(linearLayoutBox7, this.ui.button(str, i, false, mainActivity$$ExternalSyntheticLambda56), 86, -1, 1.0f);
-                    break;
-                case "Fahrten":
-                    runnable = new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda12
-                        @Override // Runnable
-                        public final void run() {
-                            history();
-                        }
-                    };
-                    i = -3688961;
-                    mainActivity$$ExternalSyntheticLambda56 = runnable;
-                    add(linearLayoutBox7, this.ui.button(str, i, false, mainActivity$$ExternalSyntheticLambda56), 86, -1, 1.0f);
-                    break;
-                case "Fahrzeug":
-                    runnable = new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda13
-                        @Override // Runnable
-                        public final void run() {
-                            showVehicle();
-                        }
-                    };
-                    i = -3688961;
-                    mainActivity$$ExternalSyntheticLambda56 = runnable;
-                    add(linearLayoutBox7, this.ui.button(str, i, false, mainActivity$$ExternalSyntheticLambda56), 86, -1, 1.0f);
-                    break;
-                case "Gefahr":
-                    mainActivity$$ExternalSyntheticLambda56 = new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda9
-                        @Override // Runnable
-                        public final void run() {
-                            m29lambda$buildDrive$8$atmlautnermorlidriveMainActivity();
-                        }
-                    };
-                    i = -22619;
-                    add(linearLayoutBox7, this.ui.button(str, i, false, mainActivity$$ExternalSyntheticLambda56), 86, -1, 1.0f);
-                    break;
+        HorizontalScrollView strip = new HorizontalScrollView(this);
+        strip.setFillViewport(true);
+        strip.setHorizontalScrollBarEnabled(false);
+        LinearLayout actions = ui.row();
+        for (String name : shortcuts.visible()) {
+            int icon, color = DriveUi.BLUE;
+            Runnable action;
+            switch(name) {
+                case "Navi": icon=R.drawable.ic_nav; action=this::navigation; break;
+                case "Radar": icon=R.drawable.ic_radar; color=DriveUi.AMBER; action=()->mark(name); break;
+                case "Gefahr": icon=R.drawable.ic_warning; color=DriveUi.RED; action=()->mark(name); break;
+                case "Parken": icon=R.drawable.ic_park; action=()->mark(name); break;
+                case "Fahrten": icon=R.drawable.ic_history; color=DriveUi.VIOLET; action=this::history; break;
+                case "Fahrzeug": icon=R.drawable.ic_car; action=this::showVehicle; break;
+                case "Tanken": continue; // Already pinned in the bottom bar.
+                default: continue;
             }
+            Button tile = ui.tile(name,icon,color,name.equals("Navi"),action);
+            tile.setMinWidth(dp(62));
+            add(actions,tile,-2,56,1);
         }
-        if (linearLayoutBox7.getChildCount() == 0) {
-            linearLayoutBox.removeView(linearLayoutBox6);
-        }
-        return linearLayoutBox;
+        strip.addView(actions);
+        shortcutsBar = strip;
+        if (actions.getChildCount()>0) root.addView(strip,-1,-2);
+        return root;
     }
 
-    /* JADX INFO: renamed from: lambda$buildDrive$3$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
-    /* synthetic */ void m24lambda$buildDrive$3$atmlautnermorlidriveMainActivity(android.view.View view) {
-        vehiclePicker();
+    private TextView reading(LinearLayout parent,String name,int color) {
+        TextView caption = ui.title(name,11,MUTED);
+        caption.setLetterSpacing(0.09f);
+        parent.addView(caption);
+        TextView value = ui.title("–",19,color);
+        value.setMaxLines(1);
+        value.setAutoSizeTextTypeUniformWithConfiguration(11,19,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        parent.addView(value,-1,dp(31));
+        return value;
     }
 
-    /* JADX INFO: renamed from: lambda$buildDrive$4$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
-    /* synthetic */ void m25lambda$buildDrive$4$atmlautnermorlidriveMainActivity() {
-        this.map.zoom(1);
-    }
-
-    /* JADX INFO: renamed from: lambda$buildDrive$5$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
-    /* synthetic */ void m26lambda$buildDrive$5$atmlautnermorlidriveMainActivity() {
-        this.map.zoom(-1);
-    }
-
-    /* JADX INFO: renamed from: lambda$buildDrive$6$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
-    /* synthetic */ void m27lambda$buildDrive$6$atmlautnermorlidriveMainActivity() {
-        openFullMap(null);
-    }
-
-    /* JADX INFO: renamed from: lambda$buildDrive$7$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
-    /* synthetic */ void m28lambda$buildDrive$7$atmlautnermorlidriveMainActivity() {
-        mark("Radar");
-    }
-
-    /* JADX INFO: renamed from: lambda$buildDrive$8$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
-    /* synthetic */ void m29lambda$buildDrive$8$atmlautnermorlidriveMainActivity() {
-        mark("Gefahr");
-    }
-
-    /* JADX INFO: renamed from: lambda$buildDrive$9$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
-    /* synthetic */ void m30lambda$buildDrive$9$atmlautnermorlidriveMainActivity() {
-        mark("Parken");
-    }
-
-    /* JADX INFO: Access modifiers changed from: private */
     public void navigation() {
         if (settingsAllowed()) {
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED) startGPS();
@@ -528,6 +491,7 @@ public final class MainActivity extends android.app.Activity {
         linearLayoutColumn.addView(fullFrame, new android.widget.LinearLayout.LayoutParams(-1, 0, 1.0f));
         show(MainActivity.Area.DRIVE, linearLayoutColumn, jSONObject == null ? new MainActivity$$ExternalSyntheticLambda21(this) : new MainActivity$$ExternalSyntheticLambda55(this));
         this.fullMap = mapViewCreateMap;
+        chrome.bind(linearLayoutRow, fullFrame.findViewWithTag("gps-center"));
         this.navigationBar.setVisibility(android.view.View.GONE);
     }
 
@@ -1423,6 +1387,7 @@ public final class MainActivity extends android.app.Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        chrome.resume();
         boolean gps=hasGps(), bt=hasBluetooth();
         int back=returningFromSettings;
         returningFromSettings=0;
@@ -1440,6 +1405,7 @@ public final class MainActivity extends android.app.Activity {
     protected void onPause() {
         this.h.removeCallbacks(this.tick);
         ObdClient.exploreUntil=0;
+        chrome.pause();
         super.onPause();
     }
 
@@ -1520,21 +1486,23 @@ public final class MainActivity extends android.app.Activity {
         if (this.driveShown) {
             TripEngine.Fix fix = DriveService.latest;
             boolean zFresh = fresh();
-            this.speed.setText(zFresh ? String.valueOf(Math.round(fix.kmh)) : "–");
-            this.status.setText(hasGps()?DriveService.status:"GPS · Standort fehlt");
+            speed.setSpeed(zFresh ? fix.kmh : Double.NaN);
+            updateIndicator(status,!hasGps() ? DriveUi.RED : zFresh ? DriveUi.GREEN : DriveUi.AMBER,
+                    hasGps() ? DriveService.status : "Standort fehlt");
             this.clock.setText(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date()));
-            this.trip.setText(DriveService.driving ? "● Fahrt   " + fmt(DriveService.tripMeters / 1000.0d, 1) + " km" : "Bereit / Standby");
-            this.odo.setText(this.store.calibrated() ? "GPS-km: " + fmt(this.store.odo(), 1) : "Kilometerstand kalibrieren");
+            this.trip.setText(DriveService.driving ? fmt(DriveService.tripMeters / 1000.0d, 1) + " km" : "Bereit");
+            this.odo.setText(this.store.calibrated() ? fmt(this.store.odo(), 1) + " km" : "Nicht kalibriert");
             this.map.update(fix, DriveService.driving);
             ObdClient.Snapshot snapshot = ObdClient.latest;
-            if (!hasGps()) obdText.setText("OBD · Standort für Fahrdienst erlauben ›");
-            else if (!hasBluetooth()) obdText.setText("OBD · Geräte in der Nähe erlauben ›");
-            else if (snapshot==null && "OBD aus".equals(ObdClient.status) && store.obdMac().isEmpty())
-                obdText.setText("OBD · Adapter auswählen ›");
-            else this.obdText.setText((snapshot == null || android.os.SystemClock.elapsedRealtime() - snapshot.time > TripEngine.MAX_GAP_MS) ? ObdClient.status : "OBD  " + obdValue(snapshot, 12, " U/min", 0) + "   " + obdValue(snapshot, 5, " °C", 0) + "\n" + obdValue(snapshot, 66, " V", 1) + "   Tank " + obdValue(snapshot, 47, " %", 0));
+            boolean live = snapshot!=null && SystemClock.elapsedRealtime()-snapshot.time<=TripEngine.MAX_GAP_MS;
+            if (!hasGps() || !hasBluetooth()) updateIndicator(obdText,DriveUi.RED,"Berechtigung fehlt");
+            else if (live) updateIndicator(obdText,DriveUi.GREEN,"Verbunden");
+            else if (store.obdMac().isEmpty()) updateIndicator(obdText,MUTED,"Adapter auswählen");
+            else updateIndicator(obdText,DriveUi.AMBER,ObdClient.status);
             if (android.os.SystemClock.elapsedRealtime() - this.lastWarningCheck > 5000) {
                 this.lastWarningCheck = android.os.SystemClock.elapsedRealtime();
                 nearby(zFresh ? fix : null);
+                warning.setVisibility(warning.length()==0 ? View.GONE : View.VISIBLE);
             }
         }
     }

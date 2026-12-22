@@ -29,6 +29,11 @@ public final class NavigationActivity extends Activity {
     private FixedPixelCircle position,goal;
     private MapPacks packs;
     private TextView banner,detail;
+    private final MapControls chrome = new MapControls();
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        chrome.touch(event);
+        return super.dispatchTouchEvent(event);
+    }
     private CenterButton centerButton;
     private TextToSpeech voice;
     private boolean ready,follow=true,busy,showProgress;
@@ -40,11 +45,13 @@ public final class NavigationActivity extends Activity {
         public void run(){update();timer.postDelayed(this,1000);}
     };
     private static final int BLUE=0xff79d4ff;
-    private Button button(LinearLayout row,String title,Runnable action){
-        Button b=new Button(this);
-        b.setAllCaps(false); b.setText(title); b.setTextSize(15); b.setTextColor(BLUE);
-        b.setPadding(0,0,0,0); b.setOnClickListener(v->action.run());
-        row.addView(b,new LinearLayout.LayoutParams(0,-2,1));return b;
+    private void button(LinearLayout row,String title,int icon,int color,Runnable action){
+        DriveUi ui = new DriveUi(this);
+        Button b=ui.tile(title,icon,color,icon==R.drawable.ic_nav,action);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,ui.dp(54),1);
+        int gap=ui.dp(3);
+        lp.setMargins(gap,gap,gap,gap);
+        row.addView(b,lp);
     }
     private TextView label(LinearLayout parent,int size,int color){
         TextView t=new TextView(this); t.setTextSize(size);t.setTextColor(color);
@@ -61,10 +68,10 @@ public final class NavigationActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff0f172a);
         setContentView(root);
         LinearLayout row=new LinearLayout(this);root.addView(row,-1,-2);
-        button(row,"Zurück",this::finish);
-        button(row,"Ziel",this::search);
-        button(row,"Karten",this::catalog);
-        button(row,"Stopp",this::stop);
+        button(row,"Zurück",R.drawable.ic_back,DriveUi.TEXT,this::finish);
+        button(row,"Ziel",R.drawable.ic_nav,DriveUi.BLUE,this::search);
+        button(row,"Karten",R.drawable.ic_maps,DriveUi.GREEN,this::catalog);
+        button(row,"Stopp",R.drawable.ic_stop,DriveUi.RED,this::stop);
         banner=label(root,20,0xffffffff);banner.setText("Morli Navi · Offline");
         detail=label(root,14,BLUE);
         try{packs.profiles(this);}catch(IOException e){banner.setText("Fahrprofil fehlt");}
@@ -74,11 +81,13 @@ public final class NavigationActivity extends Activity {
         mapPanel.addView(map,new FrameLayout.LayoutParams(-1,-1));
         root.addView(mapPanel,new LinearLayout.LayoutParams(-1,0,1));
         centerButton=CenterButton.attach(mapPanel,this::recenter);
+        chrome.bind(row,centerButton);
         centerButton.setSelected(true);
         label(root,11,0xffcbd5e1).setText("© OpenStreetMap-Mitwirkende · ODbL · Mapsforge · BRouter");
         map.setBuiltInZoomControls(false);
+        MapControls.Drag drag = new MapControls.Drag();
         map.setOnTouchListener((v,e)->{
-            if(e.getActionMasked()==MotionEvent.ACTION_MOVE){follow=false;centerButton.setSelected(false);}
+            if(drag.moved(v,e)){follow=false;centerButton.setSelected(false);}
             return false;
         });
         map.setCenter(new LatLong(47.07,15.43));map.setZoomLevel((byte)13);
@@ -117,8 +126,8 @@ public final class NavigationActivity extends Activity {
         if(code==53 && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)
             startForegroundService(new Intent(this,DriveService.class));
     }
-    @Override protected void onResume(){super.onResume();timer.post(tick);}
-    @Override protected void onPause(){timer.removeCallbacks(tick);super.onPause();}
+    @Override protected void onResume(){super.onResume();chrome.resume();timer.post(tick);}
+    @Override protected void onPause(){chrome.pause();timer.removeCallbacks(tick);super.onPause();}
     @Override protected void onDestroy(){
         generation++;timer.removeCallbacksAndMessages(null);
         if(voice!=null){voice.stop();voice.shutdown();voice=null;}

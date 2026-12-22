@@ -209,7 +209,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         click(activity, "Paperless-Einstellungen");
         require(visibleText(activity, "API-Token"), "Paperless settings missing");
         click(activity, "Fahren");
-        require(visibleText(activity, "GPS-Tacho"), "Driving page missing");
+        require(visibleText(activity, "OBD"), "Driving page missing");
 
         try (Store db = new Store(context)) {
             require(db.getReadableDatabase().getVersion() == 1, "Unexpected schema version");

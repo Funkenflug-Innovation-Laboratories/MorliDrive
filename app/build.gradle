@@ -5,14 +5,15 @@ def releasePassword = providers.environmentVariable('MORLI_RELEASE_STORE_PASSWOR
 
 android {
     namespace 'at.mlautner.morlidrive'
+    testOptions.unitTests.includeAndroidResources = true
     compileSdk 35
     buildToolsVersion '35.0.0'
     defaultConfig {
         applicationId 'at.mlautner.morlidrive'
         minSdk 26
         targetSdk 35
-        versionCode 10
-        versionName '0.8.5'
+        versionCode 11
+        versionName '0.9.0'
         testInstrumentationRunner 'at.mlautner.morlidrive.SmokeInstrumentation'
     }
     signingConfigs {
@@ -72,9 +73,13 @@ tasks.named('check') { dependsOn hostTests }
 
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
     implementation files('libs/brouter.jar')
     implementation 'org.mapsforge:mapsforge-map-android:0.25.0'
     implementation 'org.mapsforge:mapsforge-map-reader:0.25.0'
     implementation 'org.mapsforge:mapsforge-themes:0.25.0'
     implementation 'com.caverock:androidsvg:1.4'
 }
+
+tasks.withType(Test).configureEach { systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2' }

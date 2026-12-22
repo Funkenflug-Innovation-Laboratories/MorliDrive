@@ -17,12 +17,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 final class DriveUi {
-    static final int BACKGROUND = 0xff101720;
-    static final int SURFACE = 0xff172536;
+    static final int BACKGROUND = 0xff09121e;
+    static final int SURFACE = 0xff142437;
     static final int BORDER = 0xff2b4155;
     static final int TEXT = 0xffeff5fc;
     static final int MUTED = 0xffb3c2d1;
-    static final int BLUE = 0xff69cfff;
+    static final int BLUE = 0xff62dcff;
     static final int GREEN = 0xff87dfb6;
     static final int VIOLET = 0xffc7b5ff;
     static final int AMBER = 0xffffcc83;
@@ -87,7 +87,9 @@ final class DriveUi {
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setTextSize(15);
         button.setAllCaps(false);
-        button.setSingleLine(true);
+        button.setMaxLines(1);
+        button.setGravity(Gravity.CENTER);
+        button.setHorizontallyScrolling(false);
         button.setEllipsize(TextUtils.TruncateAt.END);
         button.setMinHeight(dp(48));
         button.setMinimumHeight(dp(48));
@@ -97,6 +99,28 @@ final class DriveUi {
         button.setSelected(selected);
         button.setOnClickListener(v -> action.run());
         return button;
+    }
+
+    Button tile(String label, int icon, int accent, boolean active, Runnable action) {
+        Button b = button(label, accent, active, action);
+        b.setStateListAnimator(null);
+        b.setTextSize(12);
+        b.setIncludeFontPadding(false);
+        b.setPadding(dp(3), dp(3), dp(3), dp(3));
+        android.graphics.drawable.Drawable glyph = context.getDrawable(icon).mutate();
+        glyph.setTint(active ? BACKGROUND : accent);
+        glyph.setBounds(0,0,dp(22),dp(22));
+        b.setCompoundDrawables(null,glyph,null,null);
+        b.setCompoundDrawablePadding(dp(3));
+        return b;
+    }
+
+    Button tab(String label, int icon, boolean active, Runnable action) {
+        Button b = tile(label,icon,active ? BLUE : MUTED,false,action);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),
+                panel(active ? 0xff15374b : BACKGROUND,14,Color.TRANSPARENT),null));
+        b.setSelected(active);
+        return b;
     }
 
     void add(LinearLayout parent, View child) {

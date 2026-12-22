@@ -1,4 +1,10 @@
-# Morli Drive 0.8.5 Lab
+# Morli Drive 0.9.0 Lab
+
+Das Cockpit zeigt GPS-Tempo, Fahrtstrecke, Kilometerstand und OBD-Status zusammen an. Die Karte liegt im Hochformat darunter und im Querformat links. Weitere Schnellaktionen sind durch seitliches Wischen erreichbar. Tanken bleibt unten fest angeheftet. Das Cockpit nutzt Rasterkarten, die Offline-Navigation unter „Navi“ hat eigene Vektorkarten.
+
+Nach zehn Sekunden ohne Berührung verschwinden die Bedienleisten und Kartentasten. Eine Berührung blendet sie wieder ein. Bei aktiver TalkBack-Touch-Erkundung bleiben sie sichtbar. Die Statuspunkte zeigen Live-Daten in Grün, Warten in Gelb und fehlende Berechtigungen in Rot. Grau bedeutet, dass kein OBD-Adapter ausgewählt ist. Ein Tipp auf OBD öffnet im Stand die Messwerte oder Einrichtung.
+
+Mit `:app:testDebugUnitTest` entstehen unter `app/build/preview-*.png` Vorschauen mit simulierten Werten.
 
 Die Lab-Version basiert auf der rekonstruierten 0.7.0. Der Paketname at.mlautner.morlidrive.recovered bleibt für Lab-Updates gleich. Original und Lab verwenden getrennte Daten und Schlüssel. Für Updates über die Original-App braucht es den ursprünglichen Release-Schlüssel. Die aktuelle Lab-APK ist für Einzeltests vorgesehen.
 

@@ -6,6 +6,7 @@ final class MapView extends android.view.View {
     private final java.io.File cache;
     private double centerLat;
     private double centerLon;
+    private final MapControls.Drag drag = new MapControls.Drag();
     private float dragX;
     private float dragY;
     private TripEngine.Fix fix;
@@ -144,12 +145,14 @@ final class MapView extends android.view.View {
 
     @Override // android.view.View
     public boolean onTouchEvent(android.view.MotionEvent motionEvent) {
+        boolean moved = drag.moved(this,motionEvent);
         if (motionEvent.getActionMasked() == 0) {
             this.dragX = motionEvent.getX();
             this.dragY = motionEvent.getY();
             return true;
         }
         if (motionEvent.getActionMasked() == 2) {
+            if (!moved) return true;
             double dX = (x(this.centerLon) + ((double) this.dragX)) - ((double) motionEvent.getX());
             double dMax = Math.max(0.0d, Math.min(size(), (y(this.centerLat) + ((double) this.dragY)) - ((double) motionEvent.getY())));
             this.centerLon = (((((dX / size()) % 1.0d) + 1.0d) % 1.0d) * 360.0d) - 180.0d;
@@ -179,7 +182,13 @@ final class MapView extends android.view.View {
         int i;
         int i2;
         super.onDraw(canvas);
-        canvas.drawColor(-15063758);
+        canvas.drawColor(0xff102338);
+        float density = getResources().getDisplayMetrics().density;
+        paint.setColor(0xff183149);
+        paint.setStrokeWidth(density);
+        float grid = 36*density;
+        for (float x=0;x<getWidth();x+=grid) canvas.drawLine(x,0,x,getHeight(),paint);
+        for (float y=0;y<getHeight();y+=grid) canvas.drawLine(0,y,getWidth(),y,paint);
         double dX = x(this.centerLon) - (((double) getWidth()) / 2.0d);
         double dY = y(this.centerLat) - (((double) getHeight()) / 2.0d);
         int i3 = 1 << this.zoom;
@@ -228,37 +237,41 @@ final class MapView extends android.view.View {
         }
         this.paint.setColor(-8141313);
         this.paint.setStyle(android.graphics.Paint.Style.STROKE);
-        this.paint.setStrokeWidth(5.0f);
+        this.paint.setStrokeWidth(4*density);
         canvas.drawPath(this.line, this.paint);
         this.paint.setStyle(android.graphics.Paint.Style.FILL);
         for (int i5 = 0; i5 < this.marks.length(); i5++) {
             org.json.JSONObject jSONObjectOptJSONObject = this.marks.optJSONObject(i5);
             String strOptString = jSONObjectOptJSONObject.optString("kind");
             this.paint.setColor("Radar".equals(strOptString) ? -13181 : "Gefahr".equals(strOptString) ? -22619 : -7872586);
-            canvas.drawCircle((float) (x(jSONObjectOptJSONObject.optDouble("lon")) - dX), (float) (y(jSONObjectOptJSONObject.optDouble("lat")) - dY), 9.0f, this.paint);
+            canvas.drawCircle((float) (x(jSONObjectOptJSONObject.optDouble("lon")) - dX), (float) (y(jSONObjectOptJSONObject.optDouble("lat")) - dY), 6*density, this.paint);
         }
         TripEngine.Fix fix2 = this.fix;
         if (fix2 != null) {
             float fX2 = (float) (x(fix2.lon) - dX);
             float fY2 = (float) (y(this.fix.lat) - dY);
-            this.paint.setColor(-15722720);
-            canvas.drawCircle(fX2, fY2, 15.0f, this.paint);
-            this.paint.setColor(-8141313);
-            canvas.drawCircle(fX2, fY2, 10.0f, this.paint);
+            paint.setColor(0x4462dcff);
+            canvas.drawCircle(fX2,fY2,23*density,paint);
+            paint.setColor(0xffffffff);
+            canvas.drawCircle(fX2,fY2,10*density,paint);
+            paint.setColor(0xff008eed);
+            canvas.drawCircle(fX2,fY2,7*density,paint);
         }
         String str2 = this.pack.isFile() ? this.offlineCredit : "";
         if (!this.offlineOnly) {
             str2 = str2.isEmpty() ? "© OpenStreetMap-Mitwirkende" : str2 + " · © OpenStreetMap-Mitwirkende";
         }
         String str3 = str2;
-        this.paint.setTextSize(15.0f);
+        this.paint.setTextSize(11*density);
         this.paint.setColor(-451930336);
-        canvas.drawRect(0.0f, getHeight() - 23, getWidth(), getHeight(), this.paint);
+        canvas.drawRect(0.0f, getHeight() - 19*density, getWidth(), getHeight(), this.paint);
         this.paint.setColor(-1051140);
         if (str3.isEmpty()) {
-            str3 = "Offline · Kartendatei fehlt";
+            str3 = "Offline · Keine Rasterkarte";
         }
-        canvas.drawText(str3, 6.0f, getHeight() - 6, this.paint);
+        if (paint.measureText(str3)>getWidth()-16*density)
+            paint.setTextSize(paint.getTextSize()*Math.max(1,getWidth()-16*density)/paint.measureText(str3));
+        canvas.drawText(str3, 9*density, getHeight() - 5*density, this.paint);
     }
 
     private boolean connected() {

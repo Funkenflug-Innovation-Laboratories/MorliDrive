@@ -1,0 +1,84 @@
+package at.mlautner.morlidrive;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.*;
+import android.view.*;
+import android.widget.*;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.*;
+import java.io.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=33)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class CockpitTest {
+    @Test @Config(qualifiers="w360dp-h760dp-port-mdpi")
+    public void phone() throws Exception { preview(360,760); }
+    @Test @Config(qualifiers="w800dp-h360dp-land-mdpi")
+    public void landscape() throws Exception { preview(800,360); }
+
+    private void preview(int w,int h) throws Exception {
+        Context c=RuntimeEnvironment.getApplication();
+        try(Store db=new Store(c)){
+            db.set("intro_seen","true");
+            db.set("offline_only","true");
+            db.saveVehicleProfile("Golf VII","TEST");
+        }
+        try(org.robolectric.android.controller.ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).create().start()){
+            MainActivity a=controller.get();
+            Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(
+                android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.BLUETOOTH_CONNECT);
+            long now=android.os.SystemClock.elapsedRealtime();
+            DriveService.latest=new TripEngine.Fix(now,System.currentTimeMillis(),48,15,104,4);
+            DriveService.driving=true;
+            DriveService.tripMeters=12600;
+            DriveService.status="GPS ±4 m";
+            java.util.Map<Integer,Double> values=java.util.Map.of(12,2120d,5,87d,66,14.2,47,63d);
+            ObdClient.latest=new ObdClient.Snapshot(values,java.util.Map.of(12,now,5,now,66,now,47,now));
+            a.refresh();
+            View content=a.findViewById(android.R.id.content);
+            content.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
+            content.layout(0,0,w,h);
+            View target=content.findViewWithTag("gps-center");
+            Assert.assertNotNull(target);
+            java.util.ArrayList<View> hits=new java.util.ArrayList<>();
+            content.findViewsWithText(hits,"Navi",View.FIND_VIEWS_WITH_TEXT);
+            Assert.assertTrue(hits.stream().anyMatch(v -> v instanceof Button && v.getWidth()>=48));
+            Assert.assertTrue(((View)target.getParent()).getHeight()>=125);
+            hits.clear();
+            content.findViewsWithText(hits,"OBD",View.FIND_VIEWS_WITH_TEXT);
+            Assert.assertFalse(hits.isEmpty());
+            Assert.assertTrue(target.getWidth()>=48);
+            Assert.assertTrue(target.getHeight()>=48);
+            Bitmap image=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            content.draw(new Canvas(image));
+            File output=new File("build/preview-"+w+".png");
+            try(FileOutputStream out=new FileOutputStream(output)){image.compress(Bitmap.CompressFormat.PNG,100,out);}
+            int before=((View)target.getParent()).getHeight();
+            org.robolectric.shadows.ShadowLooper loop=Shadows.shadowOf(android.os.Looper.getMainLooper());
+            loop.idleFor(java.time.Duration.ofSeconds(9));
+            Assert.assertEquals(View.VISIBLE,target.getVisibility());
+            loop.idleFor(java.time.Duration.ofSeconds(1));
+            Assert.assertEquals(View.GONE,target.getVisibility());
+            content.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
+            content.layout(0,0,w,h);
+            Assert.assertTrue(((View)target.getParent()).getHeight()>=before+100);
+            content.draw(new Canvas(image));
+            try(FileOutputStream out=new FileOutputStream("build/preview-"+w+"-idle.png")){
+                image.compress(Bitmap.CompressFormat.PNG,100,out);
+            }
+            for(int action:new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP}) {
+                MotionEvent event=MotionEvent.obtain(0,0,action,action==MotionEvent.ACTION_DOWN ? 100 : 101,h-100,0);
+                a.dispatchTouchEvent(event);
+                event.recycle();
+            }
+            Assert.assertEquals(View.VISIBLE,target.getVisibility());
+            Assert.assertTrue(target.isSelected());
+        }
+    }
+}
