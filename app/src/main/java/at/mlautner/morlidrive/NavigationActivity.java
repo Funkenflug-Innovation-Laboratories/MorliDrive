@@ -9,12 +9,8 @@ import android.speech.tts.TextToSpeech;
 import org.mapsforge.core.model.LatLong;
 import org.mapsforge.core.graphics.Paint;
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
-import org.mapsforge.map.android.util.AndroidUtil;
-import org.mapsforge.map.datastore.MultiMapDataStore;
-import org.mapsforge.map.reader.MapFile;
 import org.mapsforge.map.layer.overlay.Polyline;
 import org.mapsforge.map.layer.overlay.FixedPixelCircle;
-import org.mapsforge.map.rendertheme.internal.MapsforgeThemes;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -62,7 +58,6 @@ public final class NavigationActivity extends Activity {
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        AndroidGraphicFactory.createInstance(getApplication());
         packs=new MapPacks(this);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff0f172a);
@@ -75,7 +70,7 @@ public final class NavigationActivity extends Activity {
         banner=label(root,20,0xffffffff);banner.setText("Morli Navi · Offline");
         detail=label(root,14,BLUE);
         try{packs.profiles(this);}catch(IOException e){banner.setText("Fahrprofil fehlt");}
-        map=new org.mapsforge.map.android.view.MapView(this);
+        map=OfflineBasemap.create(this);
         map.setTag("offline-map");
         FrameLayout mapPanel=new FrameLayout(this);
         mapPanel.addView(map,new FrameLayout.LayoutParams(-1,-1));
@@ -91,16 +86,9 @@ public final class NavigationActivity extends Activity {
             return false;
         });
         map.setCenter(new LatLong(47.07,15.43));map.setZoomLevel((byte)13);
-        MultiMapDataStore maps=new MultiMapDataStore(MultiMapDataStore.DataPolicy.RETURN_FIRST);
-        int count=0;
-        for(File f:packs.files(".map")){
-            try{MapFile mf=new MapFile(f);maps.addMapDataStore(mf,false,false);if(count++==0)map.setCenter(mf.boundingBox().getCenterPoint());}
-            catch(RuntimeException bad){banner.setText("Karte unlesbar · "+f.getName());}
-        }
+        int count=OfflineBasemap.load(map,packs,"morli-navi",
+                f->banner.setText("Karte unlesbar · "+f.getName()));
         if(count>0){
-            map.getLayerManager().getLayers().add(AndroidUtil.createTileRendererLayer(
-                AndroidUtil.createTileCache(this,"morli-navi",map.getModel().displayModel.getTileSize(),1f,1.3),
-                map.getModel().mapViewPosition,maps,MapsforgeThemes.DEFAULT));
             detail.setText("Ziel suchen oder Karte verschieben und Mitte wählen");
         }else detail.setText("Unter Karten zuerst die Region herunterladen");
         Paint routeColor=paint(0xff2962ff);routeColor.setStrokeWidth(12);routeColor.setStyle(org.mapsforge.core.graphics.Style.STROKE);

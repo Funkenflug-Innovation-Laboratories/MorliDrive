@@ -12,12 +12,12 @@ public final class MainActivity extends android.app.Activity {
     private DawarichSettings dawarich;
     private android.view.View drivePage;
     private boolean driveShown;
-    private MapView fullMap;
+    private DriveMap fullMap;
     private android.widget.EditText introKm;
     private android.widget.EditText introName;
     private android.widget.EditText introPlate;
     private long lastWarningCheck;
-    private MapView map;
+    private DriveMap map;
     private MarkerSettings markerSettings;
     private android.widget.LinearLayout navigationBar;
     private android.widget.TextView obdText;
@@ -161,6 +161,7 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private void show(final MainActivity.Area area, android.view.View view, Runnable runnable) {
+        if (fullMap!=null) fullMap.release();
         this.fullMap = null;
         if (area != MainActivity.Area.FUEL) {
             this.tankBook.deactivate();
@@ -370,7 +371,7 @@ public final class MainActivity extends android.app.Activity {
         FrameLayout frame = new FrameLayout(this);
         frame.setBackground(ui.panel(DriveUi.SURFACE,18,0));
         frame.setClipToOutline(true);
-        map = createMap();
+        map = createMap(false);
         frame.addView(map,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout controls = ui.row();
         controls.setPadding(dp(5),dp(5),dp(5),0);
@@ -446,9 +447,8 @@ public final class MainActivity extends android.app.Activity {
         }
     }
 
-    private MapView createMap() {
-        MapView mapView = new MapView(this);
-        mapView.setOfflineOnly("true".equals(this.store.get("offline_only", "false")));
+    private DriveMap createMap(boolean full) {
+        DriveMap mapView = new DriveMap(this,full,"true".equals(store.get("offline_only","false")));
         mapView.setMarks(visibleMapMarks());
         return mapView;
     }
@@ -459,7 +459,7 @@ public final class MainActivity extends android.app.Activity {
         android.widget.LinearLayout linearLayoutRow = this.ui.row();
         add(linearLayoutRow, this.ui.button("‹ Zurück", BLUE, false, jSONObject == null ? new MainActivity$$ExternalSyntheticLambda21(this) : new MainActivity$$ExternalSyntheticLambda55(this)), 82, 48, 0.0f);
         add(linearLayoutRow, this.ui.button("Navi", BLUE, false, new MainActivity$$ExternalSyntheticLambda56(this)), 55, 48, 0.0f);
-        final MapView mapViewCreateMap = createMap();
+        final DriveMap mapViewCreateMap = createMap(true);
         mapViewCreateMap.update(DriveService.latest, DriveService.driving);
         if (jSONObject != null) {
             mapViewCreateMap.focus(jSONObject.optDouble("lat"), jSONObject.optDouble("lon"));
@@ -501,11 +501,11 @@ public final class MainActivity extends android.app.Activity {
 
     void updateMapMarks() {
         org.json.JSONArray jSONArrayVisibleMapMarks = visibleMapMarks();
-        MapView mapView = this.map;
+        DriveMap mapView = this.map;
         if (mapView != null) {
             mapView.setMarks(jSONArrayVisibleMapMarks);
         }
-        MapView mapView2 = this.fullMap;
+        DriveMap mapView2 = this.fullMap;
         if (mapView2 != null) {
             mapView2.setMarks(jSONArrayVisibleMapMarks);
         }
@@ -531,10 +531,12 @@ public final class MainActivity extends android.app.Activity {
             android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offline-Karten", BLUE);
             DriveUi driveUi = this.ui;
             ui.action(linearLayoutCard, "Navi-Karten herunterladen", BLUE, this::navigation);
-            if (OfflineTiles.file(this).isFile()) {
-                str = "Offline-Kartendatei installiert.";
+            if (new MapPacks(this).files(".map").length>0) {
+                str = "Cockpit und Navi verwenden dieselben Offline-Karten. Die Raster-Einstellungen gelten nur als Ersatz, falls keine Navi-Karte lesbar ist.";
+            } else if (OfflineTiles.file(this).isFile()) {
+                str = "Rasterkarte installiert. Für Cockpit und Navi eine Region unter Karten laden.";
             } else {
-                str = "Für die eingebaute Karte eine Raster-MBTiles-Datei mit den gewünschten Regionen importieren.";
+                str = "Unter Navi → Karten eine Region für Cockpit und Navi herunterladen. Alternativ eine Rasterkarte fürs Cockpit importieren.";
             }
             driveUi.add(linearLayoutCard, driveUi.text(str, 15, MUTED));
             this.ui.action(linearLayoutCard, "MBTiles-Datei importieren", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda29
@@ -614,7 +616,8 @@ public final class MainActivity extends android.app.Activity {
             this.pages.removeView(view);
         }
         this.drivePage = null;
-        this.map = null;
+        if (map!=null) map.release();
+        map=null;
         if (this.driveShown) {
             openDrive();
         }
@@ -1350,6 +1353,8 @@ public final class MainActivity extends android.app.Activity {
                 this.pages.removeView(view);
             }
             this.drivePage = null;
+        if (map!=null) map.release();
+        map=null;
             setup();
         }
     }
@@ -1388,6 +1393,7 @@ public final class MainActivity extends android.app.Activity {
     protected void onResume() {
         super.onResume();
         chrome.resume();
+        if (map!=null && map.packsChanged()) resetDrivePage();
         boolean gps=hasGps(), bt=hasBluetooth();
         int back=returningFromSettings;
         returningFromSettings=0;
@@ -1412,6 +1418,8 @@ public final class MainActivity extends android.app.Activity {
     @Override // android.app.Activity
     protected void onDestroy() {
         this.h.removeCallbacksAndMessages(null);
+        if (map!=null) map.release();
+        if (fullMap!=null) fullMap.release();
         this.store.close();
         super.onDestroy();
     }
@@ -1474,7 +1482,7 @@ public final class MainActivity extends android.app.Activity {
         } else {
             getWindow().addFlags(128);
         }
-        MapView mapView = this.fullMap;
+        DriveMap mapView = this.fullMap;
         if (mapView != null) {
             mapView.update(DriveService.latest, DriveService.driving);
             return;
