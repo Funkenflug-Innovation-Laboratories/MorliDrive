@@ -1,6 +1,10 @@
-# Morli Drive 0.9.2 Lab
+# Morli Drive 0.9.3 Lab
 
-Unter „Ansicht“ im Cockpit lässt sich die Darstellung für Cockpit, Vollbild und Navi einstellen. Standard ist die Schrägansicht. Die Gebäude ab Zoom 16 nutzen lokale Grundrisse mit schematischer Höhe. Bei aktiver GPS-Nachführung dreht sich die Karte ab 5 km/h mit dem Kurs. Im Stand bleibt die letzte Richtung erhalten. Nach manuellem Verschieben schaltet das Fadenkreuz wieder auf Nachführung.
+Unter „Navi“ → „Ziel“ → „Auf Karte wählen“ die Karte unter dem Fadenkreuz verschieben und das Ziel bestätigen. Orte lassen sich lokal benennen und wiederverwenden. Bei Zoom 17 erscheinen verfügbare Hausnummern. Die orange Route bleibt beim Wechsel ins Cockpit im Arbeitsspeicher, die gefahrene Spur ist violett. Sprachansagen und Neuberechnung laufen in der geöffneten Navi-Ansicht. „Stopp“ beendet die Route.
+
+Der Kartenmanager bietet Länder und regionale Karten. Für Österreich lädt er rechteckige Ausschnitte mit Umland aus der Mapsforge-v5-Landesdatei. BRouter-Straßendaten und der österreichweite Suchindex werden gemeinsam genutzt. Eine vorhandene Gesamtkarte deckt alle neun Bundesländer ab. Für den Vergleichstest MORLI_TEST_AUSTRIA auf den Pfad zur Österreich-Datei setzen.
+
+Unter „Ansicht“ im Cockpit lässt sich die Darstellung für Cockpit, Vollbild und Navi einstellen. Standard ist die Schrägansicht. Die Gebäude ab Zoom 16 nutzen lokale Grundrisse und Höhenangaben oder geschätzte Geschosshöhen. Bei fehlenden Angaben gilt eine Ersatzhöhe. Hohe Gebäude werden für die Lesbarkeit begrenzt. Bei aktiver GPS-Nachführung dreht sich die Karte ab 5 km/h mit dem Kurs. Im Stand bleibt die letzte Richtung erhalten. Ohne GPS-Kurs zeigt der Positionspfeil zunächst nach Norden. Linksabbiegen erscheint pink, Rechtsabbiegen türkis und der Kreisverkehr violett. Nach manuellem Verschieben schaltet das Fadenkreuz wieder auf Nachführung.
 
 Im Automatikmodus wechselt der Lichtsensor nach 3,5 Sekunden bei höchstens 35 Lux zur Nachtkarte und ab 95 Lux zur Tageskarte. Ohne Sensor gilt die Android-Nachteinstellung. Die Wahl von Tag, Nacht oder Automatik sowie die Perspektive werden lokal gespeichert. Die Bildschirmhelligkeit selbst bleibt unverändert.
 

@@ -48,7 +48,7 @@ final class MapPacks {
     }
     static HttpURLConnection open(String url)throws IOException{
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-        c.setRequestProperty("User-Agent","MorliDrive/0.8 Android");
+        c.setRequestProperty("User-Agent","MorliDrive/0.9.3 Android");
         c.setConnectTimeout(20000); c.setReadTimeout(60000);
         c.setRequestProperty("Accept-Encoding","identity");
         c.setInstanceFollowRedirects(false);
@@ -85,10 +85,32 @@ final class MapPacks {
             Files.move(tmp.toPath(),dst.toPath(),StandardCopyOption.ATOMIC_MOVE);
         }finally{c.disconnect();Files.deleteIfExists(tmp.toPath());}
     }
+    void installState(String state)throws IOException{
+        if (!RegionalMap.STATES.containsKey(state)) throw new IOException("Bundesland unbekannt");
+        String name=RegionalMap.filename(state);
+        File file=new File(root,name);
+        if(new File(root,"europe_austria.map").exists()){ install(RegionalMap.COUNTRY);return; }
+        if(!file.exists()){
+            File tmp=new File(root,name+".part");
+            try{
+                RegionalMap.extract(new RegionalMap.Remote(),tmp,state);
+                new MapFile(tmp).close();
+                if(cancel)throw new IOException("Abgebrochen");
+                Files.move(tmp.toPath(),file.toPath(),StandardCopyOption.ATOMIC_MOVE);
+            }finally{Files.deleteIfExists(tmp.toPath());}
+        }
+        extras(RegionalMap.COUNTRY,file);
+    }
+
     void install(String path)throws IOException{
         String name=path.replace('/','_');
         download(MAP+path,name);
-        MapFile map=new MapFile(new File(root,name));
+        extras(path,new File(root,name));
+    }
+
+    private void extras(String path, File file)throws IOException{
+        String name=path.replace('/','_');
+        MapFile map=new MapFile(file);
         BoundingBox b=map.boundingBox();map.close();
         Set<String> roads=new LinkedHashSet<>();
         for(int x=(int)Math.floor(b.minLongitude/5);x<=Math.floor(b.maxLongitude/5);x++)
@@ -97,11 +119,11 @@ final class MapPacks {
         String warning="";
         for(String s:roads){
             try{download(ROAD+s,s);}
-            catch(IOException e){if(!e.getMessage().endsWith("404"))throw e;warning=" · Lücken im Straßennetz";}
+            catch(IOException e){if(!String.valueOf(e.getMessage()).endsWith("404"))throw e;warning=" · Lücken im Straßennetz";}
         }
         try{download(POI+path.replace(".map",".poi"),name.replace(".map",".poi"));}
         catch(IOException e){if(cancel)throw e;warning+=" · Suchdaten fehlen";}
-        progress="Installiert · "+name+warning;
+        progress="Installiert · "+file.getName()+warning;
     }
     static SQLiteDatabase read(File file){
         return SQLiteDatabase.openDatabase(file.getPath(),null,SQLiteDatabase.OPEN_READONLY|SQLiteDatabase.NO_LOCALIZED_COLLATORS);

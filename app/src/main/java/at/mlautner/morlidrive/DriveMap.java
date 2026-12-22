@@ -25,6 +25,7 @@ final class DriveMap extends FrameLayout {
     private boolean follow = true, userZoom;
     private TripEngine.Fix last;
     private final ArrayList<LatLong> points = new ArrayList<>();
+    private RouteOverlay route;
     private Polyline trail;
     private FixedPixelCircle position;
     private GroupLayer marks;
@@ -62,7 +63,7 @@ final class DriveMap extends FrameLayout {
             if (drag.moved(v,e)) setFollow(false);
             return false;
         });
-        Paint blue = paint(0xff2962ff);
+        Paint blue = paint(0xffad43d2);
         blue.setStyle(Style.STROKE);
         blue.setStrokeWidth(ui.dp(4));
         trail = new Polyline(blue,AndroidGraphicFactory.INSTANCE);
@@ -72,6 +73,7 @@ final class DriveMap extends FrameLayout {
         position = new FixedPixelCircle(null,8,paint(0xff007bdb),ring);
         Layers layers = vector.getLayerManager().getLayers();
         layers.add(trail);
+        route=new RouteOverlay(vector);
         layers.add(position);
     }
 
@@ -132,6 +134,7 @@ final class DriveMap extends FrameLayout {
 
     void update(TripEngine.Fix fix,boolean driving) {
         if (raster!=null) { raster.update(fix,driving); return; }
+        route.sync();
         if (fix==null || (last!=null && last.mono==fix.mono)) return;
         LatLong here=new LatLong(fix.lat,fix.lon);
         if (driving) {

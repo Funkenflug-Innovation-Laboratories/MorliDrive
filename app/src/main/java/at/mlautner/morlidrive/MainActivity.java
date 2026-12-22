@@ -448,7 +448,7 @@ public final class MainActivity extends android.app.Activity {
     }
 
     public void navigation() {
-        if (settingsAllowed()) {
+        if (RouteOverlay.active!=null || settingsAllowed()) {
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED) startGPS();
             startActivity(new Intent(this, NavigationActivity.class));
         }
@@ -538,7 +538,7 @@ public final class MainActivity extends android.app.Activity {
             android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offline-Karten", BLUE);
             DriveUi driveUi = this.ui;
             ui.action(linearLayoutCard,"Kartenansicht · Tag, Nacht, Perspektive",BLUE,()->MapScene.options(this));
-            ui.action(linearLayoutCard, "Navi-Karten herunterladen", BLUE, this::navigation);
+            ui.action(linearLayoutCard, "Kartenmanager öffnen", BLUE, ()->startActivity(new Intent(this,NavigationActivity.class).putExtra("catalog",true)));
             if (new MapPacks(this).files(".map").length>0) {
                 str = "Cockpit und Navi verwenden dieselben Offline-Karten. Die Raster-Einstellungen gelten nur als Ersatz, falls keine Navi-Karte lesbar ist.";
             } else if (OfflineTiles.file(this).isFile()) {

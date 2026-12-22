@@ -42,7 +42,4 @@
     <rule e="node" k="place" v="village|suburb|hamlet|neighbourhood" zoom-min="11">
         <caption k="name" font-size="13" fill="#cdeaff" stroke="#091b33" stroke-width="2"/>
     </rule>
-    <rule e="any" k="addr:housenumber" v="*" zoom-min="17">
-        <caption k="addr:housenumber" font-size="10" fill="#ffffff" stroke="#122539" stroke-width="1.2"/>
-    </rule>
 </rendertheme>

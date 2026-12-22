@@ -38,10 +38,15 @@ final class OfflineBasemap {
     static int load(MapView map, MapPacks packs, Consumer<File> unreadable) {
         MultiMapDataStore maps = new MultiMapDataStore(MultiMapDataStore.DataPolicy.RETURN_FIRST);
         int count = 0;
-        for (File file : packs.files(".map")) {
+        File[] files=packs.files(".map");
+        Arrays.sort(files,(a,b)->Long.compare(b.length(),a.length()));
+        boolean austria=false;
+        for (File file : files) {
+            if (austria && file.getName().startsWith("at_")) continue;
             try {
                 MapFile reader = new MapFile(file);
                 maps.addMapDataStore(reader,false,false);
+                if (file.getName().equals("europe_austria.map")) austria=true;
                 if (count++ == 0) map.setCenter(reader.boundingBox().getCenterPoint());
             } catch (RuntimeException bad) {
                 unreadable.accept(file);

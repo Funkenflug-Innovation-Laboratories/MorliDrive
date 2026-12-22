@@ -9,7 +9,6 @@ import android.speech.tts.TextToSpeech;
 import org.mapsforge.core.model.LatLong;
 import org.mapsforge.core.graphics.Paint;
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
-import org.mapsforge.map.layer.overlay.Polyline;
 import org.mapsforge.map.layer.overlay.FixedPixelCircle;
 import java.io.*;
 import java.util.*;
@@ -22,7 +21,11 @@ public final class NavigationActivity extends Activity {
     private final Handler timer=new Handler(Looper.getMainLooper());
     private org.mapsforge.map.android.view.MapView map;
     private MapScene scene;
-    private Polyline line;
+    private RouteOverlay overlay;
+    private LinearLayout toolbar,picker;
+    private TargetCross cross;
+    private boolean picking,beforePick;
+    private Places places;
     private FixedPixelCircle position,goal;
     private MapPacks packs;
     private TextView banner,detail;
@@ -60,6 +63,7 @@ public final class NavigationActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         packs=new MapPacks(this);
+        places=new Places(this);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff0f172a);
         setContentView(root);
@@ -68,6 +72,17 @@ public final class NavigationActivity extends Activity {
         button(row,"Ziel",R.drawable.ic_nav,DriveUi.BLUE,this::search);
         button(row,"Karten",R.drawable.ic_maps,DriveUi.GREEN,this::catalog);
         button(row,"Stopp",R.drawable.ic_stop,DriveUi.RED,this::stop);
+        toolbar=row;
+        picker=new LinearLayout(this);
+        root.addView(picker,-1,-2);
+        picker.setVisibility(View.GONE);
+        button(picker,"Abbrechen",R.drawable.ic_back,DriveUi.TEXT,()->pick(false));
+        button(picker,"Ziel wählen",R.drawable.ic_nav,DriveUi.BLUE,()->{
+            if(!parked())return;
+            LatLong target=map.getModel().mapViewPosition.getCenter();
+            pick(false);
+            choose(target);
+        });
         banner=label(root,20,0xffffffff);banner.setText("Morli Navi · Offline");
         detail=label(root,14,BLUE);
         try{packs.profiles(this);}catch(IOException e){banner.setText("Fahrprofil fehlt");}
@@ -91,14 +106,20 @@ public final class NavigationActivity extends Activity {
         }else detail.setText("Unter Karten zuerst die Region herunterladen");
         scene=new MapScene(map);
         mapPanel.addView(scene,new FrameLayout.LayoutParams(-1,-1));
+        cross=new TargetCross(this);
+        mapPanel.addView(cross,new FrameLayout.LayoutParams(-1,-1));
+        cross.setVisibility(View.GONE);
         centerButton=CenterButton.attach(mapPanel,this::recenter);
         chrome.bind(row,centerButton);
         centerButton.setSelected(true);
-        Paint routeColor=paint(0xff2962ff);routeColor.setStrokeWidth(12);routeColor.setStyle(org.mapsforge.core.graphics.Style.STROKE);
-        line=new Polyline(routeColor,AndroidGraphicFactory.INSTANCE);
+        overlay=new RouteOverlay(map);
+        if(RouteOverlay.active!=null){
+            destination=RouteOverlay.active.target;
+            route=RouteOverlay.active.route;
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         position=new FixedPixelCircle(null,8,paint(0xff007bdb),null);
         goal=new FixedPixelCircle(null,12,paint(0xffd12c46),null);
-        map.getLayerManager().getLayers().add(line);
         map.getLayerManager().getLayers().add(goal);
         map.getLayerManager().getLayers().add(position);
         voice=new TextToSpeech(this,status->{
@@ -108,7 +129,7 @@ public final class NavigationActivity extends Activity {
             }
         });
         if(downloading.get())showProgress=true;
-        if(count==0 && !showProgress)catalog();
+        if((count==0 || getIntent().getBooleanExtra("catalog",false)) && !showProgress)catalog();
         if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},53);
     }
@@ -139,41 +160,182 @@ public final class NavigationActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("Karten werden geladen").setMessage(MapPacks.progress)
                 .setPositiveButton("Weiterladen",null).setNegativeButton("Abbrechen",(d,i)->MapPacks.cancel=true).show();return;
         }
-        StringBuilder text=new StringBuilder("Vektorkarte, Straßennetz und Ortssuche. Im WLAN laden und die App offen lassen. Je nach Region mehrere GB.\n");
-        for(File f:packs.files(".map")) text.append("\n").append(f.getName()).append(" · ").append(f.length()/1048576).append(" MB");
-        new AlertDialog.Builder(this).setTitle("Offline-Karten").setMessage(text)
-            .setPositiveButton("Österreich",(d,i)->install("europe/austria.map"))
-            .setNeutralButton("Weltweit",(d,i)->browse("")).setNegativeButton("Zurück",null).show();
+        DriveUi ui=new DriveUi(this);
+        LinearLayout list=ui.column();
+        ScrollView scroll=ui.scroll(list);
+        scroll.setBackgroundColor(DriveUi.BACKGROUND);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).create();
+        ui.add(list,ui.title("Kartenmanager",22,DriveUi.TEXT));
+        ui.add(list,ui.text(String.format(Locale.GERMAN,"%.1f GB frei · %d Karten",packs.root.getUsableSpace()/1073741824d,packs.files(".map").length),14,DriveUi.MUTED));
+        ui.action(list,"Österreich · Gesamtkarte",DriveUi.BLUE,()->{dialog.dismiss();confirmPack(RegionalMap.COUNTRY,null);});
+        ui.action(list,"Österreich · Bundesländer",DriveUi.GREEN,()->{dialog.dismiss();states();});
+        ui.action(list,"Deutschland · Bundesländer",DriveUi.BLUE,()->{dialog.dismiss();browse("europe/germany/");});
+        ui.action(list,"Europa · Länder",DriveUi.BLUE,()->{dialog.dismiss();browse("europe/");});
+        ui.action(list,"Weltweit",DriveUi.BLUE,()->{dialog.dismiss();browse("");});
+        ui.add(list,ui.title("Auf diesem Gerät",17,DriveUi.TEXT));
+        for(File f:packs.files(".map")){
+            String label=f.getName().replace(".map","").replace("europe_","").replace("at_","").replace('_',' ');
+            if(label.equals("austria"))label="Österreich";
+            ui.add(list,ui.text(label+" · "+f.length()/1048576+" MB",15,DriveUi.GREEN));
+        }
+        ui.add(list,ui.text("Straßennetz und Suchdaten werden gemeinsam genutzt. Für Downloads im WLAN die App geöffnet lassen.",14,DriveUi.MUTED));
+        ui.action(list,"Schließen",DriveUi.MUTED,dialog::dismiss);
+        dialog.show();
     }
+
+    private void states(){
+        String[] keys=RegionalMap.STATES.keySet().toArray(new String[0]);
+        String[] labels=keys.clone();
+        boolean all=new File(packs.root,"europe_austria.map").exists();
+        for(int i=0;i<keys.length;i++){
+            File file=new File(packs.root,RegionalMap.filename(keys[i]));
+            if(all)labels[i]+=" · in Österreich enthalten";
+            else if(file.exists())labels[i]+=" · "+file.length()/1048576+" MB";
+        }
+        new AlertDialog.Builder(this).setTitle("Österreich · Bundesländer")
+            .setItems(labels,(d,i)->confirmPack(RegionalMap.COUNTRY,keys[i]))
+            .setNegativeButton("Zurück",(d,i)->catalog()).show();
+    }
+
+    private void confirmPack(String path,String state){
+        boolean country=new File(packs.root,path.replace('/','_')).isFile();
+        boolean have=country || state!=null && new File(packs.root,RegionalMap.filename(state)).isFile();
+        String name=state!=null ? state : packName(path.substring(path.lastIndexOf('/')+1));
+        String message=have ? "Karte vorhanden. Nur fehlende Zusatzdaten werden geladen."
+                : state!=null ? "Rechteckiger Kartenausschnitt mit Umland. Das Straßennetz wird in regionalen Blöcken geladen, die Ortssuche für ganz Österreich."
+                : "Vektorkarte, Straßennetz und verfügbare Suchdaten laden? Je nach Land können mehrere GB anfallen.";
+        new AlertDialog.Builder(this).setTitle(name).setMessage(message)
+            .setPositiveButton(have?"Ergänzen":"Herunterladen",(d,i)->install(path,state))
+            .setNegativeButton("Zurück",(d,i)->catalog()).show();
+    }
+
+    private String packName(String entry){
+        String key=entry.replace(".map","").replace("/","").replace('-',' ');
+        for(String iso:Locale.getISOCountries()){
+            Locale region=new Locale("",iso);
+            if(region.getDisplayCountry(Locale.ENGLISH).equalsIgnoreCase(key))return region.getDisplayCountry(Locale.GERMAN);
+        }
+        return Character.toUpperCase(key.charAt(0))+key.substring(1);
+    }
+
     private void browse(String folder){
         detail.setText("Lade Kartenverzeichnis …");
         work.execute(()->{
             try{
                 String[] entries=MapPacks.catalog(folder).toArray(new String[0]);
-                ui(()->new AlertDialog.Builder(this).setTitle(folder.isEmpty()?"Region wählen":folder)
-                    .setItems(entries,(d,i)->{
+                String[] names=new String[entries.length];
+                for(int i=0;i<entries.length;i++){
+                    String path=folder+entries[i];
+                    names[i]=packName(entries[i])+(path.endsWith("/")?"  ›":
+                            new File(packs.root,path.replace('/','_')).isFile()?" · installiert":"");
+                }
+                ui(()->new AlertDialog.Builder(this).setTitle("Kartenmanager · "+(folder.isEmpty()?"Welt":packName(folder.substring(0,folder.length()-1).replaceFirst(".*/",""))))
+                    .setItems(names,(d,i)->{
                         String path=folder+entries[i];
                         if(path.endsWith("/"))browse(path);
-                        else new AlertDialog.Builder(this).setTitle(entries[i]).setMessage("Karte, Suchdaten und alle zugehörigen Straßenregionen laden?")
-                            .setPositiveButton("Laden",(a,b)->install(path)).setNegativeButton("Abbrechen",null).show();
-                    }).show());
+                        else confirmPack(path,null);
+                    }).setNegativeButton("Zurück",(d,i)->catalog()).show());
             }catch(Exception e){ui(()->detail.setText("Kartenverzeichnis nicht erreichbar"));}
         });
     }
-    private void install(String path){
-        if(!downloading.compareAndSet(false,true))return;
+    private void install(String path,String state){
+        if(!parked() || !downloading.compareAndSet(false,true))return;
         showProgress=true;MapPacks.cancel=false;MapPacks.progress="Download startet …";
         new Thread(()->{
-            try{packs.install(path);}
+            try{if(state==null)packs.install(path);else packs.installState(state);}
             catch(Exception e){MapPacks.progress="Download unterbrochen · "+e.getMessage();}
             finally{downloading.set(false);}
         },"Karten").start();
     }
     private void search(){
+        if(!parked()||busy||waiting)return;
+        String[] actions={"Auf Karte wählen","Ort oder Koordinaten suchen","Gespeicherte Orte","Aktuelle Position speichern"};
+        new AlertDialog.Builder(this).setTitle("Wohin?").setItems(actions,(d,i)->{
+            if(i==0)pick(true);
+            if(i==1)query();
+            if(i==2)saved();
+            if(i==3){
+                TripEngine.Fix f=fix();
+                if(f==null){Toast.makeText(this,"Warte auf GPS",Toast.LENGTH_SHORT).show();return;}
+                save(new LatLong(f.lat,f.lon),false);
+            }
+        }).setNegativeButton("Zurück",null).show();
+    }
+
+    private void save(LatLong point,boolean resume){
+        EditText name=new EditText(this);
+        name.setSingleLine();
+        name.setHint("z. B. Zuhause");
+        Runnable done=()->{if(resume) choose(point);};
+        new AlertDialog.Builder(this).setTitle("Ort speichern").setView(name)
+            .setPositiveButton("Speichern",(d,i)->{
+                String key=name.getText().toString().trim();
+                if(key.isEmpty()){Toast.makeText(this,"Name fehlt",Toast.LENGTH_SHORT).show();done.run();return;}
+                Runnable write=()->{
+                    places.save(key,point);
+                    Toast.makeText(this,"Ort gespeichert",Toast.LENGTH_SHORT).show();
+                    done.run();
+                };
+                if(!places.all().containsKey(key))write.run();
+                else new AlertDialog.Builder(this).setTitle("Ort ersetzen?").setMessage(key)
+                    .setPositiveButton("Ersetzen",(a,b)->write.run())
+                    .setNegativeButton("Abbrechen",(a,b)->done.run()).setOnCancelListener(a->done.run()).show();
+            }).setNegativeButton("Abbrechen",(d,i)->done.run()).setOnCancelListener(d->done.run()).show();
+    }
+
+    private void saved(){
+        Map<String,LatLong> points=places.all();
+        String[] names=points.keySet().toArray(new String[0]);
+        AlertDialog.Builder list=new AlertDialog.Builder(this).setTitle("Gespeicherte Orte");
+        if(names.length==0)list.setMessage("Über „Auf Karte wählen“ ein Ziel markieren und speichern.");
+        else list.setItems(names,(d,i)->{
+            String name=names[i];
+            new AlertDialog.Builder(this).setTitle(name)
+                .setPositiveButton("Als Ziel",(a,b)->choose(points.get(name)))
+                .setNeutralButton("Entfernen",(a,b)->new AlertDialog.Builder(this)
+                    .setTitle("Ort entfernen?").setMessage(name)
+                    .setPositiveButton("Entfernen",(x,y)->{places.remove(name);saved();})
+                    .setNegativeButton("Abbrechen",null).show())
+                .setNegativeButton("Zurück",(a,b)->saved()).show();
+        });
+        list.setNegativeButton("Zurück",(a,b)->search()).show();
+    }
+
+    private void pick(boolean enabled){
+        picking=enabled;
+        scene.picking(enabled);
+        cross.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        picker.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        if(enabled){
+            beforePick=follow;
+            if(map.getModel().mapViewPosition.getZoomLevel()==16)map.setZoomLevel((byte)17);
+            follow=false;
+            scene.orient(false,false);
+            position.setVisible(true);
+            chrome.bind();
+            toolbar.setVisibility(View.GONE);
+            centerButton.setVisibility(View.GONE);
+            banner.setText("Ziel im Fadenkreuz");
+            detail.setText("Karte verschieben und mit zwei Fingern zoomen");
+        }else{
+            follow=beforePick;
+            centerButton.setSelected(follow);
+            chrome.bind(toolbar,centerButton);
+            lastFix=0;
+            banner.setText(route==null ? "Morli Navi · Offline" : "Zielführung");
+            detail.setText(route==null ? "Ziel wählen" : "");
+        }
+    }
+
+    @Override public void onBackPressed(){
+        if(picking)pick(false);else super.onBackPressed();
+    }
+
+    private void query(){
         if(!parked()||busy)return;
         EditText input=new EditText(this);input.setSingleLine();input.setHint("Ort, POI oder 47.07, 15.43");
         new AlertDialog.Builder(this).setTitle("Wohin?").setView(input)
-            .setNeutralButton("Kartenmitte",(d,i)->choose(map.getModel().mapViewPosition.getCenter()))
+            .setNeutralButton("Auf Karte",(d,i)->pick(true))
             .setPositiveButton("Suchen",(d,i)->{
                 String q=input.getText().toString().trim();
                 String[] xy=q.split(",");
@@ -211,10 +373,19 @@ public final class NavigationActivity extends Activity {
     }
     private void choose(LatLong point){
         if(!parked())return;
-        stop();destination=point;goal.setLatLong(point);follow=false;centerButton.setSelected(false);scene.orient(false,false);position.setVisible(true);map.setCenter(point);
-        map.setZoomLevel((byte)16);map.getLayerManager().redrawLayers();
+        goal.setLatLong(point);follow=false;centerButton.setSelected(false);scene.orient(false,false);position.setVisible(true);map.setCenter(point);
+        map.setZoomLevel((byte)17);map.getLayerManager().redrawLayers();
         new AlertDialog.Builder(this).setTitle("Ziel bestätigen").setMessage(String.format(Locale.ROOT,"%.5f, %.5f",point.latitude,point.longitude))
-            .setPositiveButton("Auto · Start",(d,i)->calculate()).setNegativeButton("Abbrechen",(d,i)->stop()).setOnCancelListener(d->stop()).show();
+            .setNeutralButton("Ort speichern",(d,i)->save(point,true))
+            .setPositiveButton("Auto · Start",(d,i)->{
+                if(!parked()){dismissTarget();return;}
+                stop();destination=point;goal.setLatLong(point);calculate();
+            }).setNegativeButton("Abbrechen",(d,i)->dismissTarget()).setOnCancelListener(d->dismissTarget()).show();
+    }
+    private void dismissTarget(){
+        goal.setLatLong(null);
+        goal.requestRedraw();
+        if(route!=null){follow=true;centerButton.setSelected(true);lastFix=0;}
     }
     private static TripEngine.Fix fix(){
         TripEngine.Fix f=DriveService.latest;
@@ -232,12 +403,11 @@ public final class NavigationActivity extends Activity {
         work.execute(()->{
             try{
                 LocalRoute result=LocalRoute.route(packs.root,f.lat,f.lon,dest.latitude,dest.longitude);
-                List<LatLong> points=new ArrayList<>();
-                for(int i=0;i<result.lat.length;i++)points.add(new LatLong(result.lat[i],result.lon[i]));
+                RouteOverlay.Trip trip=new RouteOverlay.Trip(result,dest);
                 ui(()->{
                     if(token!=generation)return;
                     route=result;busy=false;off=0;lastSpoken=-1;lastFix=0;
-                    line.setPoints(points);map.setZoomLevel((byte)16);line.requestRedraw();
+                    RouteOverlay.active=trip;overlay.sync();map.setZoomLevel((byte)16);
                     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 });
             }catch(Exception e){ui(()->{if(token==generation){stop();banner.setText("Keine Route");detail.setText(e.getMessage());}});}
@@ -245,7 +415,7 @@ public final class NavigationActivity extends Activity {
     }
     private void stop(){
         generation++;busy=false;waiting=false;route=null;destination=null;voice.stop();
-        goal.setLatLong(null);line.setPoints(Collections.emptyList());line.requestRedraw();
+        goal.setLatLong(null);RouteOverlay.active=null;overlay.sync();
         banner.setText("Morli Navi · Offline");detail.setText("Ziel wählen");
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
@@ -259,6 +429,7 @@ public final class NavigationActivity extends Activity {
                 }
             }
         }
+        if(picking)return;
         TripEngine.Fix f=fix();
         if(f==null){if(route!=null)banner.setText("GPS-Signal fehlt");return;}
         if(waiting)calculate();
@@ -294,11 +465,17 @@ public final class NavigationActivity extends Activity {
         int m=(int)Math.max(0,route.meters[next.getKey()]-progress);
         String action=next.getKey()==end&&!arrived?"Zum Ziel":next.getValue();
         String hint=arrived?"Ziel erreicht":(m<1000?m+" m":String.format(Locale.GERMAN,"%.1f km",m/1000.0))+" · "+action;
-        banner.setText(hint);
+        if(next.getKey()==end)banner.setText(hint);
+        else {
+            JunctionLayer.Kind kind=JunctionLayer.Kind.of(action);
+            android.text.SpannableString instruction=new android.text.SpannableString(kind.symbol+"  "+hint);
+            instruction.setSpan(new android.text.style.ForegroundColorSpan(kind.color),0,instruction.length(),0);
+            banner.setText(instruction);
+        }
         if(!showProgress)detail.setText(String.format(Locale.GERMAN,"%.1f km übrig · %.0f km/h%s",remaining/1000,f.kmh,ready?"":" · Ohne Sprachansagen"));
         if(ready && (arrived||m<180 && lastSpoken!=next.getKey())){
             voice.speak(arrived?"Ziel erreicht":"In "+m+" Metern "+action,TextToSpeech.QUEUE_FLUSH,null,"turn");lastSpoken=next.getKey();
         }
-        if(arrived){route=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+        if(arrived){route=null;RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
     }
 }

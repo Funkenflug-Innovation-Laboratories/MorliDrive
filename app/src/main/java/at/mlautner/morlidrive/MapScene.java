@@ -21,7 +21,11 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private final TileRendererLayer renderer;
     private final BuildingLayer buildings;
     private final View arrow;
-    private boolean dark, listening, tilted;
+    private boolean dark, listening, tilted, selecting;
+    void picking(boolean value){
+        selecting=value;
+        configure();
+    }
     private float rotation;
     private Boolean pending;
     private final Runnable switchLight=()->{
@@ -84,15 +88,17 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                 float s=getWidth()/40f;
                 c.scale(s,s);
                 shape.rewind();
-                shape.moveTo(20,3); shape.lineTo(36,34); shape.lineTo(20,28); shape.lineTo(4,34); shape.close();
+                shape.moveTo(20,3); shape.lineTo(35,35); shape.lineTo(20,28); shape.lineTo(5,35); shape.close();
                 pen.setStrokeJoin(Paint.Join.ROUND);
                 pen.setStyle(Paint.Style.STROKE);
-                pen.setStrokeWidth(6); pen.setColor(0x88101c26); c.drawPath(shape,pen);
+                pen.setStrokeWidth(7); pen.setColor(0xd8101c26); c.drawPath(shape,pen);
                 pen.setStrokeWidth(3.5f); pen.setColor(Color.WHITE); c.drawPath(shape,pen);
-                pen.setStyle(Paint.Style.FILL); pen.setColor(0xffff9e15); c.drawPath(shape,pen);
+                pen.setStyle(Paint.Style.FILL); pen.setColor(0xffffb520); c.drawPath(shape,pen);
+                shape.rewind();shape.moveTo(20,3);shape.lineTo(20,28);shape.lineTo(35,35);shape.close();
+                pen.setColor(0xffed630b);c.drawPath(shape,pen);
             }
         };
-        int side=new DriveUi(getContext()).dp(40);
+        int side=new DriveUi(getContext()).dp(44);
         arrow.setVisibility(GONE);
         addView(arrow,side,side);
         map.getMapScaleBar().setVisible(false);
@@ -102,8 +108,8 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     private void configure() {
         stopSensor();
-        tilted=prefs.getBoolean("tilt",true);
-        if (buildings!=null) buildings.setVisible(tilted);
+        tilted=!selecting && prefs.getBoolean("tilt",true);
+        if (buildings!=null) { buildings.raised=tilted; buildings.requestRedraw(); }
         requestLayout();
         int mode=prefs.getInt("mode",0);
         if (mode!=0) setNight(mode==2);
@@ -169,12 +175,13 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     boolean orient(boolean follow,boolean located) {
         double bearing=DriveService.heading;
-        boolean directional=follow && located && Double.isFinite(bearing);
-        float degrees=directional ? -(float)bearing : 0;
+        boolean directional=follow && located && !selecting;
+        float degrees=directional && Double.isFinite(bearing) ? -(float)bearing : 0;
         if (rotation!=degrees) {
             rotation=degrees;
             rotateMap();
         }
+        arrow.setContentDescription(Double.isFinite(bearing) ? "GPS-Fahrtrichtung" : "GPS-Position · Norden oben");
         arrow.setVisibility(directional ? VISIBLE : GONE);
         return directional;
     }

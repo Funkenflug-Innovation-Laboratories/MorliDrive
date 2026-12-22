@@ -16,25 +16,77 @@ import org.mapsforge.map.util.LayerUtil;
 /** Short oblique extrusions of local building footprints, drawn on the map worker. */
 final class BuildingLayer extends Layer {
     private final MapDataStore data;
-    private final LruCache<Tile,ArrayList<Way>> cache = new LruCache<>(64);
+    private static final class Block {
+        final ArrayList<Way> ways=new ArrayList<>();
+        final ArrayList<PointOfInterest> addresses=new ArrayList<>();
+    }
+    private final LruCache<Tile,Block> cache = new LruCache<>(64);
+    private final Paint labels=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint edge=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.RectF boundsRoof=new android.graphics.RectF();
+    private final HashSet<Long> occupied=new HashSet<>();
+    private final java.util.HashMap<String,ArrayList<android.graphics.PointF>> placed=new java.util.HashMap<>();
+    volatile boolean raised;
+    private static String number(java.util.List<Tag> tags){
+        for(Tag t:tags)if("addr:housenumber".equals(t.key))return t.value;
+        return null;
+    }
+    private void label(Canvas canvas,String text,float x,float y,float scale,double angle){
+        if(text==null || text.isEmpty() || text.length()>10)return;
+        ArrayList<android.graphics.PointF> same=placed.computeIfAbsent(text,k->new ArrayList<>());
+        for(android.graphics.PointF point:same)
+            if(Math.hypot(point.x-x,point.y-y)<36*scale)return;
+        long key=(((long)Math.floor(x/(23*scale)))<<32) ^ (0xffffffffL & (long)Math.floor(y/(16*scale)));
+        if(!occupied.add(key))return;
+        same.add(new android.graphics.PointF(x,y));
+        labels.setTextAlign(Paint.Align.CENTER);
+        labels.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        labels.setTextSize(10*scale);
+        canvas.save();
+        canvas.rotate((float)-Math.toDegrees(angle),x,y);
+        labels.setStrokeWidth(2.4f*scale);
+        labels.setStyle(Paint.Style.STROKE);
+        labels.setColor(dark?0xff152337:0xfff9f7f4);
+        canvas.drawText(text,x,y+3*scale,labels);
+        labels.setColor(dark?0xffffffff:0xff232c39);
+        labels.setStyle(Paint.Style.FILL);
+        canvas.drawText(text,x,y+3*scale,labels);
+        canvas.restore();
+    }
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path walls = new Path(), roof = new Path();
     volatile boolean dark;
     BuildingLayer(MapDataStore data) { this.data=data; }
 
-    private ArrayList<Way> buildings(Tile tile) {
-        ArrayList<Way> found=cache.get(tile);
+    private Block buildings(Tile tile) {
+        Block found=cache.get(tile);
         if (found!=null) return found;
-        found=new ArrayList<>();
+        found=new Block();
         MapReadResult chunk=data.readMapData(tile);
         if (chunk!=null) for (Way way:chunk.ways) {
             for (Tag tag:way.tags) if ("building".equals(tag.key) && !"no".equals(tag.value)) {
-                found.add(way);
+                found.ways.add(way);
                 break;
             }
         }
+        if(chunk!=null)for(PointOfInterest point:chunk.pois)
+            if(number(point.tags)!=null)found.addresses.add(point);
         cache.put(tile,found);
         return found;
+    }
+
+    static double elevation(java.util.List<Tag> tags){
+        double meters=5.8;
+        for(Tag tag:tags){
+            if(!"building:levels".equals(tag.key) && !"height".equals(tag.key))continue;
+            try {
+                double n=Double.parseDouble(tag.value.replace("m","").trim());
+                if(!Double.isFinite(n) || n<=0)continue;
+                if("height".equals(tag.key))return n;
+                meters=n*3;
+            }catch(NumberFormatException ignored){}
+        }
+        return meters;
     }
 
     @Override public void draw(BoundingBox bounds,byte zoom,org.mapsforge.core.graphics.Canvas graphics,
@@ -44,14 +96,28 @@ final class BuildingLayer extends Layer {
         int size=displayModel.getTileSize();
         long world=MercatorProjection.getMapSize(zoom,size);
         double angle=Math.toRadians(rotation.degrees);
-        double height=Math.min(size*.065,5.5/MercatorProjection.calculateGroundResolution(
-                bounds.getCenterPoint().latitude,world));
-        float dx=(float)(-Math.sin(angle)*height),dy=(float)(-Math.cos(angle)*height);
+        boolean tilted=raised;
+        double resolution=MercatorProjection.calculateGroundResolution(bounds.getCenterPoint().latitude,world);
+        double slope=Math.tan(Math.toRadians(38))/resolution;
+        double sin=Math.sin(angle),cos=Math.cos(angle);
         HashSet<Way> drawn=new HashSet<>();
         boolean night=dark;
+        float scale=size/256f;
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(.65f*scale);
+        edge.setStrokeJoin(Paint.Join.ROUND);
+        occupied.clear();
+        placed.clear();
+        ArrayList<PointOfInterest> addresses=new ArrayList<>();
         for (Tile tile:LayerUtil.getTiles(bounds,zoom,size)) {
-            for (Way way:buildings(tile)) {
+            Block block=buildings(tile);
+            if(zoom>=17)addresses.addAll(block.addresses);
+            for (Way way:block.ways) {
                 if (!drawn.add(way)) continue;
+                // Project the vertical height onto the tilted ground plane. Limit tall
+                // silhouettes so streets and nearby entrances remain visible.
+                double height=tilted ? Math.min(20*scale,elevation(way.tags)*slope) : 0;
+                float dx=(float)(-sin*height),dy=(float)(-cos*height);
                 roof.rewind();
                 roof.setFillType(Path.FillType.EVEN_ODD);
                 walls.rewind();
@@ -75,11 +141,26 @@ final class BuildingLayer extends Layer {
                     }
                     roof.close();
                 }
-                ink.setColor(night ? 0xff293a52 : 0xffa19b99);
-                canvas.drawPath(walls,ink);
-                ink.setColor(night ? 0xff516580 : 0xffd7cfca);
-                canvas.drawPath(roof,ink);
+                if(tilted){
+                    ink.setColor(night ? 0xff293a52 : 0xffa19b99);
+                    canvas.drawPath(walls,ink);
+                    edge.setColor(night?0xff111e30:0xff756d6a);
+                    canvas.drawPath(walls,edge);
+                    ink.setColor(night ? 0xff516580 : 0xffd7cfca);
+                    canvas.drawPath(roof,ink);
+                    edge.setColor(night?0xff91a9c1:0xff887e78);
+                    canvas.drawPath(roof,edge);
+                }
+                if(zoom>=17 && !roof.isEmpty()){
+                    roof.computeBounds(boundsRoof,true);
+                    label(canvas,number(way.tags),boundsRoof.centerX(),boundsRoof.centerY(),scale,angle);
+                }
             }
+        }
+        for(PointOfInterest point:addresses){
+            float x=(float)(MercatorProjection.longitudeToPixelX(point.position.longitude,world)-origin.x);
+            float y=(float)(MercatorProjection.latitudeToPixelY(point.position.latitude,world)-origin.y);
+            label(canvas,number(point.tags),x,y,scale,angle);
         }
     }
 }
