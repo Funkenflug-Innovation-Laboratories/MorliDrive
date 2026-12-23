@@ -41,7 +41,7 @@ final class RouteOverlay {
         sync();
     }
 
-    private static Paint stroke(int color,float width){
+    static Paint stroke(int color,float width){
         Paint pen=AndroidGraphicFactory.INSTANCE.createPaint();
         pen.setStyle(Style.STROKE);
         pen.setColor(color);

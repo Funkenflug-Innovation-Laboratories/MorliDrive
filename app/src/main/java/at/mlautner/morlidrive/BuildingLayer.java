@@ -20,7 +20,7 @@ final class BuildingLayer extends Layer {
         final ArrayList<Way> ways=new ArrayList<>();
         final ArrayList<PointOfInterest> addresses=new ArrayList<>();
     }
-    private final LruCache<Tile,Block> cache = new LruCache<>(64);
+    private final LruCache<Tile,Block> cache = new LruCache<>(128);
     private final Paint labels=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.RectF boundsRoof=new android.graphics.RectF();

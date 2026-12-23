@@ -142,16 +142,20 @@ final class DriveMap extends FrameLayout {
         LatLong here=new LatLong(fix.lat,fix.lon);
         if (driving) {
             points.add(here);
-            if (points.size()>3000) points.remove(0);
-        } else points.clear();
-        trail.setPoints(points);
+            if(points.size()>3000){
+                points.subList(0,250).clear();
+                trail.setPoints(points);
+            }else trail.addPoint(here);
+        }else if(!points.isEmpty()){
+            points.clear();trail.clear();
+        }
         scene.locate(follow,here);
         if (follow) {
             if (last==null && !userZoom) vector.setZoomLevel((byte)16);
         }
         scene.move(fix,follow,here);
         last=fix;
-        vector.getLayerManager().redrawLayers();
+        if(driving && !follow)trail.requestRedraw();
     }
 
     void zoom(int step) {

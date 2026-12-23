@@ -18,8 +18,10 @@ final class MapPacks {
     static final String POI="https://download.mapsforge.org/pois/";
     static final String ROAD="https://brouter.de/brouter/segments4/";
     final File root;
+    private final android.content.res.AssetManager assets;
     private final android.content.SharedPreferences sources;
     MapPacks(Context context){
+        assets=context.getAssets();
         sources=context.getSharedPreferences("map_sources",0);
         root=new File(context.getFilesDir(),"navigation");
         root.mkdirs();
@@ -50,7 +52,7 @@ final class MapPacks {
     }
     static HttpURLConnection open(String url)throws IOException{
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-        c.setRequestProperty("User-Agent","MorliDrive/0.9.8 Android");
+        c.setRequestProperty("User-Agent","MorliDrive/0.9.8.1 Android");
         c.setConnectTimeout(20000); c.setReadTimeout(60000);
         c.setRequestProperty("Accept-Encoding","identity");
         c.setInstanceFollowRedirects(false);
@@ -175,6 +177,9 @@ final class MapPacks {
     }
     Map<String,LatLong> search(String term){
         Map<String,LatLong> hits=new LinkedHashMap<>();
+        try{AddressIndex.search(assets,term,hits);}
+        catch(IOException missing){ /* Continue with the regional POI database. */ }
+        if(!hits.isEmpty())return hits;
         for(File f:files(".poi")){
             try(SQLiteDatabase db=read(f);Cursor q=db.rawQuery("SELECT lat,lon,data FROM poi_data JOIN poi_index USING(id) WHERE instr(lower(data),?)>0 LIMIT 100",new String[]{term.toLowerCase(Locale.ROOT)})){
                 while(q.moveToNext() && hits.size()<24){

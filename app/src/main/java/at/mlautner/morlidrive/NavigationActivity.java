@@ -21,7 +21,9 @@ public final class NavigationActivity extends Activity {
     private org.mapsforge.map.android.view.MapView map;
     private MapScene scene;
     private RouteOverlay overlay;
-    private LinearLayout toolbar,picker;
+    private LinearLayout toolbar,picker,choices;
+    private RouteChoice choice;
+    private GestureDetector taps;
     private TargetCross cross;
     private boolean picking,beforePick;
     private Places places;
@@ -72,6 +74,9 @@ public final class NavigationActivity extends Activity {
         button(row,"Karten",R.drawable.ic_maps,DriveUi.GREEN,this::catalog);
         button(row,"Stopp",R.drawable.ic_stop,DriveUi.RED,this::stop);
         toolbar=row;
+        choices=new LinearLayout(this);
+        choices.setVisibility(View.GONE);
+        root.addView(choices,-1,-2);
         player=new LinearLayout(this);
         root.addView(player,-1,-2);player.setVisibility(View.GONE);
         DriveUi controls=new DriveUi(this);
@@ -114,10 +119,11 @@ public final class NavigationActivity extends Activity {
         MapControls.Drag drag = new MapControls.Drag();
         map.setOnTouchListener((v,e)->{
             if(demo!=null)return true;
+            if(choice!=null){taps.onTouchEvent(e);return false;}
             drag.touch(v,e,follow,()->{
                 follow=false;centerButton.setSelected(false);scene.orient(false);
             },()->{
-                if(picking || !v.isAttachedToWindow() || isFinishing() || isDestroyed())return;
+                if(choice!=null || picking || !v.isAttachedToWindow() || isFinishing() || isDestroyed())return;
                 follow=true;
                 centerButton.setSelected(true);
                 TripEngine.Fix here=fix();
@@ -446,12 +452,12 @@ public final class NavigationActivity extends Activity {
     }
 
     @Override public void onBackPressed(){
-        if(demo!=null)endDemo();else if(picking)pick(false);else super.onBackPressed();
+        if(choice!=null)stop();else if(demo!=null)endDemo();else if(picking)pick(false);else super.onBackPressed();
     }
 
     private void query(){
         if(!parked()||busy)return;
-        EditText input=new EditText(this);input.setSingleLine();input.setHint("Ort, POI oder 47.07, 15.43");
+        EditText input=new EditText(this);input.setSingleLine();input.setHint("Ort oder Straße mit Hausnummer, POI, Koordinaten");
         new DriveDialog(this).setTitle("Wohin?").setView(input)
             .setNeutralButton("Auf Karte",(d,i)->pick(true))
             .setPositiveButton("Suchen",(d,i)->{
@@ -618,20 +624,76 @@ public final class NavigationActivity extends Activity {
                 LocalRoute second=other;
                 ui(()->{
                     if(token!=generation)return;
-                    banner.setText(R.string.nav_routes);
-                    boolean same=second!=null && Arrays.equals(first.lat,second.lat) && Arrays.equals(first.lon,second.lon);
-                    String[] labels=second==null || same ? new String[]{summary(first,"Auto")} :
-                            new String[]{summary(first,"Zeit"),summary(second,"Strecke")};
-                    new DriveDialog(this).setTitle(same?"Beide Wege identisch":second==null?"Eine Route verfügbar":"Welche Route?")
-                        .setItems(labels,(d,i)->startRoute(i==0?first:second,dest,token))
-                        .setNegativeButton("Abbrechen",(d,i)->stop()).setOnCancelListener(d->stop()).show();
+                    compare(first,second,dest,token);
                 });
             }catch(Exception e){ui(()->{if(token==generation){busy=false;waiting=false;if(previous!=null)plan=new Itinerary(previous);overlay.markers(plan);banner.setText(previous==null?"Keine Route":"Umleitung nicht möglich");detail.setText(e.getMessage());}});}
         });
     }
-    private String summary(LocalRoute r,String label){
-        return String.format(Locale.GERMAN,"%s · %.1f km · %d min",label,r.meters[r.meters.length-1]/1000,
-                (long)Math.ceil(r.seconds/60));
+    private void compare(LocalRoute first,LocalRoute second,LatLong dest,int token){
+        chrome.bind();
+        toolbar.setVisibility(View.GONE);
+        centerButton.setVisibility(View.GONE);
+        follow=false;
+        scene.clearDisplay();
+        scene.picking(true);
+        choices.removeAllViews();
+        choices.setVisibility(View.VISIBLE);
+        goal.setLatLong(null);
+        RouteChoice shown=new RouteChoice(map,first,second,dest,token);
+        choice=shown;
+        taps=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
+            @Override public boolean onDown(MotionEvent e){return true;}
+            @Override public boolean onSingleTapConfirmed(MotionEvent e){
+                if(choice!=shown || isFinishing() || isDestroyed())return false;
+                int hit=shown.hit(e.getX(),e.getY());
+                if(hit==-2)detail.setText("Gemeinsamer Abschnitt · oben die Farbe wählen");
+                if(hit>=0)selectRoute(hit);
+                return true;
+            }
+        });
+        banner.setVisibility(View.GONE);
+        routeCard(first,RouteChoice.GOLD,0);
+        if(shown.second!=null)routeCard(second,RouteChoice.MINT,1);
+        DriveUi ui=new DriveUi(this);
+        choices.addView(ui.button("Zurück",DriveUi.TEXT,false,this::stop),ui.dp(78),ui.dp(56));
+        detail.setText(shown.second!=null?"Zum Starten auf eine Strecke oder ihre Farbe tippen":
+                second==null?"Eine Route verfügbar · zum Starten antippen":"Beide Wege identisch · zum Starten antippen");
+        choices.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
+            @Override public void onLayoutChange(View view,int l,int t,int r,int b,int oldL,int oldT,int oldR,int oldB){
+                view.removeOnLayoutChangeListener(this);
+                map.post(()->{if(choice==shown && !isDestroyed())shown.fit();});
+            }
+        });
+    }
+    private void routeCard(LocalRoute r,int color,int index){
+        String text=String.format(Locale.GERMAN,"%d min%n%.1f km",(long)Math.ceil(r.seconds/60),r.meters[r.meters.length-1]/1000);
+        DriveUi ui=new DriveUi(this);
+        Button card=ui.button(text,color,true,()->selectRoute(index));
+        card.setSingleLine(false);card.setLines(2);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,ui.dp(56),1);
+        lp.setMargins(ui.dp(3),0,ui.dp(3),0);
+        choices.addView(card,lp);
+    }
+    private void selectRoute(int index){
+        if(choice==null)return;
+        RouteChoice selected=choice;
+        RouteOverlay.Trip trip=index==0?selected.first:selected.second;
+        if(trip==null)return;
+        closeChoice();
+        startRoute(trip.route,trip.target,selected.token);
+    }
+    private void closeChoice(){
+        if(choice==null)return;
+        choice.close();choice=null;taps=null;
+        choices.setVisibility(View.GONE);
+        choices.removeAllViews();
+        banner.setVisibility(View.VISIBLE);
+        scene.picking(false);
+        follow=true;
+        centerButton.setSelected(true);
+        chrome.bind(toolbar,centerButton);
+        lastFix=0;
+        map.getModel().mapViewPosition.setZoomLevel((byte)16,false);
     }
     private void startRoute(LocalRoute result,LatLong dest,int token){
         if(token!=generation)return;
@@ -643,7 +705,7 @@ public final class NavigationActivity extends Activity {
         update();
     }
     private void stop(){
-        scene.clearDisplay();generation++;busy=false;waiting=false;route=null;destination=null;restoring=false;plan=new Itinerary();overlay.markers(plan);NavTools.clear(this);
+        closeChoice();scene.clearDisplay();generation++;busy=false;waiting=false;route=null;destination=null;restoring=false;plan=new Itinerary();overlay.markers(plan);NavTools.clear(this);
         sign.setVisibility(View.GONE);goal.setLatLong(null);RouteOverlay.active=null;overlay.sync();
         banner.setText(R.string.nav_offline);detail.setText(R.string.nav_choose);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -658,6 +720,7 @@ public final class NavigationActivity extends Activity {
                 }
             }
         }
+        if(choice!=null)return;
         if(demo!=null){playFrame();return;}
         if(picking)return;
         if(!busy && route!=null && scene.estimate(DriveService.latest,follow)){

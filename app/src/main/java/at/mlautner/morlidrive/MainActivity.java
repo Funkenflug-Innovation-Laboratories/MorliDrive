@@ -310,7 +310,7 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private void openObdStatus() {
-        if (!settingsAllowed()) return;
+        if (DriveService.driving || fresh() && !stopped()) {openSensors();return;}
         if (!hasGps()) { requestLocation(); return; }
         if (store.obdMac().isEmpty()) { obdSetup(); return; }
         ObdClient.Snapshot data = ObdClient.latest;
@@ -733,9 +733,7 @@ public final class MainActivity extends android.app.Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public void showVehicle() {
-        if (safe()) {
-            openVehicle();
-        }
+        openVehicle();
     }
 
     private void openVehicle() {
@@ -1648,7 +1646,7 @@ public final class MainActivity extends android.app.Activity {
     }
 
     public void obdDetails() {
-        if (settingsAllowed()) openSensors();
+        openSensors();
     }
 
     private void openSensors() {

@@ -1,4 +1,16 @@
-# Morli Drive 0.9.8 Lab
+# Morli Drive 0.9.8.1 Lab
+
+### Adressen, Routenauswahl und Live-Sensoren
+
+- Unter **Navi → Ziel → Ort oder Koordinaten suchen** nach Ortsname oder Straße und Hausnummer suchen. Die österreichischen Adressen sind in der App enthalten. Für die Navigation braucht man weiterhin die Karte und das Straßennetz der Region. Suchergebnisse für Gebäude zeigen einen Punkt am Gebäude, die Zufahrt kann auf einer anderen Seite liegen.
+- Beim Start einer neuen Route zeigt die Karte unterschiedliche Wege in Orange und Mint mit Zeit und Distanz. Die Linie oder die farbige Zeitangabe antippen. Gemeinsame Abschnitte lösen keine Auswahl aus. Identische Wege erscheinen einmal. Eine automatische Neuberechnung behält das gewählte Profil.
+- **Fahrzeug → Live-Sensoren** bleibt während der Fahrt erreichbar. Bei Fahrt öffnet auch der OBD-Punkt direkt die Live-Ansicht. Anpassen erfordert Stillstand und frische GPS-Daten.
+- Kartenpuffer und GPS-Animation wurden angepasst. Automatische Zoomwechsel nutzen getrennte Schwellen für das Hinein- und Herauszoomen.
+
+Die Adressdaten in app/src/main/assets/austria.addr stammen aus dem Österreich-Extrakt vom 22.12.2026 © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) über [Geofabrik](https://download.geofabrik.de/europe/austria.html) und stehen als abgeleitete Datenbank unter [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Der Index enthält 1025 Big-Endian-Offsets und 1024 gzip-Blöcke nach Hausnummer modulo 1024. Neu erstellen mit Python und osmium.
+
+    python tools/addresses.py austria-latest.osm.pbf app/src/main/assets/austria.addr
+
 
 ## Navigation in 0.9.8
 

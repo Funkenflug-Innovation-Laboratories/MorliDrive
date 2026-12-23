@@ -28,6 +28,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private LocalRoute preview;
     private final RouteMotion.Tunnel tunnel=new RouteMotion.Tunnel();
     void clearDisplay(){
+        stopPan();
         preview=null;previewGuidance=null;
         vehicle=null;arrow.setVisibility(INVISIBLE);
         override=Double.NaN;
@@ -72,16 +73,39 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
     }
     private long manualUntil,zoomAt,lastMono=-1,roadGeneration;
+    private long panFrame,spinFrame;
+    private android.animation.ValueAnimator pan;
+    private int appliedWidth,appliedHeight;
+    private float appliedAngle=Float.NaN;
+    private void stopPan(){
+        if(pan!=null){pan.cancel();pan=null;}
+    }
+    private void panTo(LatLong from,LatLong to){
+        stopPan();
+        pan=android.animation.ValueAnimator.ofFloat(0,1);
+        pan.setDuration(520);
+        pan.setInterpolator(new android.view.animation.LinearInterpolator());
+        pan.addUpdateListener(v->{
+            if(touching || !tracking || selecting)return;
+            double t=(float)v.getAnimatedValue();
+            long now=android.os.SystemClock.uptimeMillis();
+            if(t<1 && now-panFrame<40)return;
+            panFrame=now;
+            map.setCenter(new LatLong(from.latitude+t*(to.latitude-from.latitude),
+                    from.longitude+t*(to.longitude-from.longitude)));
+        });
+        pan.start();
+    }
     private boolean touching;
     private android.animation.ValueAnimator spin;
     private float arrowCourse,targetCourse,targetRotation;
     private boolean hasDirection;
     private Runnable returnToGps;
-    void manualZoom(){manualUntil=android.os.SystemClock.elapsedRealtime()+30000;}
+    void manualZoom(){stopPan();manualUntil=android.os.SystemClock.elapsedRealtime()+30000;}
     void gesture(MotionEvent event,boolean follow,Runnable center){
         int action=event.getActionMasked();
         if(returnToGps!=null)removeCallbacks(returnToGps);
-        if(spin!=null && action==MotionEvent.ACTION_DOWN)spin.cancel();
+        if(action==MotionEvent.ACTION_DOWN){stopPan();if(spin!=null)spin.cancel();}
         if(event.getPointerCount()>1)manualZoom();
         touching=action!=MotionEvent.ACTION_UP && action!=MotionEvent.ACTION_CANCEL;
         if(!touching && !follow && !selecting && NavTools.prefs(getContext()).getBoolean("center",true)){
@@ -98,6 +122,16 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if(turn>=0 && turn<130)return 17;
         if(turn>=0 && turn<370)return 16;
         return speed>=95?14:speed>=58?15:16;
+    }
+    // Avoid repeatedly invalidating the entire tile set near a speed threshold.
+    static int stableZoom(int current,double speed,int turn){
+        int next=autoLevel(speed,turn);
+        if(next==current || Math.abs(next-current)>1)return next;
+        if(current==14 && next==15 && speed>=90 && (turn<0 || turn>=370))return current;
+        if(current==15 && next==16 && speed>=53 && (turn<0 || turn>=370))return current;
+        if(current==18 && next==17 && turn>=0 && turn<65 && speed<50)return current;
+        if(current==17 && next==16 && turn>=130 && turn<155)return current;
+        return next;
     }
     void move(TripEngine.Fix fix,boolean follow,LatLong here){
         if(lastMono==fix.mono)return;
@@ -120,20 +154,23 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                 }));
             }else street.setVisibility(GONE);
         }
-        if(!follow || touching || selecting)return;
+        if(!follow || touching || selecting || !isAttachedToWindow())return;
         int turn=g!=null && g.gap<=65?g.meters:-1;
         if(now>=manualUntil && options.getBoolean("zoom",true) && (first || now-zoomAt>=3500)){
-            int level=autoLevel(fix.kmh,turn);
+            int level=stableZoom(map.getModel().mapViewPosition.getZoomLevel(),fix.kmh,turn);
             if(level!=map.getModel().mapViewPosition.getZoomLevel()){
-                map.setZoomLevel((byte)level);
+                stopPan();
+                map.getModel().mapViewPosition.setMapPosition(
+                        new org.mapsforge.core.model.MapPosition(here,(double)level,map.getMapRotation()),false);
                 zoomAt=now;
+                return;
             }
         }
         LatLong from=map.getModel().mapViewPosition.getCenter();
         double shift=LocalRoute.distance(from.latitude,from.longitude,here.latitude,here.longitude);
         if(!first && fix.kmh<3 && shift<Math.min(10,fix.accuracy))return;
-        if(first || shift>150)map.setCenter(here);
-        else if(shift>.4)map.getModel().mapViewPosition.animateTo(here);
+        if(first || shift>150){stopPan();map.setCenter(here);}
+        else if(shift>.4)panTo(from,here);
     }
 
     private void direction(float mapAngle,float course,boolean animate){
@@ -147,6 +184,9 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             spin.setDuration(Math.min(580,280+(long)Math.abs(delta)*4));
             spin.addUpdateListener(v->{
                 float t=(float)v.getAnimatedValue();
+                long now=android.os.SystemClock.uptimeMillis();
+                if(t<1 && now-spinFrame<40)return;
+                spinFrame=now;
                 applyDirection(start+t*delta,head+t*diff);
             });
             spin.start();
@@ -161,6 +201,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
     private boolean dark, listening, tilted, selecting;
     void picking(boolean value){
+        if(returnToGps!=null)removeCallbacks(returnToGps);
         selecting=value;
         if(value)ribbon.setVisibility(GONE);
         configure();
@@ -284,6 +325,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     @Override protected void onDetachedFromWindow() {
         map.animate().cancel();map.setAlpha(1f);
+        stopPan();
         if(spin!=null)spin.cancel();
         if(returnToGps!=null)removeCallbacks(returnToGps);
         touching=false;
@@ -349,6 +391,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     void orient(boolean follow) {
         tracking=follow && !selecting;
+        if(!tracking)stopPan();
         double bearing=Double.isFinite(override)?override:DriveService.heading;
         boolean north=prefs.getBoolean("northUp",false);
         // Keep the frame still while the user is exploring the map.
@@ -385,14 +428,17 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
 
     private void rotateMap() {
-        if (map.getWidth()>0) map.rotate(new Rotation(rotation,map.getWidth()/2f,map.getHeight()/2f));
+        int w=map.getWidth(),h=map.getHeight();
+        if(w==0 || h==0 || (appliedWidth==w && appliedHeight==h && appliedAngle==rotation))return;
+        appliedWidth=w;appliedHeight=h;appliedAngle=rotation;
+        map.rotate(new Rotation(rotation,w/2f,h/2f));
     }
 
     @Override protected void onMeasure(int widthSpec,int heightSpec) {
         super.onMeasure(widthSpec,heightSpec);
         if(street.getVisibility()==VISIBLE)street.measure(MeasureSpec.makeMeasureSpec(Math.max(1,getMeasuredWidth()-new DriveUi(getContext()).dp(80)),MeasureSpec.AT_MOST),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
         if (tilted) map.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(Math.round(getMeasuredHeight()*1.55f),MeasureSpec.EXACTLY));
+                MeasureSpec.makeMeasureSpec(Math.round(getMeasuredHeight()*1.37f),MeasureSpec.EXACTLY));
     }
 
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom) {
@@ -413,6 +459,18 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             street.layout(d,edge-street.getMeasuredHeight(),Math.min(w-d*9,d+street.getMeasuredWidth()),edge);
         }
         ribbon.layout(0,0,w,ribbon.getMeasuredHeight());
-        if (changed || rotation!=0) rotateMap();
+        rotateMap();
+        if(renderer!=null && renderer.getTileCache() instanceof org.mapsforge.map.layer.cache.InMemoryTileCache){
+            org.mapsforge.map.layer.cache.InMemoryTileCache cache=
+                    (org.mapsforge.map.layer.cache.InMemoryTileCache)renderer.getTileCache();
+            int capacity=cacheCapacity(w,mh,map.getModel().displayModel.getTileSize(),Runtime.getRuntime().maxMemory());
+            if(capacity>cache.getCapacity())cache.setCapacity(capacity);
+        }
+    }
+
+    static int cacheCapacity(int w,int h,int tile,long memory){
+        int side=(int)Math.ceil(Math.hypot(w,h)*1.2/tile)+2;
+        long budget=memory/5/(4L*tile*tile);
+        return (int)Math.max(48,Math.min(192,Math.min(budget,side*side)));
     }
 }

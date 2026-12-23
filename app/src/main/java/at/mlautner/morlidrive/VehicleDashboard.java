@@ -123,7 +123,7 @@ final class VehicleDashboard {
     private boolean all;
     private java.util.Set<Integer> displayed;
     private android.widget.ScrollView scroll;
-    private android.widget.Button overview, sensors;
+    private android.widget.Button overview, sensors, customize;
     private final java.util.Map<Integer,LiveData> history = new java.util.HashMap<>();
 
     android.view.View create(boolean showAll) {
@@ -138,7 +138,8 @@ final class VehicleDashboard {
         android.widget.TextView heading=text("Fahrzeug",18,TEXT);
         heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         bar.addView(heading,new android.widget.LinearLayout.LayoutParams(0,-2,1));
-        bar.addView(btn("Anpassen",()->{ if(canEdit()){mode(false);edit();} }));
+        customize=btn("Anpassen",()->{ if(canEdit()){mode(false);edit();} });
+        bar.addView(customize);
         root.addView(bar,new android.widget.LinearLayout.LayoutParams(-1,dp(54)));
         android.widget.LinearLayout tabs=box(false);
         overview=btn("Meine Anzeigen",()->mode(false));
@@ -210,9 +211,15 @@ final class VehicleDashboard {
         update();
     }
 
-    private boolean canEdit() {
+    static boolean editable(){
+        ObdClient.Snapshot obd=ObdClient.latest;
+        if(obd!=null && obd.get(13)>=3)return false;
         TripEngine.Fix fix = DriveService.latest;
-        boolean z = fix != null && android.os.SystemClock.elapsedRealtime() - fix.mono <= TripEngine.START_MS && fix.kmh < 3.0d;
+        return fix != null && android.os.SystemClock.elapsedRealtime() - fix.mono <= TripEngine.START_MS && fix.kmh < 3.0d;
+    }
+
+    private boolean canEdit() {
+        boolean z=editable();
         if (!z) {
             android.widget.Toast.makeText(this.activity, "Bearbeiten nur im Stand mit gültigem GPS", android.widget.Toast.LENGTH_SHORT).show();
         }
@@ -423,6 +430,7 @@ final class VehicleDashboard {
 
     void update() {
         if(status==null)return;
+        customize.setVisibility(editable()?android.view.View.VISIBLE:android.view.View.INVISIBLE);
         if(all && displayed!=ObdClient.supported){rebuild();return;}
         long now=android.os.SystemClock.elapsedRealtime();
         if(all)ObdClient.exploreUntil=now+2500;
