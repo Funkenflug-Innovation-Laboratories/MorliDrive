@@ -47,12 +47,13 @@ final class Logbook {
     void show(){
         if(!vehicle.equals(db.vehicleArg()))return;
         LinearLayout box=ui.column();
+        ui.action(box,"Häufige Ziele",DriveUi.BLUE,()->Journey99.places(this));
         ui.action(box,"Jahresübersicht und Kosten",DriveUi.GREEN,()->new Garage(a,db).year(month.get(Calendar.YEAR)));
         ui.action(box,"Export und Sicherung",DriveUi.BLUE,a::backupTools);
         LinearLayout card=ui.card(box,new SimpleDateFormat("MMMM yyyy",Locale.GERMANY).format(month.getTime()),DriveUi.BLUE);
         Calendar end=(Calendar)month.clone();end.add(Calendar.MONTH,1);
         String[] params={vehicle,""+month.getTimeInMillis(),""+end.getTimeInMillis()};
-        JSONArray trips=db.query("SELECT * FROM trips WHERE vehicle_id=? AND started>=? AND started<? ORDER BY started DESC",params);
+        JSONArray trips=db.query("SELECT trips.*,(SELECT count(*) FROM fuel_trip WHERE trip=trips.id) AS linked FROM trips WHERE vehicle_id=? AND started>=? AND started<? ORDER BY started DESC",params);
         double paid=db.sum("SELECT sum(total) FROM fuel WHERE vehicle_id=? AND time>=? AND time<?",params);
         Rate rate=new Rate(db.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",vehicle));
         double km=0,work=0,personal=0,commute=0;
@@ -66,6 +67,7 @@ final class Logbook {
         }
         ui.add(card,ui.title(fmt("%.1f km · %d Fahrten",km,trips.length()),20,DriveUi.TEXT));
         ui.add(card,ui.text(fmt("Privat %.1f km · Dienst %.1f km\nArbeitsweg %.1f km · Offen %.1f km\nGetankt für %.2f €",personal,work,commute,Math.max(0,km-personal-work-commute),paid),14,DriveUi.MUTED));
+        ui.add(card,ui.text(Journey99.comparison(db,vehicle,month),14,DriveUi.BLUE));
         ui.add(card,ui.text("Schätzung aus Volltankungen\n"+rate.estimate(km),14,DriveUi.GREEN));
         LinearLayout buttons=ui.row();
         ui.add(card,buttons);
@@ -83,12 +85,14 @@ final class Logbook {
             String id=t.optString("id");
             LinearLayout row=ui.card(box,title,DriveUi.TEXT);
             if(!t.optString("note","").isEmpty())ui.add(row,ui.text(t.optString("note"),14,DriveUi.TEXT));
+            if(t.optInt("linked")>0)ui.add(row,ui.text("Tankbelege · "+t.optInt("linked"),14,DriveUi.GREEN));
             ui.add(row,ui.text(rate.estimate(len),14,DriveUi.MUTED));
             ui.action(row,(purpose.isEmpty()?"Offen":purpose)+" · Fahrt ansehen",DriveUi.VIOLET,()->{
                 if(!a.settingsAllowed())return;
-                String[] choices={"Strecke auf Karte","Privat","Dienst","Zuordnung entfernen","Notiz bearbeiten","Mit nächster Fahrt verbinden"};
+                String[] choices={"Strecke, Sensoren und Teilen","Privat","Dienst","Zuordnung entfernen","Notiz bearbeiten","Mit nächster Fahrt verbinden","Arbeitsweg","Tankbelege zuordnen"};
                 new DriveDialog(a).setTitle(title).setItems(choices,(d,k)->{
                     if(k==0){map(id);return;}
+                    if(k==7){Journey99.linkFuel(this,id);return;}
                     if(k==4){new Garage(a,db).note(t,this::show);return;}
                     if(k==5){new Garage(a,db).merge(t,this::show);return;}
                     db.getWritableDatabase().execSQL("UPDATE trips SET purpose=? WHERE id=? AND vehicle_id=?",new Object[]{k==3?"":choices[k],id,vehicle});
@@ -100,7 +104,7 @@ final class Logbook {
         a.showLogbook(box);
     }
     void map(String id){
-        JSONArray rows=db.query("SELECT lat,lon FROM points WHERE trip=? ORDER BY time,id",id);
+        JSONArray rows=db.query("SELECT p.id,p.time,p.lat,p.lon,p.kmh,s.* FROM points p LEFT JOIN samples s ON s.point=p.id WHERE p.trip=? ORDER BY p.time,p.id",id);
         if(rows.length()==0){a.toast("Keine GPS-Punkte vorhanden");return;}
         List<LatLong> points=new ArrayList<>();
         for(int i=0;i<rows.length();i++){
@@ -120,10 +124,10 @@ final class Logbook {
             map.getLayerManager().getLayers().add(new FixedPixelCircle(points.get(i),ui.dp(6),dot,null));
         }
         LinearLayout box=ui.column();
-        box.addView(map,-1,Math.round(a.getResources().getDisplayMetrics().heightPixels*.53f));
-        ui.add(box,ui.text((loaded?"":"Keine Offline-Karte · ")+"Start grün · Ende rot\n© OpenStreetMap-Mitwirkende · ODbL · Mapsforge",12,DriveUi.MUTED));
-        android.app.AlertDialog d=new DriveDialog(a).setTitle("Gefahrene Strecke").setView(box).setNegativeButton("Zurück",null).create();
-        d.setOnDismissListener(x->map.destroyAll());
+        box.addView(map,-1,Math.round(a.getResources().getDisplayMetrics().heightPixels*.34f));
+        ui.add(box,ui.text((loaded?"":"Keine Offline-Karte · ")+"Tempo blau · Spannung gelb · 5×\n© OpenStreetMap-Mitwirkende · ODbL · Mapsforge",12,DriveUi.MUTED));
+        android.app.AlertDialog d=new DriveDialog(a).setTitle("Fahrtwiedergabe").setView(ui.scroll(box)).setNegativeButton("Zurück",null).create();
+        Journey99.player(this,id,rows,map,points,box,d);
         d.show();
         map.post(()->{
             if(!d.isShowing())return;

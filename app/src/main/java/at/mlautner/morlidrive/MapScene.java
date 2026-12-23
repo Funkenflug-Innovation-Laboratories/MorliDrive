@@ -143,14 +143,22 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         LocalRoute route=preview!=null?preview:trip==null?null:trip.route;
         Guidance g=route==null?null:preview!=null?previewGuidance:Guidance.at(route,fix);
         if(!selecting)ribbon.render(route,g,fix,null);
+        double heading=Double.isFinite(override)?override:DriveService.heading;
+        LatLong projected=Route99.snap(route,g,fix,heading);
+        if(projected!=null && follow && !selecting && !touching){here=projected;vehicle=here;}
+        if(follow && !touching && !selecting && renderer instanceof AheadTiles && isShown())
+            ((AheadTiles)renderer).ahead(map,here,heading,fix.kmh,now);
         if(buildings!=null){
             long gen=++roadGeneration;
-            if(options.getBoolean("roads",true) && fix.accuracy<=25){
+            buildings.minimal=dark && options.getBoolean("simpleNight",false);
+            boolean showName=options.getBoolean("roads",true) && !buildings.minimal;
+            if((showName || g!=null && options.getBoolean("voice",true)) && fix.accuracy<=25){
                 LatLong next=g!=null && g.gap<35?RoadNames.after(route,g.next):null;
-                buildings.roads(here,next,Double.NaN,name->post(()->{
+                buildings.roads(here,next,Double.NaN,(name,streetAfter)->post(()->{
+                    if(g!=null && !streetAfter.isEmpty() && !g.end)route.streets.put(g.next,streetAfter);
                     if(gen!=roadGeneration)return;
                     street.setText(name);
-                    street.setVisibility(name.isEmpty()||selecting?GONE:VISIBLE);
+                    street.setVisibility(!showName||name.isEmpty()||selecting?GONE:VISIBLE);
                 }));
             }else street.setVisibility(GONE);
         }
@@ -253,6 +261,11 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                 dialog.dismiss();
             }));
         }
+        ui.action(box,"Neigung · "+p.getInt("angle",38)+"°",DriveUi.BLUE,()->{
+            dialog.dismiss();
+            new DriveDialog(context).setTitle("Kartenneigung").setItems(new String[]{"20°","30°","38°","45°"},
+                    (d,i)->p.edit().putInt("angle",new int[]{20,30,38,45}[i]).putBoolean("tilt",true).apply()).show();
+        });
         boolean tilt=p.getBoolean("tilt",true);
         ui.action(box,tilt ? "Zur flachen Ansicht" : "Zur Schrägansicht",DriveUi.GREEN,()->{
             p.edit().putBoolean("tilt",!tilt).apply();
@@ -296,7 +309,8 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private void configure() {
         stopSensor();
         tilted=!selecting && prefs.getBoolean("tilt",true);
-        arrow.pitch(tilted);
+        arrow.angle=prefs.getInt("angle",38);arrow.pitch(tilted);arrow.invalidate();
+        if(buildings!=null)buildings.pitch=arrow.angle;
         orient(tracking);
         if (buildings!=null) { buildings.raised=tilted; buildings.requestRedraw(); }
         requestLayout();
@@ -449,7 +463,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         map.setPivotX(w/2f);
         map.setPivotY(mh/2f);
         map.setCameraDistance(Math.max(1,h)*3f*getResources().getDisplayMetrics().densityDpi/72f);
-        map.setRotationX(tilted ? 38 : 0);
+        map.setRotationX(tilted ? arrow.angle : 0);
         map.setScaleX(tilted ? 1.30f : 1);
         map.setScaleY(tilted ? 1.30f : 1);
         int r=arrow.getLayoutParams().width/2;

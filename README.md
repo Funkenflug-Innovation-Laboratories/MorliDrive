@@ -1,4 +1,31 @@
-# Morli Drive 0.9.8.1 Lab
+# Morli Drive 0.9.9 Lab
+
+Android-Testversion · Versionscode 22 · Updatepfad über dieselbe Lab-Signatur wie 0.9.8.1. Für den Fahrvergleich kann 0.9.8.1 auf dem Gerät bleiben. Vor dem späteren Wechsel eine verschlüsselte Sicherung erstellen und die Passphrase separat aufbewahren.
+
+### Navigation und Cockpit
+
+- Die Offline-Suche berücksichtigt Tippfehler und die Nähe zum Standort. Auf der Karte lassen sich die Fahrtzeiten und Streckenlängen der Routen vergleichen. Zwischenziele durch Ziehen sortieren.
+- Die Reststrecke lässt sich als Übersicht anzeigen. Straßennamen und Zielseite hängen von den verfügbaren Kartendaten und der Zufahrtsrichtung ab.
+- Die Karte lädt Kacheln in Fahrtrichtung vor. Bei passender Richtung und geringem Abstand zur aktiven Route folgt der Pfeil der Linie. Die GPS-Aufzeichnung bleibt davon unabhängig.
+- Neigung, Akzentfarbe, vereinfachte Nachtansicht und automatisches Vollbild lassen sich anpassen.
+
+### Fahrzeug und Fahrtenbuch
+
+- Die optionale FIN-Erkennung braucht einen kompatiblen Adapter und ein Fahrzeug mit Unterstützung für OBD-Modus 09, PID 02. Im Stand verbinden und dem Fahrzeug zuordnen. Die App verwendet einen lokalen Fingerabdruck. Bei ausbleibender Antwort läuft der nächste Verbindungsversuch ohne FIN-Abfrage.
+- Verbrauch, Reichweite, Warmlauf und Spannungsverlauf hängen von Sensoren und Tankdaten ab. Grenzwerte lassen sich einstellen. Kosten pro Fahrt sind Schätzungen.
+- Aufgezeichnete Fahrten mit Geschwindigkeit und verfügbaren Sensordaten abspielen. Fahrten lassen sich teilen, zusammenführen und kategorisieren. Monats- und Jahresvergleich, häufige Ziele und PDF-Ausgabe ergänzen das Fahrtenbuch.
+- Paperless benötigt für Tankbelege standardmäßig **Tankbeleg**, für Servicebelege **Wartung** und jeweils zusätzlich den zugeordneten **Fahrzeug-Tag**. Der optionale Hintergrundabruf ist alle sechs Stunden für das aktive Fahrzeug eingeplant und berücksichtigt bis zu 200 Treffer je Filter. Beträge vor der Übernahme prüfen. Bereits gebuchte Dokumente werden anhand der Dokument-ID erkannt.
+- Im Datenschutzbereich lassen sich Berechtigungen und lokale Fehlerberichte prüfen. Das vollständige Löschen der App-Daten entfernt auch lokale Karten und Einstellungen. Zugangsdaten gehören weder in das Repository noch in Fehlerberichte.
+
+### Noch am Fahrzeug prüfen
+
+1. Dieselbe Strecke wie mit 0.9.8.1 fahren. Kartenaufbau, Abbiegehinweise und Pfeil an parallelen Straßen vergleichen.
+2. Im Stand FIN-Zuordnung und Wiederverbindung nach einer Bluetooth-Unterbrechung testen. Nach der Fahrt die Aufzeichnung auf Lücken prüfen.
+3. Belege mit zwei Fahrzeug-Tags getrennt kontrollieren und den Dawarich-Status nach einer Offline-Fahrt prüfen.
+
+Das GitHub-Release enthält die Lab-APK und die SHA-256-Prüfsumme. Die Produktionssignatur wird separat verwaltet.
+
+## Archiv · 0.9.8.1 Lab
 
 ### Adressen, Routenauswahl und Live-Sensoren
 

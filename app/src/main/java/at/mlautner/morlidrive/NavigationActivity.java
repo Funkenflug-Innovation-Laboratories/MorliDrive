@@ -25,7 +25,7 @@ public final class NavigationActivity extends Activity {
     private RouteChoice choice;
     private GestureDetector taps;
     private TargetCross cross;
-    private boolean picking,beforePick;
+    private boolean picking,beforePick,overview;
     private Places places;
     private FixedPixelCircle goal;
     private MapPacks packs;
@@ -72,6 +72,7 @@ public final class NavigationActivity extends Activity {
         button(row,"Zurück",R.drawable.ic_back,DriveUi.TEXT,this::finish);
         button(row,"Ziel",R.drawable.ic_nav,DriveUi.BLUE,this::search);
         button(row,"Karten",R.drawable.ic_maps,DriveUi.GREEN,this::catalog);
+        button(row,"Route",R.drawable.ic_nav,DriveUi.AMBER,this::overview);
         button(row,"Stopp",R.drawable.ic_stop,DriveUi.RED,this::stop);
         toolbar=row;
         choices=new LinearLayout(this);
@@ -123,7 +124,7 @@ public final class NavigationActivity extends Activity {
             drag.touch(v,e,follow,()->{
                 follow=false;centerButton.setSelected(false);scene.orient(false);
             },()->{
-                if(choice!=null || picking || !v.isAttachedToWindow() || isFinishing() || isDestroyed())return;
+                if(overview || choice!=null || picking || !v.isAttachedToWindow() || isFinishing() || isDestroyed())return;
                 follow=true;
                 centerButton.setSelected(true);
                 TripEngine.Fix here=fix();
@@ -362,7 +363,11 @@ public final class NavigationActivity extends Activity {
         for(double[] p:plan.via)rows.add(String.format(Locale.ROOT,"Stopp %d · %.5f, %.5f",rows.size()+1,p[0],p[1]));
         for(double[] p:plan.avoid)rows.add(String.format(Locale.ROOT,"Sperre · %.5f, %.5f",p[0],p[1]));
         if(rows.isEmpty()){Toast.makeText(this,"Punkt auf der Karte wählen und als Stopp oder Sperre setzen",Toast.LENGTH_LONG).show();return;}
-        new DriveDialog(this).setTitle("Punkt zum Entfernen wählen").setItems(rows.toArray(new String[0]),(d,i)->{
+        DriveDialog menu=new DriveDialog(this);
+        if(count>1)menu.setNeutralButton("Sortieren",(d,i)->Route99.reorder(this,plan,()->{
+            overlay.markers(plan);if(route!=null)calculate();
+        }));
+        menu.setTitle("Punkt zum Entfernen wählen").setItems(rows.toArray(new String[0]),(d,i)->{
             if(i<count)plan.via.remove(i);else plan.avoid.remove(i-count);
             overlay.markers(plan);
             if(route!=null)calculate();
@@ -425,6 +430,7 @@ public final class NavigationActivity extends Activity {
     }
 
     private void pick(boolean enabled){
+        endOverview();
         picking=enabled;
         scene.picking(enabled);
         cross.setVisibility(enabled ? View.VISIBLE : View.GONE);
@@ -452,7 +458,7 @@ public final class NavigationActivity extends Activity {
     }
 
     @Override public void onBackPressed(){
-        if(choice!=null)stop();else if(demo!=null)endDemo();else if(picking)pick(false);else super.onBackPressed();
+        if(choice!=null)stop();else if(demo!=null)endDemo();else if(overview)recenter();else if(picking)pick(false);else super.onBackPressed();
     }
 
     private void query(){
@@ -481,7 +487,20 @@ public final class NavigationActivity extends Activity {
                 });
             }).setNegativeButton("Zurück",null).show();
     }
+    private void overview(){
+        if(route==null || busy){detail.setText("Zuerst eine Route starten");return;}
+        if(overview){recenter();return;}
+        overview=true;follow=false;
+        scene.picking(true);centerButton.setSelected(false);
+        map.post(()->{if(overview && route!=null)Route99.overview(map,route,fix());});
+    }
+    private void endOverview(){
+        if(!overview)return;
+        overview=false;scene.picking(false);lastFix=0;
+        map.getModel().mapViewPosition.setZoomLevel((byte)16,false);
+    }
     private void recenter(){
+        endOverview();
         follow=true;
         centerButton.setSelected(true);
         TripEngine.Fix f=fix();
@@ -656,7 +675,7 @@ public final class NavigationActivity extends Activity {
         if(shown.second!=null)routeCard(second,RouteChoice.MINT,1);
         DriveUi ui=new DriveUi(this);
         choices.addView(ui.button("Zurück",DriveUi.TEXT,false,this::stop),ui.dp(78),ui.dp(56));
-        detail.setText(shown.second!=null?"Zum Starten auf eine Strecke oder ihre Farbe tippen":
+        detail.setText(shown.second!=null?Route99.compare(first,second):
                 second==null?"Eine Route verfügbar · zum Starten antippen":"Beide Wege identisch · zum Starten antippen");
         choices.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
             @Override public void onLayoutChange(View view,int l,int t,int r,int b,int oldL,int oldT,int oldR,int oldB){
@@ -697,7 +716,7 @@ public final class NavigationActivity extends Activity {
     }
     private void startRoute(LocalRoute result,LatLong dest,int token){
         if(token!=generation)return;
-        route=result;plan=new Itinerary(result);plan.save(this);busy=false;off=0;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
+        endOverview();route=result;plan=new Itinerary(result);plan.save(this);busy=false;off=0;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
         RouteOverlay.active=new RouteOverlay.Trip(result,dest);
         overlay.sync();
         map.setZoomLevel((byte)16);
@@ -705,7 +724,7 @@ public final class NavigationActivity extends Activity {
         update();
     }
     private void stop(){
-        closeChoice();scene.clearDisplay();generation++;busy=false;waiting=false;route=null;destination=null;restoring=false;plan=new Itinerary();overlay.markers(plan);NavTools.clear(this);
+        endOverview();closeChoice();scene.clearDisplay();generation++;busy=false;waiting=false;route=null;destination=null;restoring=false;plan=new Itinerary();overlay.markers(plan);NavTools.clear(this);
         sign.setVisibility(View.GONE);goal.setLatLong(null);RouteOverlay.active=null;overlay.sync();
         banner.setText(R.string.nav_offline);detail.setText(R.string.nav_choose);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -762,8 +781,11 @@ public final class NavigationActivity extends Activity {
             instruction.setSpan(new android.text.style.ForegroundColorSpan(kind.color),0,instruction.length(),0);
             banner.setText(instruction);
         }
-        if(!showProgress)detail.setText(g.eta(System.currentTimeMillis()));
+        if(!showProgress){
+            String side=g.end && g.meters<200 && g.gap<25 && f.accuracy<=15?Route99.side(route,destination):"";
+            detail.setText(g.eta(System.currentTimeMillis())+(side.isEmpty()?"":" · "+side));
+        }
         NavTools.speak(this,route,g,f);
-        if(arrived){scene.clearDisplay();route=null;plan=new Itinerary();NavTools.prefs(this).edit().remove("destination").apply();RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+        if(arrived){endOverview();scene.clearDisplay();route=null;plan=new Itinerary();NavTools.prefs(this).edit().remove("destination").apply();RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
     }
 }

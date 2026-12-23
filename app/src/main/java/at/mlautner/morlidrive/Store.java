@@ -3,7 +3,7 @@ package at.mlautner.morlidrive;
 /* JADX INFO: loaded from: classes.dex */
 final class Store extends android.database.sqlite.SQLiteOpenHelper {
     Store(android.content.Context context) {
-        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 4);
+        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 5);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -16,6 +16,7 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         upgradeProfilesAndMarks(sQLiteDatabase);
         addPurpose(sQLiteDatabase);
         garage(sQLiteDatabase);
+        telemetry(sQLiteDatabase);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -25,6 +26,16 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         }
         if(i<3)addPurpose(sQLiteDatabase);
         if(i<4 && i2>=4)garage(sQLiteDatabase);
+        if(i<5 && i2>=5)telemetry(sQLiteDatabase);
+    }
+
+    private void telemetry(android.database.sqlite.SQLiteDatabase db){
+        db.execSQL("CREATE TABLE samples(point INTEGER PRIMARY KEY,rpm REAL,coolant REAL,volts REAL,flow REAL,tank REAL,speed REAL)");
+        db.execSQL("CREATE TABLE fuel_trip(fuel_id INTEGER PRIMARY KEY,trip INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE service_receipt(document TEXT PRIMARY KEY,expense INTEGER NOT NULL UNIQUE)");
+        db.execSQL("CREATE TRIGGER forget_service AFTER DELETE ON expenses BEGIN DELETE FROM service_receipt WHERE expense=OLD.id; END");
+        db.execSQL("CREATE TRIGGER forget_link AFTER DELETE ON fuel BEGIN DELETE FROM fuel_trip WHERE fuel_id=OLD.id; END");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_trip_start ON trips(vehicle_id,started)");
     }
 
     private void garage(android.database.sqlite.SQLiteDatabase db){
@@ -162,7 +173,16 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         android.content.ContentValues row=new android.content.ContentValues();
         row.put("trip",trip);row.put("time",fix.wall);row.put("lat",fix.lat);
         row.put("lon",fix.lon);row.put("kmh",fix.kmh);row.put("accuracy",fix.accuracy);
-        db.insertOrThrow("points",null,row);
+        long id=db.insertOrThrow("points",null,row);
+        if(fix.sensors!=null){
+            android.content.ContentValues values=new android.content.ContentValues();
+            for(int i=0;i<Telemetry.KEYS.length;i++)if(Double.isFinite(fix.sensors[i]))
+                values.put(Telemetry.KEYS[i],fix.sensors[i]);
+            if(values.size()>0){
+                values.put("point",id);
+                db.insertOrThrow("samples",null,values);
+            }
+        }
     }
 
     private void updateDistance(android.database.sqlite.SQLiteDatabase db,long trip,double meters){
@@ -233,7 +253,7 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
     synchronized boolean hasReceipt(String str) {
         boolean z;
         z = false;
-        if (!str.isEmpty() && sum("SELECT COUNT(*) FROM fuel WHERE paperless=?", str) > 0.0d) {
+        if (!str.isEmpty() && sum("SELECT EXISTS(SELECT 1 FROM fuel WHERE paperless=? UNION ALL SELECT 1 FROM service_receipt WHERE document=?)",str,str)>0) {
             z = true;
         }
         return z;
@@ -370,10 +390,10 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
     synchronized org.json.JSONObject export() throws org.json.JSONException {
         org.json.JSONObject jSONObject;
         jSONObject = new org.json.JSONObject();
-        String[] strArr = {"trips", "points", "fuel", "marks", "expenses", "reminders"};
+        String[] strArr = {"trips", "points", "fuel", "marks", "expenses", "reminders", "samples", "fuel_trip", "service_receipt"};
         for (int i = 0; i < strArr.length; i++) {
             String str = strArr[i];
-            jSONObject.put(str, query("SELECT * FROM " + str + " ORDER BY id", new String[0]));
+            jSONObject.put(str, query("SELECT * FROM " + str + " ORDER BY 1", new String[0]));
         }
         jSONObject.put("vehicles", query("SELECT id,name,plate,odo_offset FROM vehicles ORDER BY id", new String[0]));
         jSONObject.put("odo_offset", vehicle().optString("odo_offset"));

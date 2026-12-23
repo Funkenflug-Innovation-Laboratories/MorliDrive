@@ -8,6 +8,7 @@ final class LocalRoute {
     final int[] limits;
     final boolean[] tunnels;
     final boolean shortMode;
+    final Map<Integer,String> streets=new HashMap<>();
     List<double[]> via=Collections.emptyList(),avoid=Collections.emptyList();
     int[] viaIndices=new int[0];
     int passed;

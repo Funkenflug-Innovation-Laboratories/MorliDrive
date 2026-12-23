@@ -62,17 +62,18 @@ final class BuildingLayer extends Layer {
         canvas.drawPath(face,ink);
         canvas.drawPath(face,edge);
     }
-    volatile boolean dark;
+    volatile boolean dark,minimal;
+    volatile int pitch=38;
     private final RoadNames names;
     private final java.util.concurrent.atomic.AtomicReference<Runnable> lookup=new java.util.concurrent.atomic.AtomicReference<>();
     BuildingLayer(MapDataStore data) { this.data=data; names=new RoadNames(data); }
-    void roads(LatLong current,LatLong next,double heading,java.util.function.Consumer<String> display){
+    void roads(LatLong current,LatLong next,double heading,java.util.function.BiConsumer<String,String> display){
         lookup.set(()->{
             try{
                 String a=names.find(current,heading),lanes=names.laneHint,b=names.find(next);
                 String label=b.isEmpty() || b.equals(a)?a:a+"  →  "+b;
-                display.accept(lanes.isEmpty()?label:lanes+"\n"+label);
-            }catch(RuntimeException unavailable){display.accept("");}
+                display.accept(lanes.isEmpty()?label:lanes+"\n"+label,b);
+            }catch(RuntimeException unavailable){display.accept("","");}
         });
         requestRedraw();
     }
@@ -119,14 +120,14 @@ final class BuildingLayer extends Layer {
                               Point origin,Rotation rotation) {
         Runnable read=lookup.getAndSet(null);
         if(read!=null)read.run();
-        if (zoom<16) return;
+        if (zoom<16 || minimal) return;
         Canvas canvas=AndroidGraphicFactory.getCanvas(graphics);
         int size=displayModel.getTileSize();
         long world=MercatorProjection.getMapSize(zoom,size);
         double angle=Math.toRadians(rotation.degrees);
         boolean tilted=raised;
         double resolution=MercatorProjection.calculateGroundResolution(bounds.getCenterPoint().latitude,world);
-        double slope=Math.tan(Math.toRadians(38))/resolution;
+        double slope=Math.tan(Math.toRadians(pitch))/resolution;
         double sin=Math.sin(angle),cos=Math.cos(angle);
         HashSet<Way> drawn=new HashSet<>();
         boolean night=dark;

@@ -27,6 +27,9 @@ public final class MainActivity extends android.app.Activity {
     private CockpitActions shortcuts;
     private SpeedDial speed;
     private Cockpit97 layout97;
+    private long cockpitVehicle;
+    private boolean autoExpanded;
+    private long warnedAt;
     private TextView floatSpeed;
     void rebuildCockpit(){resetDrivePage();openDrive();}
     private void favorite(String key){
@@ -65,6 +68,7 @@ public final class MainActivity extends android.app.Activity {
     @Override // android.app.Activity
     public void onCreate(android.os.Bundle bundle) {
         super.onCreate(bundle);
+        Privacy99.diagnostics(this);
         pendingAccess=bundle==null?0:bundle.getInt("accessPending");
         returningFromSettings=bundle==null?0:bundle.getInt("accessSettings");
         hadGps=bundle==null?hasGps():bundle.getBoolean("hadGps");
@@ -193,6 +197,9 @@ public final class MainActivity extends android.app.Activity {
         }
         if (view.getParent() == null) {
             this.pages.addView(view, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        }
+        if(view!=drivePage || !driveShown){
+            view.setAlpha(.75f);view.animate().alpha(1).setDuration(150).start();
         }
         view.requestFocus();
         this.driveShown = view == this.drivePage;
@@ -374,7 +381,7 @@ public final class MainActivity extends android.app.Activity {
         panel.setBackground(surface);
         LinearLayout metrics = ui.row();
         panel.addView(metrics,-1,portrait ? dp(122) : -1);
-        layout97=new Cockpit97(store);
+        layout97=new Cockpit97(store);cockpitVehicle=store.activeVehicle();
         speed = new SpeedDial(this);speed.accent=layout97.accent;
         add(metrics,speed,0,-1,1);
         LinearLayout readings = ui.column();
@@ -447,12 +454,12 @@ public final class MainActivity extends android.app.Activity {
                 default: continue;
             }
             Button tile = ui.tile(name,icon,name.equals("Navi")?layout97.accent:color,name.equals("Navi"),action);
-            tile.setMinWidth(dp(62));
-            add(actions,tile,-2,56,1);
+            tile.setMinWidth(dp(74));
+            add(actions,tile,-2,62,1);
         }
         for(String favorite:new String[]{"Zuhause","Arbeit"}){
             Button b=ui.tile(favorite,R.drawable.ic_nav,layout97.accent,false,()->favorite(favorite));
-            add(actions,b,-2,56,1);
+            add(actions,b,-2,62,1);
         }
         strip.addView(actions);
         shortcutsBar = strip;
@@ -1097,7 +1104,10 @@ public final class MainActivity extends android.app.Activity {
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeug und Cockpit", BLUE);
         ui.action(linearLayoutCard,"Fahrzeugstatus und Fehlercodes",DriveUi.AMBER,()->Faults.show(this));
         ui.action(linearLayoutCard,"Garage · Wartung und Kosten",DriveUi.GREEN,this::garage);
+        ui.action(linearLayoutCard,"Datenschutz, Berechtigungen und Lizenzen",DriveUi.VIOLET,()->Privacy99.show(this));
+        ui.action(linearLayoutCard,"Belegabgleich und Synchronisierung",DriveUi.BLUE,()->PaperJob.menu(this,store,tankBook));
         ui.action(linearLayoutCard,"Sicherung, PDF und Excel",DriveUi.VIOLET,this::backupTools);
+        ui.action(linearLayoutCard,"Sensoraufzeichnung, FIN und Warnungen",DriveUi.AMBER,()->Telemetry.settings(this,store));
         ui.action(linearLayoutCard,"Cockpit gestalten",DriveUi.BLUE,()->Cockpit97.options(this,store));
         DriveUi driveUi = this.ui;
         driveUi.add(linearLayoutCard, driveUi.text(vehicleCaption(), 16, MUTED));
@@ -1547,6 +1557,15 @@ public final class MainActivity extends android.app.Activity {
             getWindow().clearFlags(128);
         } else {
             getWindow().addFlags(128);
+        }
+        if(!DriveService.driving)autoExpanded=false;
+        if(driveShown && cockpitVehicle!=store.activeVehicle()){recreate();return;}
+        if(driveShown && DriveService.driving && !autoExpanded && NavTools.prefs(this).getBoolean("autoFull",false)){
+            autoExpanded=true;openFullMap(null);return;
+        }
+        if((driveShown || fullMap!=null || vehicleOpen) && SystemClock.elapsedRealtime()-warnedAt>15000){
+            String warning=Telemetry.warning(store,ObdClient.latest);
+            if(!warning.isEmpty()){toast(warning);warnedAt=SystemClock.elapsedRealtime();}
         }
         DriveMap mapView = this.fullMap;
         if (mapView != null) {

@@ -92,6 +92,7 @@ final class FuelModule {
         });
         this.ui.action(linearLayoutCard, "Paperless-Belege öffnen", -7872586, new FuelModule$$ExternalSyntheticLambda0(this));
         tagHint(linearLayoutCard,true);
+        ui.action(linearLayoutCard,"Wartung und Abgleich",DriveUi.GREEN,()->PaperJob.menu(activity,db,this));
         Store store = this.db;
         org.json.JSONArray jSONArrayQuery = store.query("SELECT * FROM fuel WHERE vehicle_id=? ORDER BY time DESC,id DESC LIMIT 50", store.vehicleArg());
         android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Letzte Tankvorgänge", -1051140);
@@ -154,7 +155,7 @@ final class FuelModule {
             try {
                 String strBase = HomeLabApi.base(value(editText));
                 String strValue = value(editText2);
-                if (!str.isEmpty() && !str.equals(strBase) && this.db.sum("SELECT COUNT(*) FROM fuel WHERE paperless IS NOT NULL AND paperless<>''", new String[0]) > 0.0d) {
+                if (!str.isEmpty() && !str.equals(strBase) && this.db.sum("SELECT (SELECT count(*) FROM service_receipt)+COUNT(*) FROM fuel WHERE paperless IS NOT NULL AND paperless<>''", new String[0]) > 0.0d) {
                     editText.setError("Dieses Tankbuch enthält bereits Belege vom bisherigen Server.");
                     return;
                 }
@@ -188,6 +189,10 @@ final class FuelModule {
     }
 
     /* JADX INFO: Access modifiers changed from: private */
+    void cached(org.json.JSONArray docs){
+        if(allowed.getAsBoolean())showInbox(docs,"Letzter Abruf · zum Prüfen mit Paperless verbinden",false);
+    }
+
     public void inbox() {
         if (this.allowed.getAsBoolean()) {
             final int i = this.generation + TEXT;

@@ -4,9 +4,9 @@ import android.app.AlertDialog;
 import java.util.*;
 
 final class Cockpit97 {
-    static final int[] colors={DriveUi.BLUE,DriveUi.GREEN,DriveUi.AMBER,DriveUi.VIOLET};
-    static final String[] styles={"Ozean","Wald","Bernstein","Violett"};
-    static final String[] labels={"Fahrtstrecke","Fahrzeit","Kilometerstand","Restreichweite","Kühlmittel","Bordspannung","Drehzahl","Tankfüllstand"};
+    static final int[] colors={DriveUi.BLUE,DriveUi.GREEN,DriveUi.AMBER,DriveUi.VIOLET,0xfffc8cbb,0xff82e0d9};
+    static final String[] styles={"Ozean","Wald","Bernstein","Violett","Rosa","Türkis"};
+    static final String[] labels={"Fahrtstrecke","Fahrzeit","Kilometerstand","Restreichweite","Kühlmittel","Bordspannung","Drehzahl","Tankfüllstand","Momentanverbrauch","Ø Verbrauch","Warmlauf · Kühlmittel"};
     static String key(Store db,String field){return "cockpit_"+field+"_"+db.vehicleArg();}
     static int idx(Store db,String field,int fallback){
         try{return Integer.parseInt(db.get(key(db,field),""+fallback));}catch(Exception e){return fallback;}
@@ -61,6 +61,12 @@ final class Cockpit97 {
         if(index==0)return DriveService.driving?Garage.fmt("%.1f km",DriveService.tripMeters/1000):"Bereit";
         if(index==1)return time();
         if(index==2)return db.calibrated()?Garage.fmt("%,.1f km",db.odo()):"Nicht kalibriert";
+        if(index==8)return data==null?"–":Telemetry.instant(data.get(94),data.get(13));
+        if(index==9)return rate>0?Garage.fmt("%.1f l/100 km",rate*100):"Tankdaten fehlen";
+        if(index==10){
+            double t=data==null?Double.NaN:data.get(5);
+            return Double.isFinite(t)?Garage.fmt("%.0f °C · %s",t,t<50?"kalt":t<80?"wärmt":"warm"):"–";
+        }
         int pid=index==4?5:index==5?66:index==6?12:47;
         double n=data==null?Double.NaN:data.get(pid);
         if(index==3 && (tank<=0 || rate<=0))return "Tankdaten fehlen";

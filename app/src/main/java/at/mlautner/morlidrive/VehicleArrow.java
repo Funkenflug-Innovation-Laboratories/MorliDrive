@@ -10,6 +10,7 @@ final class VehicleArrow extends View {
     private final Path path=new Path();
     private final float[] x=new float[10],y=new float[10];
     private boolean tilted;
+    int angle=38;
     private float heading,cos=1,sin;
     void course(float degrees){
         if(heading==degrees)return;
@@ -31,7 +32,7 @@ final class VehicleArrow extends View {
         float across=east*cos+forward*sin;
         forward=forward*cos-east*sin;
         east=across;
-        double pitch=tilted ? Math.toRadians(38) : 0;
+        double pitch=tilted ? Math.toRadians(angle) : 0;
         double depth=forward*Math.sin(pitch)-up*Math.cos(pitch);
         float k=(float)(155/(155+depth));
         x[i]=32+east*k*.91f;

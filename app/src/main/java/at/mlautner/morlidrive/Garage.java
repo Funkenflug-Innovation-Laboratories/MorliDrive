@@ -134,20 +134,24 @@ final class Garage {
         }).setNegativeButton("Abbrechen",null).show();
     }
     void merge(JSONObject t,Runnable reload){
-        JSONObject next=db.query("SELECT * FROM trips WHERE vehicle_id=? AND id>? ORDER BY id LIMIT 1",v,t.optString("id")).optJSONObject(0);
+        JSONObject next=nextTrip(db,v,t.optString("id"));
         if(next==null||t.isNull("ended")||next.isNull("ended")){a.toast("Keine abgeschlossene Folgefahrt");return;}
         new DriveDialog(a).setTitle("Fahrten zusammenführen?")
           .setMessage(fmt("Folgefahrt am %s · %.1f km. Die erste Kategorie gilt für beide. Der Zeitabstand zählt als Pause. Diese Änderung ist endgültig.",date(next.optLong("started")),next.optDouble("meters")/1000))
           .setPositiveButton("Verbinden",(d,k)->{join(db,v,t.optString("id"),next.optString("id"));reload.run();}).setNegativeButton("Abbrechen",null).show();
     }
+    static JSONObject nextTrip(Store db,String vehicle,String first){
+        return db.query("SELECT b.* FROM trips a JOIN trips b ON a.vehicle_id=b.vehicle_id WHERE a.vehicle_id=? AND a.id=? AND (b.started>a.started OR (b.started=a.started AND b.id>a.id)) ORDER BY b.started,b.id LIMIT 1",vehicle,first).optJSONObject(0);
+    }
     static void join(Store db,String v,String first,String second){
         SQLiteDatabase sql=db.getWritableDatabase();sql.beginTransaction();
         try{
-            JSONObject b=db.query("SELECT * FROM trips WHERE vehicle_id=? AND id=? AND ended IS NOT NULL",v,second).optJSONObject(0);
-            if(b==null || db.sum("SELECT min(id) FROM trips WHERE vehicle_id=? AND id>?",v,first)!=Long.parseLong(second)
+            JSONObject b=nextTrip(db,v,first);
+            if(b==null || b.isNull("ended") || !second.equals(b.optString("id"))
               ||db.sum("SELECT count(*) FROM trips WHERE id=? AND vehicle_id=? AND ended IS NOT NULL",first,v)!=1)return;
             sql.execSQL("UPDATE trips SET ended=?,meters=meters+?,note=trim(coalesce(note,'')||' '||?) WHERE id=?",new Object[]{b.optLong("ended"),b.optDouble("meters"),b.optString("note",""),first});
             sql.execSQL("UPDATE points SET trip=? WHERE trip=?",new Object[]{first,second});
+            sql.execSQL("UPDATE fuel_trip SET trip=? WHERE trip=?",new Object[]{first,second});
             sql.delete("trips","id=?",new String[]{second});sql.setTransactionSuccessful();
         }finally{sql.endTransaction();}
     }

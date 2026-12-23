@@ -44,6 +44,7 @@ public final class SyncJob extends JobService {
     static void deliver(Store db,JSONObject point,Sender sender)throws Exception{
         sender.send(point);
         db.synced(point.getLong("id"));
+        if(System.currentTimeMillis()-Telemetry.number(db,"last_dawarich",0)>10000)db.set("last_dawarich",Long.toString(System.currentTimeMillis()));
     }
     private boolean drain(Store db,JobParameters params)throws Exception{
         if(!enabled(db))return false;

@@ -10,8 +10,8 @@ import javax.crypto.*;
 import javax.crypto.spec.*;
 
 final class Backup97 {
-    static final String[] TABLES={"vehicles","trips","points","fuel","expenses","reminders","marks"};
-    static final int MAGIC=0x4d443037,MAX=32*1024*1024;
+    static final String[] TABLES={"vehicles","trips","points","fuel","expenses","reminders","marks","samples","fuel_trip","service_receipt"};
+    static final int OLD=0x4d443037,MAGIC=0x4d443039,MAX=32*1024*1024;
     private static Cipher cipher(char[] password,byte[] salt,byte[] iv,int mode)throws Exception{
         PBEKeySpec spec=new PBEKeySpec(password,salt,600000,256);
         try{
@@ -52,7 +52,7 @@ final class Backup97 {
     }
     static void restore(Store store,InputStream input,char[] pw)throws Exception{
         DataInputStream src=new DataInputStream(input);
-        if(src.readInt()!=MAGIC)throw new IOException();
+        int format=src.readInt();if(format!=MAGIC && format!=OLD)throw new IOException();
         byte[] salt=new byte[16],iv=new byte[12];src.readFully(salt);src.readFully(iv);
         int n=src.readInt();if(n<16||n>MAX+16)throw new IOException();
         byte[] bytes=new byte[n];src.readFully(bytes);
@@ -62,7 +62,9 @@ final class Backup97 {
         SQLiteDatabase db=store.getWritableDatabase();
         db.beginTransaction();
         try(DataInputStream rows=new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(clear)))){
-            for(String table:TABLES){
+            for(int index=0;index<TABLES.length;index++){
+                String table=TABLES[index];
+                if(format==OLD && index>=7){db.delete(table,null,null);continue;}
                 if(!rows.readUTF().equals(table))throw new IOException();
                 try(Cursor cur=db.rawQuery("SELECT * FROM "+table+" LIMIT 0",null)){
                     String[] keys=cur.getColumnNames();
@@ -77,7 +79,7 @@ final class Backup97 {
                 }
             }
             if(rows.read()!=-1 || store.sum("SELECT count(*) FROM vehicles")==0 || DriveService.running)throw new IOException();
-            db.execSQL("DELETE FROM config WHERE k GLOB 'fuel_tag_*' OR k GLOB 'commute_*' OR k GLOB 'cockpit_*' OR k='auto_sync_server'");
+            db.execSQL("DELETE FROM config WHERE k GLOB 'fuel_tag_*' OR k GLOB 'commute_*' OR k GLOB 'cockpit_*' OR k GLOB 'vin_*' OR k GLOB 'paper99_*' OR k GLOB 'temp_*' OR k GLOB 'volt_*' OR k='last_dawarich' OR k='auto_sync_server'");
             db.execSQL("UPDATE vehicles SET obd_mac=''");
             db.execSQL("UPDATE trips SET ended=coalesce(ended,(select max(time) from points where trip=trips.id),started)");
             store.selectVehicle((long)store.sum("SELECT min(id) FROM vehicles"));

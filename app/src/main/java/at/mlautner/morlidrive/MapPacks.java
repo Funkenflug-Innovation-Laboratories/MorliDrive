@@ -52,7 +52,7 @@ final class MapPacks {
     }
     static HttpURLConnection open(String url)throws IOException{
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-        c.setRequestProperty("User-Agent","MorliDrive/0.9.8.1 Android");
+        c.setRequestProperty("User-Agent","MorliDrive/0.9.9 Android");
         c.setConnectTimeout(20000); c.setReadTimeout(60000);
         c.setRequestProperty("Accept-Encoding","identity");
         c.setInstanceFollowRedirects(false);
@@ -182,7 +182,7 @@ final class MapPacks {
         if(!hits.isEmpty())return hits;
         for(File f:files(".poi")){
             try(SQLiteDatabase db=read(f);Cursor q=db.rawQuery("SELECT lat,lon,data FROM poi_data JOIN poi_index USING(id) WHERE instr(lower(data),?)>0 LIMIT 100",new String[]{term.toLowerCase(Locale.ROOT)})){
-                while(q.moveToNext() && hits.size()<24){
+                while(q.moveToNext() && hits.size()<500){
                     String title="",place="";
                     for(String part:q.getString(2).split("\r")){
                         if(part.startsWith("name="))title=part.substring(5);
@@ -193,6 +193,19 @@ final class MapPacks {
                 }
             }
         }
-        return hits;
+        if(hits.isEmpty() && term.length()>=5 && term.length()<=80){
+            String key=AddressIndex.fold(term);
+            for(File file:files(".poi")){
+                try(SQLiteDatabase db=read(file);Cursor q=db.rawQuery("SELECT lat,lon,data FROM poi_data JOIN poi_index USING(id) WHERE instr(data,'place=')>0",null)){
+                    while(q.moveToNext()){
+                        for(String part:q.getString(2).split("\r"))if(part.startsWith("name=") && AddressIndex.similar(key,AddressIndex.fold(part.substring(5))))
+                            hits.put(part.substring(5)+String.format(Locale.ROOT," · %.3f, %.3f",q.getDouble(0),q.getDouble(1)),new LatLong(q.getDouble(0),q.getDouble(1)));
+                    }
+                }
+            }
+        }
+        Map<String,LatLong> sorted=new LinkedHashMap<>();
+        AddressIndex.nearest(hits,sorted,DriveService.latest);
+        return sorted;
     }
 }

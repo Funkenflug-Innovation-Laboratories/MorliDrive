@@ -53,11 +53,11 @@ final class OfflineBasemap {
             }
         }
         if (count > 0) {
-            map.getLayerManager().getLayers().add(AndroidUtil.createTileRendererLayer(
-                new org.mapsforge.map.layer.cache.InMemoryTileCache(48),
-                map.getModel().mapViewPosition,maps,MapScene.initialNight(map.getContext())
+            AheadTiles ahead=new AheadTiles(map,maps);
+            ahead.setXmlRenderTheme(MapScene.initialNight(map.getContext())
                 ? new org.mapsforge.map.android.rendertheme.AssetsRenderTheme(map.getResources().getAssets(),"","night.xml")
-                : MapsforgeThemes.DEFAULT));
+                : MapsforgeThemes.DEFAULT);
+            map.getLayerManager().getLayers().add(ahead);
         } else maps.close();
         return count;
     }

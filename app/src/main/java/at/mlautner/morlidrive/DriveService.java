@@ -15,6 +15,7 @@ public final class DriveService extends android.app.Service implements android.l
     private android.location.LocationManager lm;
     private ObdClient obd;
     private long observedVehicle;
+    private String checkedVin="";
     private Store store;
     private String obdMac = "";
     private TripEngine engine = new TripEngine();
@@ -105,6 +106,12 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override // android.location.LocationListener
     public void onLocationChanged(android.location.Location location) {
+        String vin=ObdClient.identity;
+        if(!checkedVin.equals(vin) && !engine.active && location.hasSpeed() && location.getSpeed()<0.8f &&
+                location.hasAccuracy() && location.getAccuracy()<=25 && android.os.SystemClock.elapsedRealtime()-location.getElapsedRealtimeNanos()/1000000<3000){
+            checkedVin=vin;
+            Telemetry.recognize(store,vin,obdMac);
+        }
         long jActiveVehicle = this.store.activeVehicle();
         if (this.observedVehicle != jActiveVehicle && !this.engine.active) {
             this.observedVehicle = jActiveVehicle;
@@ -128,6 +135,7 @@ public final class DriveService extends android.app.Service implements android.l
             latest = fix;
             this.lastValid = android.os.SystemClock.elapsedRealtime();
             status = "GPS ±" + Math.round(fix.accuracy) + " m";
+            if((engine.active || fix.kmh>=8) && Telemetry.enabled(store))fix.sensors=Telemetry.sample(ObdClient.latest,fix.mono);
             boolean z = this.engine.active;
             TripEngine.Event eventAccept = this.engine.accept(fix);
             if (!z) {

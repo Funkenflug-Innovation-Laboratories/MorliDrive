@@ -12,8 +12,8 @@ final class NavTools {
         DriveUi ui=new DriveUi(c);
         LinearLayout box=ui.column();
         SharedPreferences p=prefs(c);
-        String[] keys={"voice","zoom","center","roads","obdSpeed","coolant","voltage"};
-        String[] labels={"Sprachansagen im Navi und Cockpit","Automatischer Zoom","Automatisch wieder zentrieren","Straßennamen auf der Route","GPS- und OBD-Tempo vergleichen","Kühlmitteltemperatur","Bordspannung"};
+        String[] keys={"voice","zoom","center","roads","obdSpeed","coolant","voltage","autoFull","simpleNight"};
+        String[] labels={"Sprachansagen im Navi und Cockpit","Automatischer Zoom","Automatisch wieder zentrieren","Straßennamen auf der Route","GPS- und OBD-Tempo vergleichen","Kühlmitteltemperatur","Bordspannung","Vollbild bei Fahrtbeginn","Reduzierte Nachtkarte"};
         for(int i=0;i<keys.length;i++){
             if(i==0 || i==4)ui.add(box,ui.title(i==0?"Navigation":"OBD im Cockpit",17,DriveUi.BLUE));
             CheckBox b=new CheckBox(c);
@@ -98,6 +98,9 @@ final class NavTools {
         if(next<=phase)return;
         String phrase=next==3?"Ziel erreicht":next==2?(g.end?"Das Ziel liegt vor dir":"Jetzt "+g.action):
             "In "+Math.round(g.meters/10f)*10+" Metern "+g.action;
+        String street=route.streets.get(g.next);
+        if(!g.end && street!=null && (g.action.contains("abbiegen") || g.action.startsWith("Leicht")))
+            phrase+=" auf "+street;
         if(next==1 && !g.then.isEmpty())phrase+=". "+g.then.replace(" m "," Metern ");
         if(tts.speak(phrase,TextToSpeech.QUEUE_FLUSH,null,"turn")==TextToSpeech.SUCCESS)phase=next;
     }
