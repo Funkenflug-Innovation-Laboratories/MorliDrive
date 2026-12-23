@@ -1,6 +1,10 @@
 package btools.router;
 import java.util.*;
 public final class Hints {
+    public static boolean tunnel(OsmPathElement p){
+        return p.message!=null && p.message.wayKeyValues!=null &&
+                p.message.wayKeyValues.contains("tunnel=yes");
+    }
     public static int speedLimit(OsmPathElement p){
         if(p.message==null)return 0;
         int n=p.message.vmaxExplicit;

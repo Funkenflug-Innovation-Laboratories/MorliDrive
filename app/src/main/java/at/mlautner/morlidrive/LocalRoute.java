@@ -6,6 +6,7 @@ import java.io.*;
 final class LocalRoute {
     final double[] lat, lon, meters, times;
     final int[] limits;
+    final boolean[] tunnels;
     final boolean shortMode;
     List<double[]> via=Collections.emptyList(),avoid=Collections.emptyList();
     int[] viaIndices=new int[0];
@@ -85,11 +86,11 @@ final class LocalRoute {
     LocalRoute(OsmTrack t,boolean shortMode){
         this.shortMode=shortMode;
         int n=t.nodes.size();
-        times=new double[n];limits=new int[n];
+        times=new double[n];limits=new int[n];tunnels=new boolean[n];
         lat=new double[n];lon=new double[n];meters=new double[n];
         for(int i=0;i<n;i++){
             OsmPathElement p=t.nodes.get(i);
-            times[i]=p.getTime();limits[i]=Hints.speedLimit(p);
+            times[i]=p.getTime();limits[i]=Hints.speedLimit(p);tunnels[i]=Hints.tunnel(p);
             lat[i]=p.getILat()/1e6-90; lon[i]=p.getILon()/1e6-180;
             if(i>0) meters[i]=meters[i-1]+distance(lat[i],lon[i],lat[i-1],lon[i-1]);
         }

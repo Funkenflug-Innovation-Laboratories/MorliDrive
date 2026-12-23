@@ -23,6 +23,54 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private final BuildingLayer buildings;
     private final VehicleArrow arrow;
     private final TextView street;
+    private final RouteRibbon ribbon;
+    private double override=Double.NaN;
+    private LocalRoute preview;
+    private final RouteMotion.Tunnel tunnel=new RouteMotion.Tunnel();
+    void clearDisplay(){
+        preview=null;previewGuidance=null;
+        vehicle=null;arrow.setVisibility(INVISIBLE);
+        override=Double.NaN;
+        lastMono=-1;
+        ribbon.setVisibility(GONE);
+        street.setVisibility(GONE);
+        roadGeneration++;
+    }
+    private Guidance previewGuidance;
+    void replay(LocalRoute route,RouteMotion motion,Guidance guidance){
+        previewGuidance=guidance;
+        preview=route;
+        plot(motion,true,null);
+    }
+    boolean estimate(TripEngine.Fix f,boolean follow){
+        RouteOverlay.Trip active=RouteOverlay.active;
+        RouteMotion motion=tunnel.update(active==null?null:active.route,f);
+        if(motion!=null){
+            plot(motion,follow,"Tunnel · Position geschätzt (OBD)");
+            return true;
+        }
+        if(Double.isFinite(override)){
+            vehicle=null;
+            arrow.setVisibility(INVISIBLE);
+            lastMono=-1;
+        }
+        override=Double.NaN;
+        if(active==null || f==null || android.os.SystemClock.elapsedRealtime()-f.mono>=3000){
+            ribbon.setVisibility(GONE);
+            if(f==null || android.os.SystemClock.elapsedRealtime()-f.mono>=3000)street.setVisibility(GONE);
+        }
+        return false;
+    }
+    private void plot(RouteMotion m,boolean follow,String status){
+        override=m.heading;
+        LatLong point=new LatLong(m.fix.lat,m.fix.lon);
+        locate(follow,point);
+        move(m.fix,follow,point);
+        if(status!=null){
+            LocalRoute r=RouteOverlay.active.route;
+            ribbon.render(r,new Guidance(r,m.fix,m.segment),m.fix,status);
+        }
+    }
     private long manualUntil,zoomAt,lastMono=-1,roadGeneration;
     private boolean touching;
     private android.animation.ValueAnimator spin;
@@ -41,11 +89,12 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                 if(!tracking && !selecting && isShown() && hasWindowFocus() &&
                         NavTools.prefs(getContext()).getBoolean("center",true))center.run();
             };
-            postDelayed(returnToGps,15000);
+            postDelayed(returnToGps,1000L*NavTools.prefs(getContext()).getInt("delay",15));
         }
     }
 
     static int autoLevel(double speed,int turn){
+        if(turn>=0 && turn<55 && speed<45)return 18;
         if(turn>=0 && turn<130)return 17;
         if(turn>=0 && turn<370)return 16;
         return speed>=95?14:speed>=58?15:16;
@@ -57,12 +106,14 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         lastMono=fix.mono;
         SharedPreferences options=NavTools.prefs(getContext());
         RouteOverlay.Trip trip=RouteOverlay.active;
-        Guidance g=trip==null?null:Guidance.at(trip.route,fix);
+        LocalRoute route=preview!=null?preview:trip==null?null:trip.route;
+        Guidance g=route==null?null:preview!=null?previewGuidance:Guidance.at(route,fix);
+        if(!selecting)ribbon.render(route,g,fix,null);
         if(buildings!=null){
             long gen=++roadGeneration;
             if(options.getBoolean("roads",true) && fix.accuracy<=25){
-                LatLong next=g!=null && g.gap<35?RoadNames.after(trip.route,g.next):null;
-                buildings.roads(here,next,g!=null && g.gap<15 && g.meters<=250 && fix.accuracy<16?DriveService.heading:Double.NaN,name->post(()->{
+                LatLong next=g!=null && g.gap<35?RoadNames.after(route,g.next):null;
+                buildings.roads(here,next,Double.NaN,name->post(()->{
                     if(gen!=roadGeneration)return;
                     street.setText(name);
                     street.setVisibility(name.isEmpty()||selecting?GONE:VISIBLE);
@@ -80,7 +131,8 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
         LatLong from=map.getModel().mapViewPosition.getCenter();
         double shift=LocalRoute.distance(from.latitude,from.longitude,here.latitude,here.longitude);
-        if(first || shift>150 || fix.kmh<5)map.setCenter(here);
+        if(!first && fix.kmh<3 && shift<Math.min(10,fix.accuracy))return;
+        if(first || shift>150)map.setCenter(here);
         else if(shift>.4)map.getModel().mapViewPosition.animateTo(here);
     }
 
@@ -92,7 +144,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         float delta=arc(start,mapAngle),diff=arc(head,course);
         if(hasDirection && animate && (Math.abs(delta)+Math.abs(diff)>1)){
             spin=android.animation.ValueAnimator.ofFloat(0,1);
-            spin.setDuration(320);
+            spin.setDuration(Math.min(580,280+(long)Math.abs(delta)*4));
             spin.addUpdateListener(v->{
                 float t=(float)v.getAnimatedValue();
                 applyDirection(start+t*delta,head+t*diff);
@@ -110,6 +162,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private boolean dark, listening, tilted, selecting;
     void picking(boolean value){
         selecting=value;
+        if(value)ribbon.setVisibility(GONE);
         configure();
     }
     private float rotation;
@@ -193,6 +246,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         street.setMaxLines(2);street.setEllipsize(android.text.TextUtils.TruncateAt.END);
         street.setVisibility(GONE);
         addView(street,-2,-2);
+        ribbon=new RouteRibbon(getContext());addView(ribbon,-1,-2);
         map.getMapScaleBar().setVisible(false);
     }
 
@@ -295,7 +349,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     void orient(boolean follow) {
         tracking=follow && !selecting;
-        double bearing=DriveService.heading;
+        double bearing=Double.isFinite(override)?override:DriveService.heading;
         boolean north=prefs.getBoolean("northUp",false);
         // Keep the frame still while the user is exploring the map.
         float degrees=north || selecting ? 0 : tracking ? -MapMode.course(true,bearing) : rotation;
@@ -358,6 +412,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             int d=new DriveUi(getContext()).dp(8),edge=h-d*3;
             street.layout(d,edge-street.getMeasuredHeight(),Math.min(w-d*9,d+street.getMeasuredWidth()),edge);
         }
+        ribbon.layout(0,0,w,ribbon.getMeasuredHeight());
         if (changed || rotation!=0) rotateMap();
     }
 }

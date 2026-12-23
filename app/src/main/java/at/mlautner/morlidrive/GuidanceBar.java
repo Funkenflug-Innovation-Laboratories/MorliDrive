@@ -69,7 +69,7 @@ final class GuidanceBar extends LinearLayout {
         }
         if(trip!=RouteOverlay.active){trip=RouteOverlay.active;off=0;lastFix=-1;arrivalUntil=0;}
         setVisibility(VISIBLE);
-        if(f==null || now-f.mono>12000){
+        if(f==null || now-f.mono>3000){
             symbol.setText("–");hint.setText("Warte auf GPS");detail.setText("Ankunft noch offen");
             sign.setVisibility(GONE);return;
         }

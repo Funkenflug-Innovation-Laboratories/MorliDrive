@@ -1,4 +1,22 @@
-# Morli Drive 0.9.7 Lab
+# Morli Drive 0.9.8 Lab
+
+## Navigation in 0.9.8
+
+- **Ziel → Ort wählen → Route simulieren → Start wählen** spielt eine Zeitroute mit den geplanten Stopps und Sperren ab. Pause, Neustart und 1×/3×/8× stehen im Stand zur Verfügung. Die Simulation läuft ohne GPS und schickt keine simulierten Punkte an die Fahrtaufzeichnung. Eine vorhandene Zielführung bleibt erhalten.
+- In Navi und Cockpit zeigen grüne Pfeile die zur Route passenden Fahrspuren. Die Anzeige erscheint bei ausreichender Positionsgenauigkeit bis 250 m vorher, auf Autobahnen und Schnellstraßen bis 800 m. Blaue Schilder zeigen für erfasste Rampen Ziel und ggf. Ausfahrtsnummer. Die App erkennt die tatsächlich befahrene Spur nicht. Beschilderung und Markierungen vor Ort beachten.
+- Fortschrittsbalken, Vorschau des Folge-Manövers bei bis zu 150 m Abstand und kombinierte Ansage. Engerer Zoom an langsamen Abbiegungen, ruhigere Karte im Stand, abgestufte Gebäudehöhen und Schatten. Unter **Fahransicht und OBD** lässt sich die Zentrierung ausschalten oder auf 5, 10, 15, 30 oder 60 Sekunden stellen.
+- **Tunnel** zeigt bei GPS-Ausfall eine gekennzeichnete Schätzung anhand frischer OBD-Geschwindigkeit auf einem kartierten Tunnelabschnitt. Die Schätzung endet spätestens nach 90 Sekunden, am Tunnelende, vor einem Manöver oder bei fehlenden Messwerten. Nur zur Orientierung. Für Fahrtenbuch, Neuberechnung, Ansagen und Zielerkennung zählen echte GPS-Daten.
+- **Karten → Kartenupdates prüfen** vergleicht den Zeitstempel installierter Vektorkarten mit dem Anbieter. Ein Update lädt die gewählte Karte oder den regionalen Ausschnitt zunächst in eine separate Datei. Bestehende Such- und Routingdaten bleiben erhalten. Bei laufender Navigation wird die neue Karte beim nächsten Öffnen geladen.
+
+### Österreichische Spurdaten
+
+Die Datei app/src/main/assets/austria.lanes.bin ist eine abgeleitete Datenbank © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), bereitgestellt unter [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Sie wird mit der App aktualisiert. Basis ist der [Österreich-Extrakt von Geofabrik](https://download.geofabrik.de/europe/austria.html). Für einen neuen Stand Python mit dem Paket osmium verwenden.
+
+    python tools/lanes.py austria-latest.osm.pbf app/src/main/assets/austria.lanes.bin
+
+Das gzip-komprimierte UTF-8-Format enthält zuerst UTC-Datum und Zeilenzahl. Pro Zeile folgen Typ (L Anfahrt oder E Rampe), Start- und Endkoordinaten des gerichteten Segments in Mikrograd (Breite, Länge), Schnellstraßenflag und Markierung bzw. Schildtext. Bei auseinanderliegenden Datenständen, fehlenden Markierungen oder mehrdeutigen Treffern können Hinweise fehlen. Für die Graz-Tests MORLI_TEST_ROUTER auf einen Ordner mit E15_N45.rd5 und aktuellen Kopien von car-vario.brf und lookups.dat aus den Assets setzen. MORLI_TEST_AUSTRIA verweist auf die lokale Österreich-Karte.
+
+## Versionsverlauf
 
 ## Neu in 0.9.7
 

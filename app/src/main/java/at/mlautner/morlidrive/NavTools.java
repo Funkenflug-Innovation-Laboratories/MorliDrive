@@ -13,7 +13,7 @@ final class NavTools {
         LinearLayout box=ui.column();
         SharedPreferences p=prefs(c);
         String[] keys={"voice","zoom","center","roads","obdSpeed","coolant","voltage"};
-        String[] labels={"Sprachansagen im Navi und Cockpit","Automatischer Zoom","Nach 15 Sekunden wieder zentrieren","Straßennamen auf der Route","GPS- und OBD-Tempo vergleichen","Kühlmitteltemperatur","Bordspannung"};
+        String[] labels={"Sprachansagen im Navi und Cockpit","Automatischer Zoom","Automatisch wieder zentrieren","Straßennamen auf der Route","GPS- und OBD-Tempo vergleichen","Kühlmitteltemperatur","Bordspannung"};
         for(int i=0;i<keys.length;i++){
             if(i==0 || i==4)ui.add(box,ui.title(i==0?"Navigation":"OBD im Cockpit",17,DriveUi.BLUE));
             CheckBox b=new CheckBox(c);
@@ -22,6 +22,18 @@ final class NavTools {
             b.setChecked(p.getBoolean(key,i<4));
             b.setOnCheckedChangeListener((v,value)->p.edit().putBoolean(key,value).apply());
             ui.add(box,b);
+            if(i==2){
+                int[] delays={5,10,15,30,60};
+                Button wait=ui.button(c.getString(R.string.nav_delay,p.getInt("delay",15)),DriveUi.BLUE,false,()->{});
+                ui.add(box,wait);
+                wait.setOnClickListener(clicked->{
+                    new DriveDialog(c).setTitle("Zurück zur Position").setItems(
+                        new String[]{"5 s","10 s","15 s","30 s","60 s"},(dialog,index)->{
+                            p.edit().putInt("delay",delays[index]).apply();
+                            wait.setText(c.getString(R.string.nav_delay,delays[index]));
+                        }).show();
+                });
+            }
         }
         new DriveDialog(c).setTitle("Fahransicht").setView(ui.scroll(box)).setPositiveButton("Fertig",null).show();
     }
@@ -86,6 +98,7 @@ final class NavTools {
         if(next<=phase)return;
         String phrase=next==3?"Ziel erreicht":next==2?(g.end?"Das Ziel liegt vor dir":"Jetzt "+g.action):
             "In "+Math.round(g.meters/10f)*10+" Metern "+g.action;
+        if(next==1 && !g.then.isEmpty())phrase+=". "+g.then.replace(" m "," Metern ");
         if(tts.speak(phrase,TextToSpeech.QUEUE_FLUSH,null,"turn")==TextToSpeech.SUCCESS)phase=next;
     }
     static void closeVoice(){

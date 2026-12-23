@@ -97,6 +97,13 @@ final class BuildingLayer extends Layer {
     static double elevation(java.util.List<Tag> tags){
         double meters=5.8;
         for(Tag tag:tags){
+            if("building".equals(tag.key) && meters==5.8){
+                switch(tag.value){
+                    case "garages":case "garage":case "shed":meters=2.8;break;
+                    case "apartments":case "office":meters=10.5;break;
+                    case "industrial":case "warehouse":meters=7.5;break;
+                }
+            }
             if(!"building:levels".equals(tag.key) && !"height".equals(tag.key))continue;
             try {
                 double n=Double.parseDouble(tag.value.replace("m","").trim());
@@ -125,7 +132,7 @@ final class BuildingLayer extends Layer {
         boolean night=dark;
         float scale=size/256f;
         edge.setStyle(Paint.Style.STROKE);
-        edge.setStrokeWidth(.65f*scale);
+        edge.setStrokeWidth(Math.max(1f,.72f*scale));
         edge.setStrokeJoin(Paint.Join.ROUND);
         occupied.clear();
         placed.clear();
@@ -147,7 +154,7 @@ final class BuildingLayer extends Layer {
         int shade=night?0xff1a304a:0xff958b82;
         int front=night?0xff2e4969:0xffa89f95;
         for(Way way:visible){
-            double height=tilted ? Math.min(24*scale,elevation(way.tags)*slope) : 0;
+            double height=tilted ? Math.min((zoom>=18?36:24)*scale,elevation(way.tags)*slope) : 0;
             float dx=(float)(-sin*height),dy=(float)(-cos*height);
             roof.rewind();
             roof.setFillType(Path.FillType.EVEN_ODD);
@@ -189,7 +196,10 @@ final class BuildingLayer extends Layer {
             if(tilted){
                 // Soft contact shadow, distinct wall planes and a fine roof rim.
                 canvas.save();
-                canvas.translate(-dx+(float)(cos*height*.35),-dy-(float)(sin*height*.35));
+                canvas.translate(-dx+(float)(cos*height*.45),-dy-(float)(sin*height*.45));
+                ink.setColor(night?0x40020c1b:0x212a2621);
+                canvas.drawPath(roof,ink);
+                canvas.translate((float)(-cos*height*.22),(float)(sin*height*.22));
                 ink.setColor(night?0x78020c1b:0x372a2621);
                 canvas.drawPath(roof,ink);
                 canvas.restore();

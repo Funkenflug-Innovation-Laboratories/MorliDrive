@@ -1,0 +1,21 @@
+<resources>
+    <string name="nav_delay">Wartezeit · %1$d Sekunden</string>
+    <string name="nav_speed">%1$d×</string>
+    <string name="nav_no_maps">Keine Karten installiert</string>
+    <string name="nav_check">Prüfe Kartenstände …</string>
+    <string name="nav_checked">Kartenprüfung abgeschlossen</string>
+    <string name="nav_calculate">Simulation · Berechne Route …</string>
+    <string name="nav_pause">Pause</string>
+    <string name="nav_failed">Simulation nicht möglich</string>
+    <string name="nav_preview">Simulation · %1$s</string>
+    <string name="nav_restart">Neustart</string>
+    <string name="nav_offline">Morli Navi · Offline</string>
+    <string name="nav_ended">Simulation beendet</string>
+    <string name="nav_tunnel">Tunnel · GPS unterbrochen</string>
+    <string name="nav_estimate">Schätzung aus OBD-Tempo · keine Zielführung bis GPS zurückkehrt</string>
+    <string name="nav_gps">Warte auf GPS …</string>
+    <string name="nav_eta">Ankunft noch offen</string>
+    <string name="nav_off">Abseits der Route</string>
+    <string name="nav_choose">Ziel wählen</string>
+    <string name="nav_routes">Route auswählen</string>
+</resources>

@@ -137,6 +137,7 @@ final class DriveMap extends FrameLayout {
         if(RouteOverlay.active!=null && RouteOverlay.active.route.passed!=shownStops){
             shownStops=RouteOverlay.active.route.passed;route.markers(new Itinerary(RouteOverlay.active.route));
         }
+        if(scene.estimate(fix,follow))return;
         if (fix==null || (last!=null && last.mono==fix.mono)) return;
         LatLong here=new LatLong(fix.lat,fix.lon);
         if (driving) {

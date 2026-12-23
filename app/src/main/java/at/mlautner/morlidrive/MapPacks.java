@@ -18,7 +18,9 @@ final class MapPacks {
     static final String POI="https://download.mapsforge.org/pois/";
     static final String ROAD="https://brouter.de/brouter/segments4/";
     final File root;
+    private final android.content.SharedPreferences sources;
     MapPacks(Context context){
+        sources=context.getSharedPreferences("map_sources",0);
         root=new File(context.getFilesDir(),"navigation");
         root.mkdirs();
     }
@@ -48,7 +50,7 @@ final class MapPacks {
     }
     static HttpURLConnection open(String url)throws IOException{
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-        c.setRequestProperty("User-Agent","MorliDrive/0.9.3 Android");
+        c.setRequestProperty("User-Agent","MorliDrive/0.9.8 Android");
         c.setConnectTimeout(20000); c.setReadTimeout(60000);
         c.setRequestProperty("Accept-Encoding","identity");
         c.setInstanceFollowRedirects(false);
@@ -56,9 +58,46 @@ final class MapPacks {
     }
     static volatile String progress="";
     static volatile boolean cancel;
-    private void download(String url,String name)throws IOException{
+    static long mapDate(InputStream input)throws IOException{
+        DataInputStream in=new DataInputStream(input);
+        byte[] magic=new byte[20];in.readFully(magic);
+        if(!"mapsforge binary OSM".equals(new String(magic,"US-ASCII")))throw new IOException("Kartenformat");
+        in.readInt();in.readInt();in.readLong();
+        return in.readLong();
+    }
+    static long date(File file){
+        try(InputStream in=new FileInputStream(file)){return mapDate(in);}
+        catch(IOException e){return 0;}
+    }
+    static String path(File file)throws IOException{
+        String name=file.getName();
+        for(String state:RegionalMap.STATES.keySet())if(RegionalMap.filename(state).equals(name))return RegionalMap.COUNTRY;
+        if(!name.matches("[a-zA-Z0-9_-]+[.]map"))throw new IOException("Unbekannte Herkunft");
+        return name.replace('_','/');
+    }
+    String source(File file)throws IOException{
+        String stored=sources.getString(file.getName(),null);
+        if(stored!=null && stored.matches("[a-zA-Z0-9_/-]+[.]map") && stored.replace('/','_').equals(file.getName()))return stored;
+        return path(file);
+    }
+    long remoteDate(File file)throws IOException{
+        HttpURLConnection c=open(MAP+source(file));
+        c.setRequestProperty("Range","bytes=0-43");
+        try(InputStream in=c.getInputStream()){return mapDate(in);}
+        finally{c.disconnect();}
+    }
+    void refresh(File file)throws IOException{
+        String path=source(file);
+        if(file.getName().startsWith("at_")){
+            String state=file.getName().substring(3,file.getName().length()-4);
+            crop(state,file);
+        }else download(MAP+path,file.getName(),true);
+        progress="Installiert · "+file.getName();
+    }
+    private void download(String url,String name)throws IOException{download(url,name,false);}
+    private void download(String url,String name,boolean refresh)throws IOException{
         File dst=new File(root,name);
-        if(dst.isFile())return;
+        if(dst.isFile() && !refresh)return;
         if(cancel)throw new IOException("Abgebrochen");
         File tmp=new File(root,name+".part");
         progress=name+" · Verbinde …";
@@ -82,7 +121,9 @@ final class MapPacks {
             else if(name.endsWith(".poi")){
                 try(SQLiteDatabase db=read(tmp);Cursor q=db.rawQuery("SELECT data,lat,lon FROM poi_data JOIN poi_index USING(id) LIMIT 1",null)){q.moveToFirst();}
             }else if(btools.mapaccess.PhysicalFile.checkVersionIntegrity(tmp)<0)throw new IOException("Straßennetz ungültig");
-            Files.move(tmp.toPath(),dst.toPath(),StandardCopyOption.ATOMIC_MOVE);
+            if(cancel)throw new IOException("Abgebrochen");
+            if(refresh && date(tmp)<=date(dst))throw new IOException("Kein neuerer Stand");
+            Files.move(tmp.toPath(),dst.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         }finally{c.disconnect();Files.deleteIfExists(tmp.toPath());}
     }
     void installState(String state)throws IOException{
@@ -90,21 +131,25 @@ final class MapPacks {
         String name=RegionalMap.filename(state);
         File file=new File(root,name);
         if(new File(root,"europe_austria.map").exists()){ install(RegionalMap.COUNTRY);return; }
-        if(!file.exists()){
+        if(!file.exists())crop(state,file);
+        extras(RegionalMap.COUNTRY,file);
+    }
+    private void crop(String state,File file)throws IOException{
+            String name=file.getName();
             File tmp=new File(root,name+".part");
             try{
                 RegionalMap.extract(new RegionalMap.Remote(),tmp,state);
                 new MapFile(tmp).close();
                 if(cancel)throw new IOException("Abgebrochen");
-                Files.move(tmp.toPath(),file.toPath(),StandardCopyOption.ATOMIC_MOVE);
+                if(file.exists() && date(tmp)<=date(file))throw new IOException("Kein neuerer Stand");
+                Files.move(tmp.toPath(),file.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             }finally{Files.deleteIfExists(tmp.toPath());}
-        }
-        extras(RegionalMap.COUNTRY,file);
     }
 
     void install(String path)throws IOException{
         String name=path.replace('/','_');
         download(MAP+path,name);
+        sources.edit().putString(name,path).apply();
         extras(path,new File(root,name));
     }
 

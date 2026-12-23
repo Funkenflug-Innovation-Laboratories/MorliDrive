@@ -232,6 +232,9 @@ assign town_penalty
      switch estimated_town_class=5  14
      switch estimated_town_class=6  16 99 0
 
+# Retain the tunnel tag in BRouter segment descriptions for offline navigation.
+assign morli_tunnel = tunnel=yes
+
 assign costfactor =
   if ( equal maxspeed 0 ) then 10000
   else if is_avoided_toll_road then 10000

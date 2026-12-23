@@ -16,8 +16,16 @@ final class RoadNames {
         if(lanes==null||!lanes.contains("|") || lanes.length()>160)return "";
         StringBuilder text=new StringBuilder();
         for(String lane:lanes.split("[|]",-1)){
+            String symbols=laneSymbol(lane);
+            if(symbols.isEmpty())return "";
+            if(text.length()>0)text.append("  │  ");
+            text.append(symbols);
+        }
+        return text.toString();
+    }
+    static String laneSymbol(String lane){
             StringBuilder symbols=new StringBuilder();
-            for(String option:lane.split(";")){
+            for(String option:lane.split(";",-1)){
                 switch(option){
                     case "left": case "sharp_left": symbols.append("←");break;
                     case "right": case "sharp_right": symbols.append("→");break;
@@ -28,10 +36,7 @@ final class RoadNames {
                     default:return "";
                 }
             }
-            if(text.length()>0)text.append("  │  ");
-            text.append(symbols);
-        }
-        return text.toString();
+            return symbols.toString();
     }
     String laneHint="";
     String find(LatLong point){return find(point,Double.NaN);}

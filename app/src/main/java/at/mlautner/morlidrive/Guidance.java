@@ -4,7 +4,9 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 final class Guidance {
-    final int next, limit, meters;
+    final int next, limit, meters, segment;
+    final double traveled;
+    final String then;
     final double remaining, gap, seconds;
     final String action;
     final boolean arrived, end;
@@ -20,11 +22,13 @@ final class Guidance {
         return last;
     }
 
-    Guidance(LocalRoute r,TripEngine.Fix f){
+    Guidance(LocalRoute r,TripEngine.Fix f){this(r,f,0);}
+    Guidance(LocalRoute r,TripEngine.Fix f,int exactSegment){
         double scale=Math.cos(Math.toRadians(f.lat)),bestGap=Double.MAX_VALUE,progress=0,elapsed=0;
         int best=1;
         int from=r.passed==0?1:Math.max(1,r.viaIndices[r.passed-1]+1);
         int through=r.passed==r.via.size()?r.lat.length-1:r.viaIndices[r.passed];
+        if(exactSegment>0)from=through=exactSegment;
         for(int i=Math.min(from,r.lat.length-1);i<=Math.max(from,through) && i<r.lat.length;i++){
             double x=(r.lon[i-1]-f.lon)*scale,y=r.lat[i-1]-f.lat;
             double dx=(r.lon[i]-r.lon[i-1])*scale,dy=r.lat[i]-r.lat[i-1];
@@ -38,17 +42,22 @@ final class Guidance {
             }
         }
         int last=r.lat.length-1;
-        gap=bestGap;
+        gap=bestGap;segment=best;traveled=progress;
         remaining=Math.max(0,r.meters[last]-progress);
         arrived=r.passed==r.via.size() && remaining<25 && gap<30;
         seconds=Math.max(0,r.seconds-elapsed);
         Integer turn=r.turns.ceilingKey(best);
         if(turn!=null && turn<last && r.meters[turn]<=progress+1)turn=r.turns.higherKey(turn);
+        if(exactSegment>0)through=r.passed==r.via.size()?last:r.viaIndices[r.passed];
         boolean stop=r.passed<r.via.size() && (turn==null || through<=turn);
         next=stop?through:turn==null?last:turn;
         end=next==last;
         meters=(int)Math.round(Math.max(0,r.meters[next]-progress));
         action=stop?"Zwischenziel "+(r.passed+1):arrived?"Ziel erreicht":end?"Zum Ziel":r.turns.get(next);
+        Integer after=r.turns.higherKey(next);
+        int delta=after==null?0:(int)Math.round(r.meters[after]-r.meters[next]);
+        then=!stop && after!=null && after<last && after<=through && delta>0 && delta<=150 && meters<=300 && gap<35
+                ? "Danach in "+delta+" m "+r.turns.get(after):"";
         limit=gap<18 && f.accuracy<=18 && !arrived ? r.limits[best]:0;
     }
 

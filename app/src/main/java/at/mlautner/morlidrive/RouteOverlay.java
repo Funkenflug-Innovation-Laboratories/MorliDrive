@@ -51,7 +51,9 @@ final class RouteOverlay {
 
     void markers(Itinerary plan){junctions.markers(plan);}
     void sync(){
-        Trip next=active;
+        show(active);
+    }
+    void show(Trip next){
         if(displayed==next)return;
         displayed=next;
         List<LatLong> points=next==null ? Collections.emptyList() : next.points;
