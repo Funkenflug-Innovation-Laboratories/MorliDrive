@@ -135,7 +135,9 @@ public final class DriveService extends android.app.Service implements android.l
             latest = fix;
             this.lastValid = android.os.SystemClock.elapsedRealtime();
             status = "GPS ±" + Math.round(fix.accuracy) + " m";
-            if((engine.active || fix.kmh>=8) && Telemetry.enabled(store))fix.sensors=Telemetry.sample(ObdClient.latest,fix.mono);
+            boolean recording=(engine.active || fix.kmh>=8) && Telemetry.enabled(store);
+            if(obd!=null)obd.recordExtra=recording && "1".equals(store.get("record_extra","0"));
+            if(recording)fix.sensors=Telemetry.sample(ObdClient.latest,fix.mono);
             boolean z = this.engine.active;
             TripEngine.Event eventAccept = this.engine.accept(fix);
             if (!z) {

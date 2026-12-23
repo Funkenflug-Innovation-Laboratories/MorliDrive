@@ -1,0 +1,100 @@
+package at.mlautner.morlidrive;
+
+import android.database.sqlite.SQLiteDatabase;
+import java.io.*;
+import java.util.*;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.Config;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=33)
+public class TourTest {
+    private List<GpxTour> parse(String xml)throws Exception{
+        return GpxTour.parse(new ByteArrayInputStream(xml.getBytes("UTF-8")));
+    }
+    private final String segment="<trkseg><trkpt lat='47' lon='15'/><trkpt lat='47.01' lon='15.03'/></trkseg>";
+    @Test public void separateLegsAndRoutes()throws Exception{
+        List<GpxTour> tours=parse("<gpx xmlns='http://www.topografix.com/GPX/1/1'><trk>"+segment+segment+
+            "</trk><rte><rtept lat='47' lon='15'/><rtept lat='47.1' lon='15'/><rtept lat='47.2' lon='15'/></rte></gpx>");
+        assertEquals(3,tours.size());
+        assertTrue(tours.get(2).route);
+        assertEquals(3,tours.get(2).anchors().size());
+        assertTrue(tours.get(0).meters>2000);
+    }
+    @Test public void rejectUnsafeOrInvalidInput()throws Exception{
+        for(String xml:new String[]{"<!DOCTYPE gpx><gpx><trk>"+segment+"</trk></gpx>",
+                "<gpx><trk>"+segment.replace("47.01","NaN")+"</trk></gpx>","<gpx/>","<gpx><trk>"+segment.replace("15.03","200")+"</trk></gpx>"}){
+            try{parse(xml);fail("Unexpected GPX");}catch(Exception expected){}
+        }
+    }
+    @Test public void closedTourRetainsTurnaround()throws Exception{
+        StringBuilder xml=new StringBuilder("<gpx><trk><trkseg>");
+        for(int i=0;i<=200;i++)xml.append("<trkpt lat='"+(47+.1*Math.sin(i*Math.PI/100))+"' lon='"+(15+.1*Math.cos(i*Math.PI/100))+"'/>");
+        GpxTour loop=parse(xml+"</trkseg></trk></gpx>").get(0);
+        assertEquals(13,loop.anchors().size());
+        assertEquals(loop.points.get(0),loop.anchors().get(0));
+        assertEquals(loop.points.get(200),loop.anchors().get(12));
+        assertTrue(loop.anchors().contains(loop.points.get(100)));
+    }
+    @Test public void offlineLoopFromGpx()throws Exception{
+        String root=System.getenv("MORLI_TEST_ROUTER");
+        Assume.assumeNotNull(root);
+        GpxTour tour=parse("<gpx><rte><rtept lat='47.0717' lon='15.4312'/>"+
+            "<rtept lat='47.0463' lon='15.4507'/><rtept lat='47.0717' lon='15.4312'/></rte></gpx>").get(0);
+        org.mapsforge.core.model.LatLong stop=tour.anchors().get(1);
+        LocalRoute r=LocalRoute.route(new File(root),47.0717,15.4312,47.0717,15.4312,false,
+            Collections.singletonList(new double[]{stop.latitude,stop.longitude}),Collections.emptyList());
+        assertTrue(r.meters[r.meters.length-1]>5000);
+        assertFalse(Guidance.at(r,new TripEngine.Fix(1000,1000,47.0717,15.4312,0,4)).arrived);
+    }
+    @Test public void restorePreviousSensorTable()throws Exception{
+        try(Store db=new Store(RuntimeEnvironment.getApplication())){
+            SQLiteDatabase sql=db.getWritableDatabase();
+            sql.execSQL("DROP TABLE samples");
+            sql.execSQL("CREATE TABLE samples(point INTEGER PRIMARY KEY,rpm REAL,coolant REAL,volts REAL,flow REAL,tank REAL,speed REAL)");
+            sql.execSQL("INSERT INTO samples(point,rpm) VALUES(5,790)");
+            ByteArrayOutputStream data=new ByteArrayOutputStream();
+            char[] code="synthetic test".toCharArray();
+            Backup97.save(db,data,code);
+            db.onUpgrade(sql,5,6);
+            sql.execSQL("DELETE FROM samples");
+            Backup97.restore(db,new ByteArrayInputStream(data.toByteArray()),code);
+            assertEquals(790,db.sum("SELECT rpm FROM samples WHERE pid_92 IS NULL"),0);
+        }
+    }
+    @Test public void migrateSixChannels(){
+        try(Store db=new Store(RuntimeEnvironment.getApplication());SQLiteDatabase sql=SQLiteDatabase.create(null)){
+            sql.execSQL("CREATE TABLE samples(point INTEGER PRIMARY KEY,rpm REAL,coolant REAL,volts REAL,flow REAL,tank REAL,speed REAL)");
+            sql.execSQL("INSERT INTO samples(point,rpm) VALUES(5,790)");
+            db.onUpgrade(sql,5,6);
+            assertEquals(790,android.database.DatabaseUtils.longForQuery(sql,"SELECT rpm FROM samples WHERE pid_92 IS NULL",null));
+        }
+    }
+    @Test public void capturesExtraChannelsAndExportsWithoutLocation()throws Exception{
+        try(Store db=new Store(RuntimeEnvironment.getApplication())){
+            List<TripEngine.Fix> fixes=new ArrayList<>();
+            for(int i=0;i<3;i++){
+                TripEngine.Fix fix=new TripEngine.Fix(10000+i,10000+i,47.4321,15.1234,35,3);
+                Map<Integer,Double> values=new HashMap<>();
+                Map<Integer,Long> times=new HashMap<>();
+                values.put(92,81.0+i);times.put(92,i==2?1L:10000L);
+                fix.sensors=Telemetry.sample(new ObdClient.Snapshot(values,times),fix.mono);
+                fixes.add(fix);
+            }
+            String id=""+db.startBuffered(fixes,30);
+            db.end(Long.parseLong(id),12000);
+            StringWriter csv=new StringWriter();
+            SensorReport.Stat[] stats=SensorReport.read(db,db.vehicleArg(),id,csv);
+            int i=0;while(Telemetry.PIDS[i]!=92)i++;
+            assertEquals(2,stats[i].n);
+            assertEquals(81.5,stats[i].sum/stats[i].n,0);
+            assertEquals(0,SensorReport.read(db,"-1",id,null)[i].n);
+            assertTrue(csv.toString().contains("Motoröltemperatur"));
+            assertFalse(csv.toString().contains("47,4321"));
+            assertEquals(4,csv.toString().split("\n").length);
+        }
+    }
+}

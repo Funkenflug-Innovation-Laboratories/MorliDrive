@@ -3,6 +3,11 @@ import android.Manifest;import android.app.*;import android.content.*;import and
 
 /* JADX INFO: loaded from: classes.dex */
 public final class MainActivity extends android.app.Activity {
+    String[] sensorExport;
+    @Override protected void onRestoreInstanceState(android.os.Bundle state){
+        super.onRestoreInstanceState(state);
+        sensorExport=state.getStringArray("sensorExport");
+    }
     private static final int BLUE = -8141313;
     private static final java.util.concurrent.atomic.AtomicBoolean IMPORTING_MAP = new java.util.concurrent.atomic.AtomicBoolean();
     private static final int MUTED = -4996399;
@@ -138,6 +143,7 @@ public final class MainActivity extends android.app.Activity {
             bundle.putString("introPlate", value(this.introPlate));
             bundle.putString("introKm", value(this.introKm));
         }
+        bundle.putStringArray("sensorExport",sensorExport);
         super.onSaveInstanceState(bundle);
     }
 
@@ -1762,6 +1768,7 @@ public final class MainActivity extends android.app.Activity {
     @Override // android.app.Activity
     protected void onActivityResult(int i, int i2, android.content.Intent intent) {
         super.onActivityResult(i, i2, intent);
+        if(i==SensorReport.SAVE){if(i2==RESULT_OK && intent!=null && intent.getData()!=null)SensorReport.save(this,intent.getData());return;}
         if(i>=970 && i<=973){archive.result(store,i,i2,intent);return;}
         if (i == 15 && i2 == -1 && intent != null && intent.getData() != null) {
             importOfflineMap(intent.getData());

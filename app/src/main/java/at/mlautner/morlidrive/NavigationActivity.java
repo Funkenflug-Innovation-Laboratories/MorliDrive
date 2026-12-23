@@ -373,10 +373,65 @@ public final class NavigationActivity extends Activity {
             if(route!=null)calculate();
         }).setNegativeButton("Zurück",null).show();
     }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=1011 || result!=RESULT_OK || data==null || data.getData()==null || !parked())return;
+        work.execute(()->{
+            try(InputStream in=getContentResolver().openInputStream(data.getData())){
+                List<GpxTour> tours=GpxTour.parse(in);
+                ui(()->{
+                    if(!parked() || busy || waiting || choice!=null)return;
+                    String[] items=new String[tours.size()];
+                    for(int i=0;i<items.length;i++)items[i]=(i+1)+". "+tours.get(i).label();
+                    new DriveDialog(this).setTitle("GPX · Etappe wählen").setItems(items,(d,i)->previewTour(tours.get(i)))
+                        .setNegativeButton("Zurück",null).show();
+                });
+            }catch(Exception invalid){
+                ui(()->Toast.makeText(this,"GPX mit Route oder Track wählen · max. 12 MB und 100.000 Punkte",Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+    private void previewTour(GpxTour tour){
+        work.execute(()->{
+            List<LatLong> points=tour.anchors();
+            ui(()->{
+                if(!parked() || busy || waiting || choice!=null)return;
+                DriveUi ui=new DriveUi(this);
+                LinearLayout box=ui.column();
+                ui.add(box,ui.text("Violett zeigt die GPX-Spur. Morli berechnet ab deinem Standort über bis zu "+
+                        (points.size()-1)+" Zwischenziele eine Straßenroute. Sie kann von der Vorlage abweichen. Vor der Abfahrt vergleichen.",16,DriveUi.TEXT));
+                if(route!=null || !plan.via.isEmpty() || !plan.avoid.isEmpty())
+                    ui.add(box,ui.text("Ersetzt die bisherige Planung samt Stopps und Sperren.",15,DriveUi.AMBER));
+                new DriveDialog(this).setTitle(tour.label()).setView(ui.scroll(box))
+                    .setPositiveButton("Vorwärts",(d,i)->beginTour(tour,points))
+                    .setNeutralButton("Umgekehrt",(d,i)->{Collections.reverse(points);beginTour(tour,points);})
+                    .setNegativeButton("Zurück",null).show();
+            });
+        });
+    }
+    private void beginTour(GpxTour tour,List<LatLong> points){
+        if(!parked() || busy || waiting || choice!=null)return;
+        TripEngine.Fix here=fix();
+        if(here==null){Toast.makeText(this,"Für den Start bitte GPS abwarten",Toast.LENGTH_LONG).show();return;}
+        stop();
+        RouteOverlay.original=tour.points;
+        overlay.sync();
+        for(int i=0;i<points.size()-1;i++){
+            LatLong p=points.get(i);
+            if(i==0 && LocalRoute.distance(here.lat,here.lon,p.latitude,p.longitude)<35)continue;
+            plan.via.add(new double[]{p.latitude,p.longitude});
+        }
+        destination=points.get(points.size()-1);
+        goal.setLatLong(destination);
+        overlay.markers(plan);
+        calculate();
+    }
     private void search(){
         if(!parked()||busy||waiting)return;
-        String[] actions={"Auf Karte wählen","Ort oder Koordinaten suchen","Gespeicherte Orte","Aktuelle Position speichern","Stopps und Sperren","Tankstellen an Route","Parkplätze an Route"};
+        String[] actions={"Auf Karte wählen","Ort oder Koordinaten suchen","Gespeicherte Orte","Aktuelle Position speichern","Stopps und Sperren","Tankstellen an Route","Parkplätze an Route","GPX-Tour importieren"};
         new DriveDialog(this).setTitle("Wohin?").setItems(actions,(d,i)->{
+            if(i==7)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1011);
             if(i==4)planMenu();
             if(i==5 || i==6)routePlaces(i==5);
             if(i==0)pick(true);
@@ -725,7 +780,7 @@ public final class NavigationActivity extends Activity {
     }
     private void stop(){
         endOverview();closeChoice();scene.clearDisplay();generation++;busy=false;waiting=false;route=null;destination=null;restoring=false;plan=new Itinerary();overlay.markers(plan);NavTools.clear(this);
-        sign.setVisibility(View.GONE);goal.setLatLong(null);RouteOverlay.active=null;overlay.sync();
+        sign.setVisibility(View.GONE);goal.setLatLong(null);RouteOverlay.original=Collections.emptyList();RouteOverlay.active=null;overlay.sync();
         banner.setText(R.string.nav_offline);detail.setText(R.string.nav_choose);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
@@ -786,6 +841,6 @@ public final class NavigationActivity extends Activity {
             detail.setText(g.eta(System.currentTimeMillis())+(side.isEmpty()?"":" · "+side));
         }
         NavTools.speak(this,route,g,f);
-        if(arrived){endOverview();scene.clearDisplay();route=null;plan=new Itinerary();NavTools.prefs(this).edit().remove("destination").apply();RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+        if(arrived){RouteOverlay.original=Collections.emptyList();overlay.reference(RouteOverlay.original);endOverview();scene.clearDisplay();route=null;plan=new Itinerary();NavTools.prefs(this).edit().remove("destination").apply();RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
     }
 }

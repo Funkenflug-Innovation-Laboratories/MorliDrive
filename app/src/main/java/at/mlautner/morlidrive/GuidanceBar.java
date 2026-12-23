@@ -89,7 +89,7 @@ final class GuidanceBar extends LinearLayout {
                 : g.arrived?"Fahrtziel erreicht":g.eta(System.currentTimeMillis()));
         updateSign(sign,f,g.limit);
         if(isShown() && hasWindowFocus())NavTools.speak(getContext(),trip.route,g,f);
-        if(g.arrived){NavTools.prefs(getContext()).edit().remove("destination").apply();arrivalUntil=now+8000;RouteOverlay.active=null;}
+        if(g.arrived){NavTools.prefs(getContext()).edit().remove("destination").apply();arrivalUntil=now+8000;RouteOverlay.original=java.util.Collections.emptyList();RouteOverlay.active=null;}
     }
     private void recalculate(TripEngine.Fix f,RouteOverlay.Trip old){
         lastAttempt=SystemClock.elapsedRealtime();calculating=true;

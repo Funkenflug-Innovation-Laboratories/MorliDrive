@@ -68,7 +68,9 @@ final class Backup97 {
                 if(!rows.readUTF().equals(table))throw new IOException();
                 try(Cursor cur=db.rawQuery("SELECT * FROM "+table+" LIMIT 0",null)){
                     String[] keys=cur.getColumnNames();
-                    if(keys.length!=rows.readInt())throw new IOException();
+                    int count=rows.readInt();
+                    if(table.equals("samples") && count==7)keys=java.util.Arrays.copyOf(keys,7);
+                    if(keys.length!=count)throw new IOException();
                     for(String key:keys)if(!key.equals(rows.readUTF()))throw new IOException();
                     db.delete(table,null,null);
                     while(rows.readBoolean()){

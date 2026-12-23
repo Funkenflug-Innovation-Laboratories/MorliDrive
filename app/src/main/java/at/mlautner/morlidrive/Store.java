@@ -3,7 +3,7 @@ package at.mlautner.morlidrive;
 /* JADX INFO: loaded from: classes.dex */
 final class Store extends android.database.sqlite.SQLiteOpenHelper {
     Store(android.content.Context context) {
-        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 5);
+        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 6);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -17,6 +17,7 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         addPurpose(sQLiteDatabase);
         garage(sQLiteDatabase);
         telemetry(sQLiteDatabase);
+        extendSamples(sQLiteDatabase);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -27,6 +28,12 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         if(i<3)addPurpose(sQLiteDatabase);
         if(i<4 && i2>=4)garage(sQLiteDatabase);
         if(i<5 && i2>=5)telemetry(sQLiteDatabase);
+        if(i<6 && i2>=6)extendSamples(sQLiteDatabase);
+    }
+
+    private void extendSamples(android.database.sqlite.SQLiteDatabase db){
+        for(int i=6;i<Telemetry.KEYS.length;i++)
+            db.execSQL("ALTER TABLE samples ADD COLUMN "+Telemetry.KEYS[i]+" REAL");
     }
 
     private void telemetry(android.database.sqlite.SQLiteDatabase db){
@@ -176,7 +183,7 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         long id=db.insertOrThrow("points",null,row);
         if(fix.sensors!=null){
             android.content.ContentValues values=new android.content.ContentValues();
-            for(int i=0;i<Telemetry.KEYS.length;i++)if(Double.isFinite(fix.sensors[i]))
+            for(int i=0;i<Math.min(Telemetry.KEYS.length,fix.sensors.length);i++)if(Double.isFinite(fix.sensors[i]))
                 values.put(Telemetry.KEYS[i],fix.sensors[i]);
             if(values.size()>0){
                 values.put("point",id);

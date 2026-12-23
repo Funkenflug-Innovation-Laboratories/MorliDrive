@@ -89,8 +89,9 @@ final class Logbook {
             ui.add(row,ui.text(rate.estimate(len),14,DriveUi.MUTED));
             ui.action(row,(purpose.isEmpty()?"Offen":purpose)+" · Fahrt ansehen",DriveUi.VIOLET,()->{
                 if(!a.settingsAllowed())return;
-                String[] choices={"Strecke, Sensoren und Teilen","Privat","Dienst","Zuordnung entfernen","Notiz bearbeiten","Mit nächster Fahrt verbinden","Arbeitsweg","Tankbelege zuordnen"};
+                String[] choices={"Strecke, Sensoren und Teilen","Privat","Dienst","Zuordnung entfernen","Notiz bearbeiten","Mit nächster Fahrt verbinden","Arbeitsweg","Tankbelege zuordnen","OBD-Auswertung und CSV"};
                 new DriveDialog(a).setTitle(title).setItems(choices,(d,k)->{
+                    if(k==8){SensorReport.show(a,vehicle,id,title);return;}
                     if(k==0){map(id);return;}
                     if(k==7){Journey99.linkFuel(this,id);return;}
                     if(k==4){new Garage(a,db).note(t,this::show);return;}
@@ -104,7 +105,7 @@ final class Logbook {
         a.showLogbook(box);
     }
     void map(String id){
-        JSONArray rows=db.query("SELECT p.id,p.time,p.lat,p.lon,p.kmh,s.* FROM points p LEFT JOIN samples s ON s.point=p.id WHERE p.trip=? ORDER BY p.time,p.id",id);
+        JSONArray rows=db.query("SELECT p.id,p.time,p.lat,p.lon,p.kmh,s.point,s.rpm,s.coolant,s.volts,s.flow,s.tank,s.speed FROM points p LEFT JOIN samples s ON s.point=p.id WHERE p.trip=? ORDER BY p.time,p.id",id);
         if(rows.length()==0){a.toast("Keine GPS-Punkte vorhanden");return;}
         List<LatLong> points=new ArrayList<>();
         for(int i=0;i<rows.length();i++){

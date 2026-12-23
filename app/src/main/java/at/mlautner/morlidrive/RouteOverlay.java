@@ -22,6 +22,15 @@ final class RouteOverlay {
         }
     }
     static Trip active;
+    static List<LatLong> original=Collections.emptyList();
+    private List<LatLong> drawn;
+    private final Polyline track;
+    void reference(List<LatLong> points){
+        if(points==drawn)return;
+        drawn=points;
+        track.setPoints(points);
+        track.requestRedraw();
+    }
     private Trip displayed;
     private final JunctionLayer junctions=new JunctionLayer();
     private final Polyline edge,line;
@@ -29,6 +38,8 @@ final class RouteOverlay {
 
     RouteOverlay(MapView map) {
         float density=map.getResources().getDisplayMetrics().density;
+        track=new Polyline(stroke(0xffe055ef,4*density),AndroidGraphicFactory.INSTANCE);
+        map.getLayerManager().getLayers().add(track);
         edge=new Polyline(stroke(0xff351431,8*density),AndroidGraphicFactory.INSTANCE);
         line=new Polyline(stroke(0xffff9d14,5*density),AndroidGraphicFactory.INSTANCE);
         Paint dot=AndroidGraphicFactory.INSTANCE.createPaint();
@@ -51,6 +62,7 @@ final class RouteOverlay {
 
     void markers(Itinerary plan){junctions.markers(plan);}
     void sync(){
+        reference(original);
         show(active);
     }
     void show(Trip next){

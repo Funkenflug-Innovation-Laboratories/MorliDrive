@@ -1,4 +1,22 @@
-# Morli Drive 0.9.9 Lab
+# Morli Drive 0.9.10 Lab
+
+### GPX-Touren
+
+Im Stand **Navigation → Ziel → GPX-Tour importieren** auswählen. Eine GPX-Datei mit Routen (rte) oder Tracks (trk) öffnen. Bei mehreren Routen oder Tracksegmenten eine Etappe auswählen, anschließend die Fahrtrichtung. Für die Berechnung sind ein aktueller GPS-Standort und die lokalen Routingdaten der Region erforderlich.
+
+Die violette Linie zeigt die Vorlage während der laufenden Sitzung. Die Navigation führt vom aktuellen Standort über höchstens zwölf Zwischenziele zum letzten Punkt. Längere Vorlagen werden vereinfacht, bei Rundtouren bleibt die Streckenmitte erhalten. Beide Routenvorschläge vor dem Start mit der Vorlage vergleichen. Das Straßenprofil ist für Autos ausgelegt. Motorradspezifische Sperren oder kurvenreiche Strecken sind kein Auswahlkriterium. Die Originalspur wird nach einem Prozessneustart nicht aus der Datei nachgeladen.
+
+Dateigrenzen sind 12 MB, 100.000 Punkte und 100 Etappen. Einzelne Wegmarken ohne Route oder Track genügen nicht.
+
+### OBD-Auswertung
+
+Unter **Sensoren und Fahrzeug** die Aufzeichnung prüfen. Die zusätzliche rotierende Abfrage ist standardmäßig ausgeschaltet. Sie ergänzt bis zu drei weitere vom Steuergerät unterstützte Messkanäle pro Abfragerunde. Die Messfrequenz variiert je nach Adapter und Fahrzeug.
+
+Unter **Fahrtenbuch → Fahrt ansehen → OBD-Auswertung und CSV** erscheinen Minimum, Mittelwert, Maximum und Zahl der GPS-Punkte mit gültigem Messwert. Jeder GPS-Punkt kann den letzten bis zu fünf Sekunden alten Wert enthalten. Der Mittelwert ist damit ein Mittel über GPS-Punkte. Fehlende Werte bleiben leer. Ältere Fahrten behalten ihre bisherigen Werte.
+
+CSV enthält UTC-Zeit und Sensordaten ohne Koordinaten und FIN. Die Datei ist unverschlüsselt. Ziel im Android-Dateidialog wählen. Die verschlüsselte Sicherung umfasst auch die neuen Spalten. Vor dem Update eine Sicherung erstellen.
+
+## Archiv · 0.9.9 Lab
 
 Android-Testversion · Versionscode 22 · Updatepfad über dieselbe Lab-Signatur wie 0.9.8.1. Für den Fahrvergleich kann 0.9.8.1 auf dem Gerät bleiben. Vor dem späteren Wechsel eine verschlüsselte Sicherung erstellen und die Passphrase separat aufbewahren.
 

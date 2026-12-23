@@ -8,8 +8,18 @@ import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 
 final class Telemetry {
-    static final String[] KEYS={"rpm","coolant","volts","flow","tank","speed"};
-    static final int[] PIDS={12,5,66,94,47,13};
+    static final String[] KEYS=new String[ObdCodec.SIGNALS.length];
+    static final int[] PIDS=new int[KEYS.length];
+    static {
+        // Preserve the six original columns in their existing order.
+        String[] names={"rpm","coolant","volts","flow","tank","speed"};
+        List<Integer> ids=new ArrayList<>(Arrays.asList(12,5,66,94,47,13));
+        for(ObdCodec.Signal signal:ObdCodec.SIGNALS)if(!ids.contains(signal.pid))ids.add(signal.pid);
+        for(int i=0;i<ids.size();i++){
+            PIDS[i]=ids.get(i);
+            KEYS[i]=i<names.length?names[i]:"pid_"+PIDS[i];
+        }
+    }
     static long number(Store db,String key,long fallback){
         try{return Long.parseLong(db.get(key,""));}catch(NumberFormatException e){return fallback;}
     }
@@ -81,6 +91,7 @@ final class Telemetry {
         CheckBox auto=check(a,box,"Bekannte FIN automatisch zuordnen","1".equals(db.get("vin_auto","0")));
         ui.add(box,ui.text("Beim Verbinden im Stand. Nur für Profile mit demselben OBD-Adapter. Gespeichert wird ein lokaler Prüfwert der FIN.",14,DriveUi.MUTED));
         CheckBox read=check(a,box,"FIN beim Verbindungsaufbau lesen",a.getSharedPreferences("obd99",0).getBoolean("read_vin",false));
+        CheckBox extra=check(a,box,"Weitere unterstützte Sensoren rotierend abfragen", "1".equals(db.get("record_extra","0")));
         String hash=ObdClient.identity;
         if(!hash.isEmpty())ui.action(box,"Erkannte FIN mit diesem Profil verknüpfen",DriveUi.BLUE,()->{
             if(!VehicleDashboard.editable() || DriveService.driving || !hash.equals(ObdClient.identity) || !v.equals(db.vehicleArg()))return;
@@ -100,6 +111,7 @@ final class Telemetry {
                 double l=low.length()==0?0:Double.parseDouble(low.getText().toString().replace(',','.'));
                 if(h<0 || h>215 || !Double.isFinite(l) || l<0 || l>60)throw new NumberFormatException();
                 db.set("temp_"+v,""+h);db.set("volt_"+v,""+Math.round(l*10));
+                db.set("record_extra",extra.isChecked()?"1":"0");
                 db.set("record_sensors",record.isChecked()?"1":"0");
                 a.getSharedPreferences("obd99",0).edit().putBoolean("read_vin",read.isChecked()).apply();
                 db.set("vin_auto",read.isChecked() && auto.isChecked()?"1":"0");
