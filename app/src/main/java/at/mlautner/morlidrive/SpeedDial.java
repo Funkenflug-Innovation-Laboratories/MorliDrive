@@ -11,6 +11,7 @@ final class SpeedDial extends View {
     private String value = "–";
     private float sweep;
 
+    int accent=DriveUi.BLUE;
     SpeedDial(Context context) {
         super(context);
         ink.setTextAlign(Paint.Align.CENTER);
@@ -36,13 +37,13 @@ final class SpeedDial extends View {
         ink.setStrokeWidth(7);
         ink.setColor(0xff304b60);
         canvas.drawArc(arc,150,240,false,ink);
-        ink.setColor(DriveUi.BLUE);
+        ink.setColor(accent);
         if (sweep > 0) canvas.drawArc(arc,150,sweep,false,ink);
         canvas.save();
         canvas.rotate(150);
         ink.setStrokeWidth(1.6f);
         for (int i=0;i<=20;i++) {
-            ink.setColor(i*12 <= sweep ? DriveUi.BLUE : 0xff7992a8);
+            ink.setColor(i*12 <= sweep ? accent : 0xff7992a8);
             canvas.drawLine(i%5==0 ? 52 : 56,0,58,0,ink);
             canvas.rotate(12);
         }
@@ -52,7 +53,7 @@ final class SpeedDial extends View {
         ink.setTypeface(digits);
         ink.setTextSize(value.length()>2 ? 48 : 58);
         canvas.drawText(value,0,10,ink);
-        ink.setColor(DriveUi.BLUE);
+        ink.setColor(accent);
         ink.setTextSize(14);
         canvas.drawText("km/h",0,32,ink);
         canvas.restore();

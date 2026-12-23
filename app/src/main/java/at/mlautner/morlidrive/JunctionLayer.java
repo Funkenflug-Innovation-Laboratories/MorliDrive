@@ -51,6 +51,12 @@ final class JunctionLayer extends Layer {
         }
     }
 
+    private volatile Itinerary markers=new Itinerary();
+    void markers(Itinerary plan){
+        Itinerary copy=new Itinerary();copy.via.addAll(plan.via);copy.avoid.addAll(plan.avoid);
+        markers=copy;
+        requestRedraw();
+    }
     private volatile ArrayList<Bend> bends=new ArrayList<>();
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
@@ -61,12 +67,12 @@ final class JunctionLayer extends Layer {
             int i=e.getKey();
             if(i>0 && i<r.lat.length-1)list.add(new Bend(r,i,e.getValue()));
         }
-        bends=list;
+        bends=list;markers=r==null?new Itinerary():new Itinerary(r);
     }
 
     @Override public void draw(BoundingBox bounds,byte zoom,org.mapsforge.core.graphics.Canvas graphics,
                               Point origin,Rotation rotation) {
-        if(zoom<14)return;
+        if(zoom<9)return;
         Canvas c=AndroidGraphicFactory.getCanvas(graphics);
         int size=displayModel.getTileSize();
         long world=MercatorProjection.getMapSize(zoom,size);
@@ -76,7 +82,7 @@ final class JunctionLayer extends Layer {
         pen.setTextAlign(Paint.Align.CENTER);
         pen.setTypeface(Typeface.DEFAULT_BOLD);
         pen.setTextSize(15*s);
-        for(Bend b:bends){
+        if(zoom>=14)for(Bend b:bends){
             if(!bounds.contains(b.center))continue;
             path.rewind();
             for(LatLong point:b.line){
@@ -100,6 +106,28 @@ final class JunctionLayer extends Layer {
             pen.setColor(0xff111422);
             c.drawText(b.kind.symbol,x,y+5*s,pen);
             c.restore();
+        }
+        Itinerary plan=markers;
+        for(boolean blocked:new boolean[]{false,true}){
+            int index=0;
+            for(double[] p:blocked?plan.avoid:plan.via){
+                index++;
+                float x=(float)(MercatorProjection.longitudeToPixelX(p[1],world)-origin.x);
+                float y=(float)(MercatorProjection.latitudeToPixelY(p[0],world)-origin.y);
+                c.save();c.rotate(-rotation.degrees,x,y);
+                pen.setStyle(Paint.Style.FILL);
+                if(blocked){
+                    float radius=(float)(80/MercatorProjection.calculateGroundResolution(p[0],world));
+                    pen.setColor(0x55ff3051);c.drawCircle(x,y,radius,pen);
+                    pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(2*s);
+                    pen.setColor(0xfffc5267);c.drawCircle(x,y,radius,pen);
+                    pen.setStyle(Paint.Style.FILL);
+                }
+                pen.setColor(0xff101f36);c.drawCircle(x,y,13*s,pen);
+                pen.setColor(blocked?0xffff5061:0xff68e4c2);c.drawCircle(x,y,11*s,pen);
+                pen.setColor(0xff071626);c.drawText(blocked?"×":Integer.toString(index),x,y+5*s,pen);
+                c.restore();
+            }
         }
     }
 }

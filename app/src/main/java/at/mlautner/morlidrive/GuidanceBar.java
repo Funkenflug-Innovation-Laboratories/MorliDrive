@@ -73,6 +73,7 @@ final class GuidanceBar extends LinearLayout {
             symbol.setText("–");hint.setText("Warte auf GPS");detail.setText("Ankunft noch offen");
             sign.setVisibility(GONE);return;
         }
+        Itinerary.visit(getContext(),trip.route,f);
         Guidance g=Guidance.at(trip.route,f);
         if(g.gap>65 && f.mono!=lastFix){
             if(++off>=3 && !calculating && (lastAttempt==0 || now-lastAttempt>20000))recalculate(f,trip);
@@ -93,9 +94,10 @@ final class GuidanceBar extends LinearLayout {
     private void recalculate(TripEngine.Fix f,RouteOverlay.Trip old){
         lastAttempt=SystemClock.elapsedRealtime();calculating=true;
         java.io.File root=new MapPacks(getContext()).root;
+        Itinerary plan=new Itinerary(old.route);
         worker.execute(()->{
             try {
-                LocalRoute fresh=LocalRoute.route(root,f.lat,f.lon,old.target.latitude,old.target.longitude,old.route.shortMode);
+                LocalRoute fresh=LocalRoute.route(root,f.lat,f.lon,old.target.latitude,old.target.longitude,old.route.shortMode,plan.via,plan.avoid);
                 RouteOverlay.Trip replacement=new RouteOverlay.Trip(fresh,old.target);
                 post(()->{
                     if(RouteOverlay.active==old && isShown() && hasWindowFocus() && off>=3)RouteOverlay.active=replacement;

@@ -1,4 +1,32 @@
-# Morli Drive 0.9.6 Lab
+# Morli Drive 0.9.7 Lab
+
+## Neu in 0.9.7
+
+### Route und Cockpit
+
+Im Navi einen Punkt wählen und als Zwischenstopp oder Sperre setzen. Weitere Stopps werden in der gewählten Reihenfolge angefahren. Anschließend das Endziel festlegen. Bei aktiver Route werden Änderungen ab dem aktuellen Standort neu berechnet. „Ziel“ → „Stopps und Sperren“ entfernt einzelne Punkte. Mintfarbene Nummern zeigen offene Stopps. Eine rote Sperre meidet 80 m um den markierten Punkt. Es gibt keine Live-Verkehrsdaten.
+
+„Ziel“ → „Tankstellen an Route“ und „Parkplätze an Route“ durchsucht den lokalen POI-Index bis 20 km voraus und etwa 500 m seitlich der Route. Die angegebene Entfernung abseits der Strecke ist eine Näherung. Die tatsächliche Zufahrt kann länger sein. Ein Treffer lässt sich als Stopp übernehmen.
+
+Die Nachtkarte verwendet kontrastreichere Gebäudekanten und Straßen. Die Kartenansicht blendet bei einem Wechsel der Lichtverhältnisse über. Hinweise zu Abbiegespuren erscheinen nur bei geeigneten Richtungsdaten und ausreichender Positionsgenauigkeit. Die zum Test verwendete Österreich-Karte enthält keine turn:lanes-Tags.
+
+Für die Direktziele im Cockpit zwei Orte als „Zuhause“ und „Arbeit“ speichern. Unter „Einstellungen“ → „Cockpit gestalten“ sind Akzentfarbe, Seite des Tachos, zwei Messwerte und Tankgröße pro Fahrzeug einstellbar. Die geschätzte Reichweite benötigt OBD-Tankfüllstand, Tankvolumen und einen Verbrauch aus Volltankungen. Die Vollbildkarte zeigt das GPS-Tempo. „Start bei Bluetooth-Verbindung“ gilt für das im aktiven Profil gewählte Autoradio. Bei sichtbarem Cockpit kann die Aufzeichnung direkt starten. Im Hintergrund öffnet ein Tipp auf die Benachrichtigung die App. Dafür müssen die entsprechenden Berechtigungen erteilt sein.
+
+### Garage und Fahrtenbuch
+
+In der Garage stehen datums- oder kilometerabhängige Wartungserinnerungen, Ausgaben und die Jahresansicht mit Monatsbalken bereit. Fällige Einträge erscheinen im Cockpit. Für Kilometergrenzen den Kilometerstand kalibrieren. Die OBD-Abfrage liest gespeicherte Fehlercodes im Modus 03. Häufige Codes erhalten Kurztexte. Die Hinweise sind keine abschließende Diagnose.
+
+Die optionale Erkennung „Arbeitsweg“ verwendet die beiden Favoriten im 200-m-Umkreis. Unter „Fahrten“ die Zuordnung und die Notiz bearbeiten oder die Fahrt mit der nächsten abgeschlossenen Fahrt des Fahrzeugs verbinden. Die Strecke während der Pause wird nicht addiert. Das Zusammenführen ist endgültig.
+
+### Dateien und Datenübernahme
+
+„Einstellungen“ → „Sicherung, PDF und Excel“ exportiert die Fahrten des aktiven Profils. PDF und XLSX sind unverschlüsselt. Lange Notizen werden im PDF für die Tabellenansicht gekürzt.
+
+Die verschlüsselte Sicherung umfasst alle Fahrzeugprofile, Fahrten, GPS-Punkte, Markierungen, Tankvorgänge, Ausgaben und Wartungstermine. Bitte ein eigenes langes Passwort verwenden und sicher aufbewahren. Maximal 32 MiB komprimierte Daten. Die Sicherung enthält keine API-Schlüssel, Karten, Favoriten oder App-Einstellungen. Vor der Wiederherstellung GPS stoppen und laufende Synchronisierungen abwarten. Die Wiederherstellung ersetzt die genannten Datensätze in einer Transaktion. OBD, Fahrzeug-Tags und automatische Übertragung anschließend prüfen und bei Bedarf neu einrichten.
+
+Das Update verwendet Datenbankschema 4. Vor einem Wechsel vom bisherigen Lab-Build Daten exportieren. Ein einfaches Downgrade auf ältere Datenbankschemata ist nicht vorgesehen.
+
+## Bedienung
 
 Unter „Navi“ → „Ziel“ → „Auf Karte wählen“ die Karte unter dem Fadenkreuz verschieben und das Ziel bestätigen. Orte lassen sich lokal benennen und wiederverwenden. Bei Zoom 17 erscheinen verfügbare Hausnummern. Die orange Route bleibt beim Wechsel ins Cockpit im Arbeitsspeicher, die gefahrene Spur ist violett. Die Neuberechnung funktioniert auch im Cockpit. Die lokale deutsche Stimme kündigt Manöver im Cockpit und im Navi in zwei Stufen an. Nach einem Neustart kann die App die letzte Route ab der aktuellen Position neu berechnen. „Stopp“ beendet die Route.
 

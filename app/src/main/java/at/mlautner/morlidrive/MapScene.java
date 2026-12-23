@@ -62,7 +62,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             long gen=++roadGeneration;
             if(options.getBoolean("roads",true) && fix.accuracy<=25){
                 LatLong next=g!=null && g.gap<35?RoadNames.after(trip.route,g.next):null;
-                buildings.roads(here,next,name->post(()->{
+                buildings.roads(here,next,g!=null && g.gap<15 && g.meters<=250 && fix.accuracy<16?DriveService.heading:Double.NaN,name->post(()->{
                     if(gen!=roadGeneration)return;
                     street.setText(name);
                     street.setVisibility(name.isEmpty()||selecting?GONE:VISIBLE);
@@ -190,7 +190,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         street=ui.title("",14,DriveUi.TEXT);
         street.setBackground(ui.panel(0xed102840,12,DriveUi.BORDER));
         street.setPadding(ui.dp(10),ui.dp(5),ui.dp(10),ui.dp(5));
-        street.setSingleLine(true);street.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        street.setMaxLines(2);street.setEllipsize(android.text.TextUtils.TruncateAt.END);
         street.setVisibility(GONE);
         addView(street,-2,-2);
         map.getMapScaleBar().setVisible(false);
@@ -229,6 +229,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
 
     @Override protected void onDetachedFromWindow() {
+        map.animate().cancel();map.setAlpha(1f);
         if(spin!=null)spin.cancel();
         if(returnToGps!=null)removeCallbacks(returnToGps);
         touching=false;
@@ -260,6 +261,14 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if (prefs.getInt("mode",0)==0 && prefs.getBoolean("lastNight",false)!=value)
             prefs.edit().putBoolean("lastNight",value).apply();
         if (renderer==null || dark==value) return;
+        map.animate().cancel();
+        map.animate().alpha(.48f).setDuration(180).withEndAction(()->{
+            if(!isAttachedToWindow()){map.setAlpha(1f);return;}
+            changeTheme(value);
+            map.animate().alpha(1f).setDuration(440).start();
+        }).start();
+    }
+    private void changeTheme(boolean value){
         dark=value;
         buildings.dark=dark;
         // Force Mapsforge to paint the entire tile, including reused bitmap backgrounds.

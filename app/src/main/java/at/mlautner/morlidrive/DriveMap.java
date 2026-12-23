@@ -25,6 +25,7 @@ final class DriveMap extends FrameLayout {
     private boolean follow = true, userZoom;
     private TripEngine.Fix last;
     private final ArrayList<LatLong> points = new ArrayList<>();
+    private int shownStops;
     private RouteOverlay route;
     private Polyline trail;
     private GroupLayer marks;
@@ -133,6 +134,9 @@ final class DriveMap extends FrameLayout {
     void update(TripEngine.Fix fix,boolean driving) {
         if (raster!=null) { raster.update(fix,driving); return; }
         route.sync();
+        if(RouteOverlay.active!=null && RouteOverlay.active.route.passed!=shownStops){
+            shownStops=RouteOverlay.active.route.passed;route.markers(new Itinerary(RouteOverlay.active.route));
+        }
         if (fix==null || (last!=null && last.mono==fix.mono)) return;
         LatLong here=new LatLong(fix.lat,fix.lon);
         if (driving) {

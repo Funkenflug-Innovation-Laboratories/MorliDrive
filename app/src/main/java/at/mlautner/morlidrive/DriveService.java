@@ -152,7 +152,7 @@ public final class DriveService extends android.app.Service implements android.l
                 if (j >= 0) {
                     this.store.point(j, fix, this.engine.distanceM);
                     if (eventAccept == TripEngine.Event.STOP) {
-                        this.store.end(this.trip, fix.wall);SyncJob.schedule(this,store);
+                        this.store.end(this.trip, fix.wall);Garage.commute(this,store,this.trip);SyncJob.schedule(this,store);
                         this.trip = -1L;
                     }
                 }

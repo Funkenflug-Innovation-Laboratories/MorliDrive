@@ -132,16 +132,22 @@ public final class NavigationActivity extends Activity {
         overlay=new RouteOverlay(map);
         if(RouteOverlay.active!=null){
             destination=RouteOverlay.active.target;
-            route=RouteOverlay.active.route;
+            route=RouteOverlay.active.route;plan=new Itinerary(route);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
         NavTools.prepare(this);
         goal=new FixedPixelCircle(null,12,paint(0xffd12c46),null);
         map.getLayerManager().getLayers().add(goal);
+        String favorite=getIntent().getStringExtra("favorite");
+        if(favorite!=null){
+            getIntent().removeExtra("favorite");
+            LatLong target=places.all().get(favorite);
+            if(target!=null)map.post(()->choose(target));
+        }
         if(route==null && getIntent().getBooleanExtra("resumeRoute",false)){
             getIntent().removeExtra("resumeRoute");
             destination=NavTools.saved(this);
-            if(destination!=null){restoring=true;goal.setLatLong(destination);calculate();}
+            if(destination!=null){restoring=true;plan=new Itinerary(this);goal.setLatLong(destination);calculate();}
         }
         if(downloading.get())showProgress=true;
         if((count==0 || getIntent().getBooleanExtra("catalog",false)) && !showProgress)catalog();
@@ -261,10 +267,42 @@ public final class NavigationActivity extends Activity {
             finally{downloading.set(false);}
         },"Karten").start();
     }
+    private Itinerary plan=new Itinerary();
+    private void routePlaces(boolean fuel){
+        TripEngine.Fix f=fix();LocalRoute current=route;
+        if(f==null || current==null){detail.setText("Zuerst Route mit GPS starten");return;}
+        detail.setText("Suche entlang der nächsten 20 km …");
+        work.execute(()->{
+            try{
+                Map<String,LatLong> results=Itinerary.nearby(packs,current,f,fuel);
+                ui(()->{
+                    if(route!=current || !parked())return;
+                    if(results.isEmpty()){Toast.makeText(this,"Keine Treffer im lokalen Suchindex",Toast.LENGTH_LONG).show();return;}
+                    String[] names=results.keySet().toArray(new String[0]);
+                    new DriveDialog(this).setTitle(fuel?"Tankstellen entlang der Route":"Parkplätze entlang der Route")
+                        .setItems(names,(d,i)->choose(results.get(names[i]))).show();
+                });
+            }catch(RuntimeException unavailable){ui(()->detail.setText("POI-Datei nicht lesbar"));}
+        });
+    }
+    private void planMenu(){
+        List<String> rows=new ArrayList<>();
+        int count=plan.via.size();
+        for(double[] p:plan.via)rows.add(String.format(Locale.ROOT,"Stopp %d · %.5f, %.5f",rows.size()+1,p[0],p[1]));
+        for(double[] p:plan.avoid)rows.add(String.format(Locale.ROOT,"Sperre · %.5f, %.5f",p[0],p[1]));
+        if(rows.isEmpty()){Toast.makeText(this,"Punkt auf der Karte wählen und als Stopp oder Sperre setzen",Toast.LENGTH_LONG).show();return;}
+        new DriveDialog(this).setTitle("Punkt zum Entfernen wählen").setItems(rows.toArray(new String[0]),(d,i)->{
+            if(i<count)plan.via.remove(i);else plan.avoid.remove(i-count);
+            overlay.markers(plan);
+            if(route!=null)calculate();
+        }).setNegativeButton("Zurück",null).show();
+    }
     private void search(){
         if(!parked()||busy||waiting)return;
-        String[] actions={"Auf Karte wählen","Ort oder Koordinaten suchen","Gespeicherte Orte","Aktuelle Position speichern"};
+        String[] actions={"Auf Karte wählen","Ort oder Koordinaten suchen","Gespeicherte Orte","Aktuelle Position speichern","Stopps und Sperren","Tankstellen an Route","Parkplätze an Route"};
         new DriveDialog(this).setTitle("Wohin?").setItems(actions,(d,i)->{
+            if(i==4)planMenu();
+            if(i==5 || i==6)routePlaces(i==5);
             if(i==0)pick(true);
             if(i==1)query();
             if(i==2)saved();
@@ -389,11 +427,22 @@ public final class NavigationActivity extends Activity {
         if(!parked())return;
         goal.setLatLong(point);follow=false;centerButton.setSelected(false);scene.orient(false);map.setCenter(point);
         map.setZoomLevel((byte)17);map.getLayerManager().redrawLayers();
-        new DriveDialog(this).setTitle("Ziel bestätigen").setMessage(String.format(Locale.ROOT,"%.5f, %.5f",point.latitude,point.longitude))
-            .setNeutralButton("Ort speichern",(d,i)->save(point,true))
-            .setPositiveButton("Routen vergleichen",(d,i)->{
+        String[] actions={route==null?"Routen vergleichen":"Neues Endziel","Zwischenstopp hinzufügen","Sperre setzen · 80 m meiden","Ort speichern"};
+        new DriveDialog(this).setTitle("Ziel · "+plan.via.size()+" Stopps · "+plan.avoid.size()+" Sperren")
+            .setItems(actions,(d,i)->{
                 if(!parked()){dismissTarget();return;}
-                stop();destination=point;goal.setLatLong(point);calculate();
+                if(i==3){save(point,true);return;}
+                if(i==0){
+                    Itinerary pending=plan;
+                    stop();plan=pending;destination=point;goal.setLatLong(point);calculate();return;
+                }
+                List<double[]> list=i==1?plan.via:plan.avoid;
+                if(list.size()>=12){dismissTarget();detail.setText("Maximal 12 Punkte je Typ");return;}
+                list.add(new double[]{point.latitude,point.longitude});
+                overlay.markers(plan);
+                dismissTarget();
+                if(route!=null)calculate();
+                else detail.setText("Gespeichert · Weitere Punkte oder Endziel wählen");
             }).setNegativeButton("Abbrechen",(d,i)->dismissTarget()).setOnCancelListener(d->dismissTarget()).show();
     }
     private void dismissTarget(){
@@ -420,10 +469,10 @@ public final class NavigationActivity extends Activity {
         work.execute(()->{
             try{
                 LocalRoute first=LocalRoute.route(packs.root,f.lat,f.lon,dest.latitude,dest.longitude,
-                        shortest);
+                        shortest,plan.via,plan.avoid);
                 if(previous!=null || resume){ui(()->startRoute(first,dest,token));return;}
                 LocalRoute other;
-                try{other=LocalRoute.route(packs.root,f.lat,f.lon,dest.latitude,dest.longitude,true);}
+                try{other=LocalRoute.route(packs.root,f.lat,f.lon,dest.latitude,dest.longitude,true,plan.via,plan.avoid);}
                 catch(Exception noChoice){other=null;}
                 LocalRoute second=other;
                 ui(()->{
@@ -436,7 +485,7 @@ public final class NavigationActivity extends Activity {
                         .setItems(labels,(d,i)->startRoute(i==0?first:second,dest,token))
                         .setNegativeButton("Abbrechen",(d,i)->stop()).setOnCancelListener(d->stop()).show();
                 });
-            }catch(Exception e){ui(()->{if(token==generation){stop();banner.setText("Keine Route");detail.setText(e.getMessage());}});}
+            }catch(Exception e){ui(()->{if(token==generation){busy=false;waiting=false;if(previous!=null)plan=new Itinerary(previous);overlay.markers(plan);banner.setText(previous==null?"Keine Route":"Umleitung nicht möglich");detail.setText(e.getMessage());}});}
         });
     }
     private String summary(LocalRoute r,String label){
@@ -445,7 +494,7 @@ public final class NavigationActivity extends Activity {
     }
     private void startRoute(LocalRoute result,LatLong dest,int token){
         if(token!=generation)return;
-        route=result;busy=false;off=0;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
+        route=result;plan=new Itinerary(result);plan.save(this);busy=false;off=0;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
         RouteOverlay.active=new RouteOverlay.Trip(result,dest);
         overlay.sync();
         map.setZoomLevel((byte)16);
@@ -453,7 +502,7 @@ public final class NavigationActivity extends Activity {
         update();
     }
     private void stop(){
-        generation++;busy=false;waiting=false;route=null;destination=null;restoring=false;NavTools.clear(this);
+        generation++;busy=false;waiting=false;route=null;destination=null;restoring=false;plan=new Itinerary();overlay.markers(plan);NavTools.clear(this);
         sign.setVisibility(View.GONE);goal.setLatLong(null);RouteOverlay.active=null;overlay.sync();
         banner.setText("Morli Navi · Offline");detail.setText("Ziel wählen");
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -478,6 +527,7 @@ public final class NavigationActivity extends Activity {
             if(lastFix==0)map.setCenter(here);
             if(lastFix==0 && map.getModel().mapViewPosition.getZoomLevel()<14)map.setZoomLevel((byte)16);
         }
+        if(route!=null && !busy && Itinerary.visit(this,route,f)){plan=new Itinerary(route);overlay.markers(plan);}
         scene.move(f,follow,here);
         if(lastFix==f.mono)return;
         lastFix=f.mono;
@@ -502,6 +552,6 @@ public final class NavigationActivity extends Activity {
         }
         if(!showProgress)detail.setText(g.eta(System.currentTimeMillis()));
         NavTools.speak(this,route,g,f);
-        if(arrived){route=null;NavTools.prefs(this).edit().remove("destination").apply();RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+        if(arrived){route=null;plan=new Itinerary();NavTools.prefs(this).edit().remove("destination").apply();RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
     }
 }

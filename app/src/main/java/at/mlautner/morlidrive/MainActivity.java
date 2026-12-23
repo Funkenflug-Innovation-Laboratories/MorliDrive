@@ -26,6 +26,14 @@ public final class MainActivity extends android.app.Activity {
     private android.widget.FrameLayout pages;
     private CockpitActions shortcuts;
     private SpeedDial speed;
+    private Cockpit97 layout97;
+    private TextView floatSpeed;
+    void rebuildCockpit(){resetDrivePage();openDrive();}
+    private void favorite(String key){
+        if(!settingsAllowed())return;
+        if(!new Places(this).all().containsKey(key)){toast("Bitte im Navi einen Ort als „"+key+"“ speichern");return;}
+        startActivity(new Intent(this,NavigationActivity.class).putExtra("favorite",key));
+    }
     private android.widget.TextView status;
     private Store store;
     private FuelModule tankBook;
@@ -245,7 +253,7 @@ public final class MainActivity extends android.app.Activity {
     public void openDrive() {
         if (this.drivePage == null) {
             this.drivePage = buildDrive();
-        }
+        }else if(layout97!=null)layout97.recalc();
         this.vehicleTitle.setText(vehicleCaption());
         show(MainActivity.Area.DRIVE, this.drivePage, null);
         refresh();
@@ -316,6 +324,7 @@ public final class MainActivity extends android.app.Activity {
                     +"\nSpannung   "+obdValue(data,66," V",1)
                     +"\nTank   "+obdValue(data,47," %",0))
                 .setPositiveButton("Schließen",null)
+                .setNegativeButton("Fehlercodes",(d,i)->Faults.show(this))
                 .setNeutralButton("Verbindung",(d,i)->obdCheck()).show();
     }
 
@@ -365,14 +374,16 @@ public final class MainActivity extends android.app.Activity {
         panel.setBackground(surface);
         LinearLayout metrics = ui.row();
         panel.addView(metrics,-1,portrait ? dp(122) : -1);
-        speed = new SpeedDial(this);
+        layout97=new Cockpit97(store);
+        speed = new SpeedDial(this);speed.accent=layout97.accent;
         add(metrics,speed,0,-1,1);
         LinearLayout readings = ui.column();
         readings.setGravity(Gravity.CENTER_VERTICAL);
         readings.setPadding(dp(8),0,dp(8),0);
         add(metrics,readings,0,-1,1);
-        trip = reading(readings,"FAHRT",DriveUi.GREEN);
-        odo = reading(readings,"KILOMETERSTAND",TEXT);
+        if(layout97.reverse){metrics.removeView(speed);add(metrics,speed,0,-1,1);}
+        trip=reading(readings,Cockpit97.labels[layout97.top].toUpperCase(java.util.Locale.GERMAN),layout97.accent);
+        odo=reading(readings,Cockpit97.labels[layout97.bottom].toUpperCase(java.util.Locale.GERMAN),TEXT);
         warning = label("",15,DriveUi.AMBER);
         warning.setVisibility(View.GONE);
         add(root,warning,-1,-2,0);
@@ -435,9 +446,13 @@ public final class MainActivity extends android.app.Activity {
                 case "Tanken": continue; // Already pinned in the bottom bar.
                 default: continue;
             }
-            Button tile = ui.tile(name,icon,color,name.equals("Navi"),action);
+            Button tile = ui.tile(name,icon,name.equals("Navi")?layout97.accent:color,name.equals("Navi"),action);
             tile.setMinWidth(dp(62));
             add(actions,tile,-2,56,1);
+        }
+        for(String favorite:new String[]{"Zuhause","Arbeit"}){
+            Button b=ui.tile(favorite,R.drawable.ic_nav,layout97.accent,false,()->favorite(favorite));
+            add(actions,b,-2,56,1);
         }
         strip.addView(actions);
         shortcutsBar = strip;
@@ -447,7 +462,8 @@ public final class MainActivity extends android.app.Activity {
 
     private TextView reading(LinearLayout parent,String name,int color) {
         TextView caption = ui.title(name,11,MUTED);
-        caption.setLetterSpacing(0.09f);
+        caption.setSingleLine();caption.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        caption.setLetterSpacing(0.07f);
         parent.addView(caption);
         TextView value = ui.title("–",19,color);
         value.setMaxLines(1);
@@ -518,6 +534,12 @@ public final class MainActivity extends android.app.Activity {
         linearLayoutColumn.addView(fullDirections,-1,-2);
         FrameLayout fullFrame = new FrameLayout(this);
         fullFrame.addView(mapViewCreateMap, new FrameLayout.LayoutParams(-1,-1));
+        floatSpeed=ui.title("– km/h",21,layout97==null?DriveUi.BLUE:layout97.accent);
+        floatSpeed.setBackground(ui.panel(0xed09121e,18,DriveUi.BORDER));
+        floatSpeed.setPadding(dp(13),dp(7),dp(13),dp(7));
+        FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);
+        badge.setMargins(dp(10),dp(10),0,0);
+        fullFrame.addView(floatSpeed,badge);
         mapViewCreateMap.attachCenter(fullFrame, this::ensureGps);
         linearLayoutColumn.addView(fullFrame, new android.widget.LinearLayout.LayoutParams(-1, 0, 1.0f));
         show(MainActivity.Area.DRIVE, linearLayoutColumn, jSONObject == null ? new MainActivity$$ExternalSyntheticLambda21(this) : new MainActivity$$ExternalSyntheticLambda55(this));
@@ -983,6 +1005,7 @@ public final class MainActivity extends android.app.Activity {
         if (profileSwitchAllowed()) {
             if (this.store.activeVehicle() != j) {
                 this.store.selectVehicle(j);
+                resetDrivePage();
                 if (DriveService.running) {
                     startGPS();
                 }
@@ -1061,6 +1084,9 @@ public final class MainActivity extends android.app.Activity {
     }
 
     /* JADX INFO: Access modifiers changed from: private */
+    private final Archive97 archive=new Archive97(this);
+    void garage(){if(settingsAllowed())new Garage(this,store).show();}
+    void backupTools(){if(settingsAllowed())archive.menu(store);}
     public void setup() {
         if (!settingsAllowed()) {
             if (this.pages.getChildCount() == 0) {
@@ -1071,6 +1097,10 @@ public final class MainActivity extends android.app.Activity {
         }
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeug und Cockpit", BLUE);
+        ui.action(linearLayoutCard,"Fahrzeugstatus und Fehlercodes",DriveUi.AMBER,()->Faults.show(this));
+        ui.action(linearLayoutCard,"Garage · Wartung und Kosten",DriveUi.GREEN,this::garage);
+        ui.action(linearLayoutCard,"Sicherung, PDF und Excel",DriveUi.VIOLET,this::backupTools);
+        ui.action(linearLayoutCard,"Cockpit gestalten",DriveUi.BLUE,()->Cockpit97.options(this,store));
         DriveUi driveUi = this.ui;
         driveUi.add(linearLayoutCard, driveUi.text(vehicleCaption(), 16, MUTED));
         this.ui.action(linearLayoutCard, "Fahrzeugprofil und Kilometerstand", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda14
@@ -1426,6 +1456,7 @@ public final class MainActivity extends android.app.Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        CarConnect.foreground=new java.lang.ref.WeakReference<>(this);
         chrome.resume();
         if (map!=null && map.packsChanged()) resetDrivePage();
         boolean gps=hasGps(), bt=hasBluetooth();
@@ -1447,6 +1478,7 @@ public final class MainActivity extends android.app.Activity {
         this.h.removeCallbacks(this.tick);
         ObdClient.exploreUntil=0;
         chrome.pause();
+        CarConnect.foreground.clear();
         super.onPause();
     }
 
@@ -1520,6 +1552,7 @@ public final class MainActivity extends android.app.Activity {
         }
         DriveMap mapView = this.fullMap;
         if (mapView != null) {
+            floatSpeed.setText(fresh()?fmt(DriveService.latest.kmh,0)+" km/h":"– km/h");
             fullDirections.update(DriveService.latest);
             mapView.update(DriveService.latest, DriveService.driving);
             return;
@@ -1535,8 +1568,8 @@ public final class MainActivity extends android.app.Activity {
             updateIndicator(status,!hasGps() ? DriveUi.RED : zFresh ? DriveUi.GREEN : DriveUi.AMBER,
                     hasGps() ? DriveService.status : "Standort fehlt");
             this.clock.setText(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date()));
-            this.trip.setText(DriveService.driving ? fmt(DriveService.tripMeters / 1000.0d, 1) + " km" : "Bereit");
-            this.odo.setText(this.store.calibrated() ? fmt(this.store.odo(), 1) + " km" : "Nicht kalibriert");
+            this.trip.setText(layout97.value(layout97.top,ObdClient.latest));
+            this.odo.setText(layout97.value(layout97.bottom,ObdClient.latest));
             directions.update(fix);
             this.map.update(fix, DriveService.driving);
             ObdClient.Snapshot snapshot = ObdClient.latest;
@@ -1551,6 +1584,7 @@ public final class MainActivity extends android.app.Activity {
             if (android.os.SystemClock.elapsedRealtime() - this.lastWarningCheck > 5000) {
                 this.lastWarningCheck = android.os.SystemClock.elapsedRealtime();
                 nearby(zFresh ? fix : null);
+                if(warning.length()==0)warning.setText(Garage.alert(store));
                 warning.setVisibility(warning.length()==0 ? View.GONE : View.VISIBLE);
             }
         }
@@ -1711,6 +1745,7 @@ public final class MainActivity extends android.app.Activity {
     @Override // android.app.Activity
     protected void onActivityResult(int i, int i2, android.content.Intent intent) {
         super.onActivityResult(i, i2, intent);
+        if(i>=970 && i<=973){archive.result(store,i,i2,intent);return;}
         if (i == 15 && i2 == -1 && intent != null && intent.getData() != null) {
             importOfflineMap(intent.getData());
             return;

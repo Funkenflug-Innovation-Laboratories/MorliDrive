@@ -49,6 +49,7 @@ final class RouteOverlay {
         return pen;
     }
 
+    void markers(Itinerary plan){junctions.markers(plan);}
     void sync(){
         Trip next=active;
         if(displayed==next)return;

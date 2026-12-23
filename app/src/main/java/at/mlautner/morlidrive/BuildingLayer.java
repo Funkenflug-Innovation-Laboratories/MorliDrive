@@ -66,11 +66,12 @@ final class BuildingLayer extends Layer {
     private final RoadNames names;
     private final java.util.concurrent.atomic.AtomicReference<Runnable> lookup=new java.util.concurrent.atomic.AtomicReference<>();
     BuildingLayer(MapDataStore data) { this.data=data; names=new RoadNames(data); }
-    void roads(LatLong current,LatLong next,java.util.function.Consumer<String> display){
+    void roads(LatLong current,LatLong next,double heading,java.util.function.Consumer<String> display){
         lookup.set(()->{
             try{
-                String a=names.find(current),b=names.find(next);
-                display.accept(b.isEmpty() || b.equals(a)?a:a+"  →  "+b);
+                String a=names.find(current,heading),lanes=names.laneHint,b=names.find(next);
+                String label=b.isEmpty() || b.equals(a)?a:a+"  →  "+b;
+                display.accept(lanes.isEmpty()?label:lanes+"\n"+label);
             }catch(RuntimeException unavailable){display.accept("");}
         });
         requestRedraw();
@@ -142,9 +143,9 @@ final class BuildingLayer extends Layer {
             LatLong v=w.latLongs[0][0];
             return sin*v.longitude*longitudeScale-cos*v.latitude;
         }));
-        int sun=night?0xff526b88:0xffbcb6af;
-        int shade=night?0xff243954:0xff958b82;
-        int front=night?0xff354f6d:0xffa89f95;
+        int sun=night?0xff546f92:0xffbcb6af;
+        int shade=night?0xff1a304a:0xff958b82;
+        int front=night?0xff2e4969:0xffa89f95;
         for(Way way:visible){
             double height=tilted ? Math.min(24*scale,elevation(way.tags)*slope) : 0;
             float dx=(float)(-sin*height),dy=(float)(-cos*height);
@@ -196,8 +197,8 @@ final class BuildingLayer extends Layer {
                 drawPlane(canvas,walls,front);
                 drawPlane(canvas,bright,sun);
                 drawPlane(canvas,shaded,shade);
-                edge.setColor(night?0xff8299b0:0xff9a938b);
-                drawPlane(canvas,roof,night?0xff52667e:0xffddd8d1);
+                edge.setColor(night?0xffa4bdd4:0xff9a938b);
+                drawPlane(canvas,roof,night?0xff607996:0xffddd8d1);
             }
             if(zoom>=17)label(canvas,number(way.tags),boundsRoof.centerX(),boundsRoof.centerY(),scale,angle);
         }

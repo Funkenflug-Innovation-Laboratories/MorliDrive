@@ -47,22 +47,25 @@ final class Logbook {
     void show(){
         if(!vehicle.equals(db.vehicleArg()))return;
         LinearLayout box=ui.column();
+        ui.action(box,"Jahresübersicht und Kosten",DriveUi.GREEN,()->new Garage(a,db).year(month.get(Calendar.YEAR)));
+        ui.action(box,"Export und Sicherung",DriveUi.BLUE,a::backupTools);
         LinearLayout card=ui.card(box,new SimpleDateFormat("MMMM yyyy",Locale.GERMANY).format(month.getTime()),DriveUi.BLUE);
         Calendar end=(Calendar)month.clone();end.add(Calendar.MONTH,1);
         String[] params={vehicle,""+month.getTimeInMillis(),""+end.getTimeInMillis()};
         JSONArray trips=db.query("SELECT * FROM trips WHERE vehicle_id=? AND started>=? AND started<? ORDER BY started DESC",params);
         double paid=db.sum("SELECT sum(total) FROM fuel WHERE vehicle_id=? AND time>=? AND time<?",params);
         Rate rate=new Rate(db.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",vehicle));
-        double km=0,work=0,personal=0;
+        double km=0,work=0,personal=0,commute=0;
         for(int i=0;i<trips.length();i++){
             JSONObject row=trips.optJSONObject(i);
             double distance=row.optDouble("meters")/1000;
             km+=distance;
             if("Dienst".equals(row.optString("purpose")))work+=distance;
+            if("Arbeitsweg".equals(row.optString("purpose")))commute+=distance;
             if("Privat".equals(row.optString("purpose")))personal+=distance;
         }
         ui.add(card,ui.title(fmt("%.1f km · %d Fahrten",km,trips.length()),20,DriveUi.TEXT));
-        ui.add(card,ui.text(fmt("Privat %.1f km · Dienst %.1f km\nOffen %.1f km · Getankt für %.2f €",personal,work,Math.max(0,km-personal-work),paid),14,DriveUi.MUTED));
+        ui.add(card,ui.text(fmt("Privat %.1f km · Dienst %.1f km\nArbeitsweg %.1f km · Offen %.1f km\nGetankt für %.2f €",personal,work,commute,Math.max(0,km-personal-work-commute),paid),14,DriveUi.MUTED));
         ui.add(card,ui.text("Schätzung aus Volltankungen\n"+rate.estimate(km),14,DriveUi.GREEN));
         LinearLayout buttons=ui.row();
         ui.add(card,buttons);
@@ -79,12 +82,15 @@ final class Logbook {
             String title=stamp.format(new Date(t.optLong("started")))+fmt(" · %.1f km",len);
             String id=t.optString("id");
             LinearLayout row=ui.card(box,title,DriveUi.TEXT);
+            if(!t.optString("note","").isEmpty())ui.add(row,ui.text(t.optString("note"),14,DriveUi.TEXT));
             ui.add(row,ui.text(rate.estimate(len),14,DriveUi.MUTED));
             ui.action(row,(purpose.isEmpty()?"Offen":purpose)+" · Fahrt ansehen",DriveUi.VIOLET,()->{
                 if(!a.settingsAllowed())return;
-                String[] choices={"Strecke auf Karte","Privat","Dienst","Zuordnung entfernen"};
+                String[] choices={"Strecke auf Karte","Privat","Dienst","Zuordnung entfernen","Notiz bearbeiten","Mit nächster Fahrt verbinden"};
                 new DriveDialog(a).setTitle(title).setItems(choices,(d,k)->{
                     if(k==0){map(id);return;}
+                    if(k==4){new Garage(a,db).note(t,this::show);return;}
+                    if(k==5){new Garage(a,db).merge(t,this::show);return;}
                     db.getWritableDatabase().execSQL("UPDATE trips SET purpose=? WHERE id=? AND vehicle_id=?",new Object[]{k==3?"":choices[k],id,vehicle});
                     show();
                 }).show();

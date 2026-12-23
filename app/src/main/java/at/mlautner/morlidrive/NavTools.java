@@ -50,7 +50,7 @@ final class NavTools {
         }catch(RuntimeException invalid){return null;}
     }
     static void clear(Context c){
-        prefs(c).edit().remove("destination").remove("saved").remove("short").apply();
+        prefs(c).edit().remove("destination").remove("stages").remove("saved").remove("short").apply();
         if(tts!=null)tts.stop();
     }
 

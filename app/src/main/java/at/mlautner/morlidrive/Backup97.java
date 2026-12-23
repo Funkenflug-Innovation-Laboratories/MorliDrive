@@ -1,0 +1,87 @@
+package at.mlautner.morlidrive;
+import android.content.ContentValues;
+import android.database.*;
+import android.database.sqlite.SQLiteDatabase;
+import java.io.*;
+import java.util.*;
+import java.util.zip.*;
+import java.security.SecureRandom;
+import javax.crypto.*;
+import javax.crypto.spec.*;
+
+final class Backup97 {
+    static final String[] TABLES={"vehicles","trips","points","fuel","expenses","reminders","marks"};
+    static final int MAGIC=0x4d443037,MAX=32*1024*1024;
+    private static Cipher cipher(char[] password,byte[] salt,byte[] iv,int mode)throws Exception{
+        PBEKeySpec spec=new PBEKeySpec(password,salt,600000,256);
+        try{
+            byte[] key=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(mode,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
+            Arrays.fill(key,(byte)0);
+            return c;
+        }finally{spec.clearPassword();}
+    }
+    static void save(Store store,OutputStream out,char[] pw)throws Exception{
+        byte[] salt=new byte[16],iv=new byte[12];
+        SecureRandom rng=new SecureRandom();rng.nextBytes(salt);rng.nextBytes(iv);
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        SQLiteDatabase db=store.getWritableDatabase();
+        db.beginTransactionNonExclusive();
+        try(DataOutputStream rows=new DataOutputStream(new GZIPOutputStream(data))){
+            for(String table:TABLES)try(Cursor cur=db.rawQuery("SELECT * FROM "+table,null)){
+                String[] columns=cur.getColumnNames();
+                rows.writeUTF(table);rows.writeInt(columns.length);
+                for(String s:columns)rows.writeUTF(s);
+                while(cur.moveToNext()){
+                    if(data.size()>MAX)throw new IOException("size");
+                    rows.writeBoolean(true);
+                    for(int i=0;i<columns.length;i++){
+                        rows.writeBoolean(!cur.isNull(i));
+                        if(!cur.isNull(i))rows.writeUTF(cur.getString(i));
+                    }
+                }
+                rows.writeBoolean(false);
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+        if(data.size()>MAX)throw new IOException("size");
+        byte[] sealed=cipher(pw,salt,iv,Cipher.ENCRYPT_MODE).doFinal(data.toByteArray());
+        DataOutputStream dest=new DataOutputStream(out);
+        dest.writeInt(MAGIC);dest.write(salt);dest.write(iv);dest.writeInt(sealed.length);dest.write(sealed);dest.flush();
+    }
+    static void restore(Store store,InputStream input,char[] pw)throws Exception{
+        DataInputStream src=new DataInputStream(input);
+        if(src.readInt()!=MAGIC)throw new IOException();
+        byte[] salt=new byte[16],iv=new byte[12];src.readFully(salt);src.readFully(iv);
+        int n=src.readInt();if(n<16||n>MAX+16)throw new IOException();
+        byte[] bytes=new byte[n];src.readFully(bytes);
+        if(src.read()!=-1)throw new IOException();
+        byte[] clear=cipher(pw,salt,iv,Cipher.DECRYPT_MODE).doFinal(bytes);
+        if(DriveService.running || DawarichSettings.SYNCING.get())throw new IOException();
+        SQLiteDatabase db=store.getWritableDatabase();
+        db.beginTransaction();
+        try(DataInputStream rows=new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(clear)))){
+            for(String table:TABLES){
+                if(!rows.readUTF().equals(table))throw new IOException();
+                try(Cursor cur=db.rawQuery("SELECT * FROM "+table+" LIMIT 0",null)){
+                    String[] keys=cur.getColumnNames();
+                    if(keys.length!=rows.readInt())throw new IOException();
+                    for(String key:keys)if(!key.equals(rows.readUTF()))throw new IOException();
+                    db.delete(table,null,null);
+                    while(rows.readBoolean()){
+                        ContentValues vals=new ContentValues();
+                        for(String key:keys)if(rows.readBoolean())vals.put(key,rows.readUTF());else vals.putNull(key);
+                        db.insertOrThrow(table,null,vals);
+                    }
+                }
+            }
+            if(rows.read()!=-1 || store.sum("SELECT count(*) FROM vehicles")==0 || DriveService.running)throw new IOException();
+            db.execSQL("DELETE FROM config WHERE k GLOB 'fuel_tag_*' OR k GLOB 'commute_*' OR k GLOB 'cockpit_*' OR k='auto_sync_server'");
+            db.execSQL("UPDATE vehicles SET obd_mac=''");
+            db.execSQL("UPDATE trips SET ended=coalesce(ended,(select max(time) from points where trip=trips.id),started)");
+            store.selectVehicle((long)store.sum("SELECT min(id) FROM vehicles"));
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();Arrays.fill(clear,(byte)0);}
+    }
+}

@@ -7,6 +7,18 @@ final class LocalRoute {
     final double[] lat, lon, meters, times;
     final int[] limits;
     final boolean shortMode;
+    List<double[]> via=Collections.emptyList(),avoid=Collections.emptyList();
+    int[] viaIndices=new int[0];
+    int passed;
+    List<double[]> remaining(){return new ArrayList<>(via.subList(passed,via.size()));}
+    boolean visit(double lat,double lon){
+        if(passed<via.size()){
+            double[] p=via.get(passed);
+            int i=viaIndices[passed];
+            if(distance(lat,lon,p[0],p[1])<35 || distance(lat,lon,this.lat[i],this.lon[i])<30){passed++;return true;}
+        }
+        return false;
+    }
     final TreeMap<Integer,String> turns;
     final float seconds;
     static String cell(double lat,double lon){
@@ -22,6 +34,9 @@ final class LocalRoute {
         return route(dir,a,b,c,d,false);
     }
     static synchronized LocalRoute route(File dir,double a,double b,double c,double d,boolean shortMode) throws IOException {
+        return route(dir,a,b,c,d,shortMode,Collections.emptyList(),Collections.emptyList());
+    }
+    static synchronized LocalRoute route(File dir,double a,double b,double c,double d,boolean shortMode,List<double[]> stops,List<double[]> blocks)throws IOException{
         for(String file:new String[]{cell(a,b),cell(c,d)})
             if(!new File(dir,file).isFile()) throw new IOException("Straßennetz fehlt · "+file);
         RoutingContext ctx=new RoutingContext();
@@ -31,12 +46,41 @@ final class LocalRoute {
         ctx.keyValues.put("distance_bias",shortMode?"12":"0");
         ctx.turnInstructionMode=3;
         ctx.memoryclass=Math.max(32,Math.min(128,(int)(Runtime.getRuntime().maxMemory()/2097152)));
-        RoutingEngine e=new RoutingEngine(null,null,dir,new ArrayList<>(Arrays.asList(point("from",a,b),point("to",c,d))),ctx);
+        List<OsmNodeNamed> waypoints=new ArrayList<>();
+        waypoints.add(point("from",a,b));
+        for(double[] via:stops)waypoints.add(point("via"+waypoints.size(),via[0],via[1]));
+        waypoints.add(point("to",c,d));
+        if(!blocks.isEmpty()){
+            ctx.nogopoints=new ArrayList<>();
+            for(double[] p:blocks){
+                for(OsmNodeNamed node:waypoints)
+                    if(distance(node.ilat/1e6-90,node.ilon/1e6-180,p[0],p[1])<85)
+                        throw new IOException("Sperre zu nah an Start oder Ziel");
+                OsmNodeNamed block=point("nogo80",p[0],p[1]);
+                block.isNogo=true;block.radius=80;block.nogoWeight=Double.NaN;
+                ctx.nogopoints.add(block);
+            }
+            RoutingContext.prepareNogoPoints(ctx.nogopoints);
+        }
+        RoutingEngine e=new RoutingEngine(null,null,dir,waypoints,ctx);
         e.quite=true;
         e.doRun(60000);
         OsmTrack t=e.getFoundTrack();
         if(e.getErrorMessage()!=null || t==null || t.nodes.size()<2) throw new IOException(e.getErrorMessage()==null?"Keine Route gefunden":e.getErrorMessage());
-        return new LocalRoute(t,shortMode);
+        LocalRoute r=new LocalRoute(t,shortMode);
+        r.via=new ArrayList<>(stops);r.avoid=new ArrayList<>(blocks);
+        r.viaIndices=new int[stops.size()];
+        int start=0;
+        for(int i=0;i<stops.size();i++){
+            double[] stop=stops.get(i);
+            double best=Double.MAX_VALUE;
+            for(int j=start;j<r.lat.length;j++){
+                double gap=distance(stop[0],stop[1],r.lat[j],r.lon[j]);
+                if(gap<best){best=gap;r.viaIndices[i]=j;}
+            }
+            start=r.viaIndices[i];
+        }
+        return r;
     }
     LocalRoute(OsmTrack t,boolean shortMode){
         this.shortMode=shortMode;

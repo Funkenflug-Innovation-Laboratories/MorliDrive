@@ -3,7 +3,7 @@ package at.mlautner.morlidrive;
 /* JADX INFO: loaded from: classes.dex */
 final class Store extends android.database.sqlite.SQLiteOpenHelper {
     Store(android.content.Context context) {
-        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 3);
+        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 4);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -15,6 +15,7 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         sQLiteDatabase.execSQL("CREATE TABLE config(k TEXT PRIMARY KEY, v TEXT)");
         upgradeProfilesAndMarks(sQLiteDatabase);
         addPurpose(sQLiteDatabase);
+        garage(sQLiteDatabase);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -23,6 +24,13 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
             upgradeProfilesAndMarks(sQLiteDatabase);
         }
         if(i<3)addPurpose(sQLiteDatabase);
+        if(i<4 && i2>=4)garage(sQLiteDatabase);
+    }
+
+    private void garage(android.database.sqlite.SQLiteDatabase db){
+        db.execSQL("ALTER TABLE trips ADD COLUMN note TEXT DEFAULT ''");
+        db.execSQL("CREATE TABLE expenses(id INTEGER PRIMARY KEY, vehicle_id INTEGER NOT NULL,time INTEGER,kind TEXT,cents INTEGER,note TEXT)");
+        db.execSQL("CREATE TABLE reminders(id INTEGER PRIMARY KEY, vehicle_id INTEGER NOT NULL,kind TEXT,due INTEGER,km REAL)");
     }
 
     private void addPurpose(android.database.sqlite.SQLiteDatabase db){
@@ -362,8 +370,8 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
     synchronized org.json.JSONObject export() throws org.json.JSONException {
         org.json.JSONObject jSONObject;
         jSONObject = new org.json.JSONObject();
-        String[] strArr = {"trips", "points", "fuel", "marks"};
-        for (int i = 0; i < 4; i++) {
+        String[] strArr = {"trips", "points", "fuel", "marks", "expenses", "reminders"};
+        for (int i = 0; i < strArr.length; i++) {
             String str = strArr[i];
             jSONObject.put(str, query("SELECT * FROM " + str + " ORDER BY id", new String[0]));
         }
