@@ -123,7 +123,8 @@ final class VehicleDashboard {
     private boolean all;
     private java.util.Set<Integer> displayed;
     private android.widget.ScrollView scroll;
-    private android.widget.Button overview, sensors, customize;
+    private android.widget.Button overview, sensors, customize, profile;
+    private long profileId;
     private final java.util.Map<Integer,LiveData> history = new java.util.HashMap<>();
 
     android.view.View create(boolean showAll) {
@@ -135,9 +136,13 @@ final class VehicleDashboard {
         android.widget.LinearLayout bar=box(false);
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
         bar.addView(btn("‹ Cockpit",back));
-        android.widget.TextView heading=text("Fahrzeug",18,TEXT);
-        heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        bar.addView(heading,new android.widget.LinearLayout.LayoutParams(0,-2,1));
+        profile=btn("",activity::vehiclePicker);
+        profile.setSingleLine(true);
+        profile.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        android.widget.LinearLayout.LayoutParams slot=new android.widget.LinearLayout.LayoutParams(0,dp(48),1);
+        slot.setMargins(dp(5),0,dp(5),0);
+        bar.addView(profile,slot);
+        showProfile();
         customize=btn("Anpassen",()->{ if(canEdit()){mode(false);edit();} });
         bar.addView(customize);
         root.addView(bar,new android.widget.LinearLayout.LayoutParams(-1,dp(54)));
@@ -428,8 +433,22 @@ final class VehicleDashboard {
         edit();
     }
 
+    private void showProfile(){
+        profileId=store.activeVehicle();
+        String caption=activity.vehicleCaption();
+        profile.setText("▾  "+caption);
+        profile.setContentDescription("Fahrzeug wechseln · "+caption);
+    }
+
     void update() {
         if(status==null)return;
+        if(profileId!=store.activeVehicle()){
+            history.clear();
+            showProfile();
+            rebuild();
+            return;
+        }
+        profile.setEnabled(!DriveService.driving);
         customize.setVisibility(editable()?android.view.View.VISIBLE:android.view.View.INVISIBLE);
         if(all && displayed!=ObdClient.supported){rebuild();return;}
         long now=android.os.SystemClock.elapsedRealtime();

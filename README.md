@@ -1,5 +1,11 @@
 # Morli Drive 0.9.10 Lab
 
+### Fahrzeug wechseln
+
+Unter **Fahrzeug** oben auf den Fahrzeugnamen mit Pfeil tippen. Vorhandenes Fahrzeug auswählen oder ein neues Profil anlegen. Beim Wechsel zwischen vorhandenen Profilen bleibt der zuletzt geöffnete Reiter aktiv. Während einer laufenden Fahrt ist der Wechsel gesperrt.
+
+Die App speichert OBD-Werte in der lokalen Datenbank `drive.db` in der Tabelle `samples`. Die Verknüpfung führt vom GPS-Punkt zur Fahrt und von dort zum Fahrzeug. Die optionale Dawarich-Synchronisierung überträgt für alle Fahrzeuge auch private GPS-Punkte mit Zeit, Genauigkeit, Geschwindigkeit und fahrzeugspezifischer Tracker-ID. Sie überträgt keine OBD-Messreihen.
+
 ### GPX-Touren
 
 Im Stand **Navigation → Ziel → GPX-Tour importieren** auswählen. Eine GPX-Datei mit Routen (rte) oder Tracks (trk) öffnen. Bei mehreren Routen oder Tracksegmenten eine Etappe auswählen, anschließend die Fahrtrichtung. Für die Berechnung sind ein aktueller GPS-Standort und die lokalen Routingdaten der Region erforderlich.

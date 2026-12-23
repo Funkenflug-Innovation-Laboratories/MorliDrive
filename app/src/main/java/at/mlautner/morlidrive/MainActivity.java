@@ -911,7 +911,7 @@ public final class MainActivity extends android.app.Activity {
         requestLocation();
     }
 
-    private String vehicleCaption() {
+    String vehicleCaption() {
         org.json.JSONObject jSONObjectVehicle = this.store.vehicle();
         String strOptString = jSONObjectVehicle.optString("name");
         String strOptString2 = jSONObjectVehicle.optString("plate");
@@ -974,6 +974,9 @@ public final class MainActivity extends android.app.Activity {
     /* JADX INFO: Access modifiers changed from: private */
     public void vehiclePicker() {
         if (profileSwitchAllowed()) {
+            boolean dashboard=vehicleOpen;
+            boolean sensors=dashboard && vehicle.showingSensors();
+            Runnable back=dashboard?(sensors?this::openSensors:this::openVehicle):this::openDrive;
             android.widget.LinearLayout linearLayoutColumn = this.ui.column();
             android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeug wechseln", BLUE);
             org.json.JSONArray jSONArrayVehicles = this.store.vehicles();
@@ -996,7 +999,7 @@ public final class MainActivity extends android.app.Activity {
                 driveUi.action(linearLayoutCard, sb2.append(str).append(string).toString(), BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda33
                     @Override // Runnable
                     public final void run() {
-                        m52lambda$vehiclePicker$21$atmlautnermorlidriveMainActivity(jOptLong);
+                        selectProfile(jOptLong,back);
                     }
                 });
             }
@@ -1006,13 +1009,17 @@ public final class MainActivity extends android.app.Activity {
                     addVehicle();
                 }
             });
-            show(MainActivity.Area.DRIVE, page("Fahrzeuge", BLUE, linearLayoutColumn, new MainActivity$$ExternalSyntheticLambda21(this)), new MainActivity$$ExternalSyntheticLambda21(this));
+            show(MainActivity.Area.DRIVE, page("Fahrzeuge", BLUE, linearLayoutColumn, back), back);
         }
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     /* JADX INFO: renamed from: switchVehicle, reason: merged with bridge method [inline-methods] */
     public void m52lambda$vehiclePicker$21$atmlautnermorlidriveMainActivity(long j) {
+        selectProfile(j,this::openDrive);
+    }
+
+    private void selectProfile(long j,Runnable done) {
         if (profileSwitchAllowed()) {
             if (this.store.activeVehicle() != j) {
                 this.store.selectVehicle(j);
@@ -1021,7 +1028,7 @@ public final class MainActivity extends android.app.Activity {
                     startGPS();
                 }
             }
-            openDrive();
+            done.run();
         }
     }
 

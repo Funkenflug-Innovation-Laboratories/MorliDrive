@@ -84,7 +84,7 @@ final class Telemetry {
         LinearLayout box=ui.column();
         android.app.AlertDialog dialog=new DriveDialog(a).setTitle("Sensoren und Fahrzeug").setView(ui.scroll(box)).setNegativeButton("Zurück",null).create();
         CheckBox record=check(a,box,"OBD-Werte mit GPS-Punkten speichern",enabled(db));
-        ui.add(box,ui.text("Lokale Wiedergabe mit Drehzahl, Kühlmittel, Bordspannung, Tank, Kraftstoffrate und Tempo. Keine OBD-Werte an Dawarich.",14,DriveUi.MUTED));
+        ui.add(box,ui.text("OBD-Werte bleiben auf diesem Handy und in der verschlüsselten Sicherung. Pro Fahrzeug im Fahrtenbuch auswerten oder als CSV speichern. Dawarich erhält keine OBD-Werte.",14,DriveUi.MUTED));
         long t=number(db,"temp_"+v,0),b=number(db,"volt_"+v,0);
         EditText high=ui.field(box,"Kühlmittel ab °C","Leer = aus",t==0?"":""+t,2);
         EditText low=ui.field(box,"Bordnetz unter V","Leer = aus",b==0?"":""+b/10d,8194);

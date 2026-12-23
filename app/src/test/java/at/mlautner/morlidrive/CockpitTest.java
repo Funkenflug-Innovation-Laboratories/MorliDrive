@@ -20,6 +20,45 @@ public class CockpitTest {
     @Test @Config(qualifiers="w800dp-h360dp-land-mdpi")
     public void landscape() throws Exception { preview(800,360); }
 
+    private static View find(View view,String match){
+        if(view instanceof TextView && ((TextView)view).getText().toString().contains(match))return view;
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                View found=find(group.getChildAt(i),match);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+
+    @Test public void switchFromSensors() throws Exception {
+        try(Store db=new Store(RuntimeEnvironment.getApplication())){
+            db.set("intro_seen","true");
+            db.set("offline_only","true");
+            db.saveVehicleProfile("Auto","AA");
+            long bike=db.addVehicle("Motorrad","BB");
+            try(org.robolectric.android.controller.ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).create().start()){
+                MainActivity a=controller.get();
+                java.lang.reflect.Method open=MainActivity.class.getDeclaredMethod("openSensors");
+                open.setAccessible(true);
+                open.invoke(a);
+                View root=a.findViewById(android.R.id.content);
+                View selector=find(root,"▾  Auto");
+                Assert.assertNotNull(selector);
+                DriveService.driving=true;
+                selector.performClick();
+                Assert.assertNull(find(root,"Motorrad"));
+                DriveService.driving=false;
+                selector.performClick();
+                find(root,"Motorrad").performClick();
+                Assert.assertEquals(bike,db.activeVehicle());
+                Assert.assertNotNull(find(root,"▾  Motorrad"));
+                Assert.assertTrue(find(root,"Live-Sensoren").isSelected());
+            }finally{DriveService.driving=false;}
+        }
+    }
+
     private void preview(int w,int h) throws Exception {
         Context c=RuntimeEnvironment.getApplication();
         try(Store db=new Store(c)){
