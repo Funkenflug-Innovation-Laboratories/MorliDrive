@@ -31,6 +31,25 @@ public class TourTest {
             assertEquals(-1,db.resumeRecent(new TripEngine(),12000,12000));
         }
     }
+    @Test public void interruptedZoomRecoversWithoutMovingMap(){
+        org.mapsforge.map.model.MapViewPosition pos=new org.mapsforge.map.model.MapViewPosition(new org.mapsforge.map.model.DisplayModel());
+        try{
+            MapScene.ZoomGuard guard=new MapScene.ZoomGuard();
+            pos.setZoomLevel((byte)15,false);
+            pos.setCenter(new org.mapsforge.core.model.LatLong(47,15));
+            pos.setScaleFactor(65536);
+            assertTrue(pos.animationInProgress());
+            assertFalse(guard.check(pos,true,0));
+            assertFalse(guard.check(pos,true,2000));
+            assertFalse(guard.check(pos,false,2500));
+            assertFalse(guard.check(pos,false,3000));
+            assertTrue(guard.check(pos,false,3500));
+            assertFalse(pos.animationInProgress());
+            assertEquals(15,pos.getZoomLevel());
+            assertEquals(47,pos.getCenter().latitude,0);
+            assertFalse(guard.check(pos,false,5500));
+        }finally{pos.destroy();}
+    }
     @Test public void biggerMapBuffer(){
         assertTrue(MapScene.cacheCapacity(1080,2250,512,512L<<20)>64);
         assertTrue(MapScene.cacheCapacity(1080,2400,672,256L<<20)>48);

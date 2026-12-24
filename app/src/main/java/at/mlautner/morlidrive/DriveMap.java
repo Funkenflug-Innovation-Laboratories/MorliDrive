@@ -36,7 +36,7 @@ final class DriveMap extends FrameLayout {
         revision = OfflineBasemap.revision(packs);
         if (!revision.isEmpty()) {
             vector = OfflineBasemap.create(activity);
-            vector.setZoomLevel((byte)13);
+            vector.getModel().mapViewPosition.setZoomLevel((byte)13,false);
             if (OfflineBasemap.load(vector,packs,
                     file -> android.util.Log.w("MorliDrive","Karte unlesbar: "+file.getName())) == 0) {
                 vector.destroyAll();
@@ -122,7 +122,7 @@ final class DriveMap extends FrameLayout {
         if (raster!=null) { raster.focus(lat,lon); return; }
         setFollow(false);
         vector.setCenter(new LatLong(lat,lon));
-        if (!userZoom) vector.setZoomLevel((byte)16);
+        if (!userZoom) vector.getModel().mapViewPosition.setZoomLevel((byte)16,false);
     }
 
     void followGps() {
@@ -150,9 +150,10 @@ final class DriveMap extends FrameLayout {
             points.clear();trail.clear();
         }
         scene.locate(follow,here);
-        if (follow) {
-            if (last==null && !userZoom) vector.setZoomLevel((byte)16);
-        }
+        // Only one writer for the initial zoom. Mapsforge's asynchronous animator
+        // can otherwise overwrite the scale selected by the first GPS fix.
+        if (follow && last==null && !userZoom && !NavTools.prefs(getContext()).getBoolean("zoom",true))
+            vector.getModel().mapViewPosition.setZoomLevel((byte)16,false);
         scene.move(fix,follow,here);
         last=fix;
         if(driving && !follow)trail.requestRedraw();

@@ -164,7 +164,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
         if(!follow || touching || selecting || !isAttachedToWindow())return;
         int turn=g!=null && g.gap<=65?g.meters:-1;
-        if(now>=manualUntil && options.getBoolean("zoom",true) && (first || now-zoomAt>=3500)){
+        if(now>=manualUntil && !map.getModel().mapViewPosition.animationInProgress() && options.getBoolean("zoom",true) && (first || now-zoomAt>=3500)){
             int level=stableZoom(map.getModel().mapViewPosition.getZoomLevel(),fix.kmh,turn);
             if(level!=map.getModel().mapViewPosition.getZoomLevel()){
                 stopPan();
@@ -331,14 +331,45 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         removeCallbacks(switchLight);
     }
 
+    // LayerManager skips frameFinished while scale and zoom disagree. Allow
+    // normal pinch/zoom transitions, then repair a stranded scale in place.
+    static final class ZoomGuard {
+        private long since=-1;
+        private byte level;
+        private double scale;
+        boolean check(org.mapsforge.map.model.MapViewPosition position,boolean interacting,long now){
+            if(interacting || !position.animationInProgress()){since=-1;return false;}
+            byte z=position.getZoomLevel();
+            double s=position.getScaleFactor();
+            if(since<0 || z!=level || s!=scale){
+                since=now;level=z;scale=s;return false;
+            }
+            if(now-since<1000)return false;
+            position.setZoomLevel(z,false);
+            since=-1;
+            return true;
+        }
+    }
+    private final ZoomGuard zoomGuard=new ZoomGuard();
+    private final Runnable checkZoom=new Runnable(){
+        public void run(){
+            if(!isAttachedToWindow())return;
+            if(zoomGuard.check(map.getModel().mapViewPosition,touching || !isShown(),android.os.SystemClock.uptimeMillis()))
+                map.getLayerManager().redrawLayers();
+            postDelayed(this,500);
+        }
+    };
+
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        postDelayed(checkZoom,500);
         getViewTreeObserver().addOnPreDrawListener(placeArrow);
         prefs.registerOnSharedPreferenceChangeListener(changed);
         configure();
     }
 
     @Override protected void onDetachedFromWindow() {
+        removeCallbacks(checkZoom);
         map.animate().cancel();map.setAlpha(1f);
         stopPan();
         if(spin!=null)spin.cancel();

@@ -136,7 +136,7 @@ public final class NavigationActivity extends Activity {
             scene.gesture(e,follow,()->{if(!picking && !busy && (destination==null || route!=null))recenter();});
             return false;
         });
-        map.setCenter(new LatLong(47.07,15.43));map.setZoomLevel((byte)13);
+        map.setCenter(new LatLong(47.07,15.43));map.getModel().mapViewPosition.setZoomLevel((byte)13,false);
         int count=OfflineBasemap.load(map,packs,
                 f->banner.setText("Karte unlesbar · "+f.getName()));
         if(count>0){
@@ -562,7 +562,7 @@ public final class NavigationActivity extends Activity {
         if(f!=null){
             scene.locate(true,new LatLong(f.lat,f.lon));
             map.setCenter(new LatLong(f.lat,f.lon));
-            if(map.getModel().mapViewPosition.getZoomLevel()<14)map.setZoomLevel((byte)16);
+            if(map.getModel().mapViewPosition.getZoomLevel()<14)map.getModel().mapViewPosition.setZoomLevel((byte)16,false);
             return;
         }
         if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -774,7 +774,7 @@ public final class NavigationActivity extends Activity {
         endOverview();route=result;plan=new Itinerary(result);plan.save(this);busy=false;off=0;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
         RouteOverlay.active=new RouteOverlay.Trip(result,dest);
         overlay.sync();
-        map.setZoomLevel((byte)16);
+        map.getModel().mapViewPosition.setZoomLevel((byte)16,false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         update();
     }
@@ -811,7 +811,7 @@ public final class NavigationActivity extends Activity {
         scene.locate(follow,here);
         if(follow){
             if(lastFix==0)map.setCenter(here);
-            if(lastFix==0 && map.getModel().mapViewPosition.getZoomLevel()<14)map.setZoomLevel((byte)16);
+            if(lastFix==0 && map.getModel().mapViewPosition.getZoomLevel()<14)map.getModel().mapViewPosition.setZoomLevel((byte)16,false);
         }
         if(route!=null && !busy && Itinerary.visit(this,route,f)){plan=new Itinerary(route);overlay.markers(plan);}
         scene.move(f,follow,here);
