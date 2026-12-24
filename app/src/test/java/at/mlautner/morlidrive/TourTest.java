@@ -12,6 +12,31 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=33)
 public class TourTest {
+    @Test public void resumeAfterUpdateWithoutInventingDistance(){
+        try(Store db=new Store(RuntimeEnvironment.getApplication())){
+            long id=db.startBuffered(Collections.singletonList(new TripEngine.Fix(1000,1000,47,15,45,5)),1234);
+            TripEngine e=new TripEngine();
+            assertEquals(id,db.resumeRecent(e,12000,12000));
+            assertTrue(e.active);
+            e.accept(new TripEngine.Fix(13000,13000,47.02,15,45,5));
+            assertEquals(1234,e.distanceM,0);
+            assertEquals(-1,db.resumeRecent(new TripEngine(),120000,120000));
+            assertEquals(0,db.sum("SELECT COUNT(*) FROM trips WHERE ended IS NULL"),0);
+        }
+    }
+    @Test public void neverResumeAnotherVehicle(){
+        try(Store db=new Store(RuntimeEnvironment.getApplication())){
+            db.startBuffered(Collections.singletonList(new TripEngine.Fix(1000,1000,47,15,45,5)),1234);
+            db.selectVehicle(db.addVehicle("Zwei","TEST"));
+            assertEquals(-1,db.resumeRecent(new TripEngine(),12000,12000));
+        }
+    }
+    @Test public void biggerMapBuffer(){
+        assertTrue(MapScene.cacheCapacity(1080,2250,512,512L<<20)>64);
+        assertTrue(MapScene.cacheCapacity(1080,2400,672,256L<<20)>48);
+        assertEquals(2,MapScene.arc(359,1),.01);
+        assertEquals(-2,MapScene.arc(1,359),.01);
+    }
     private List<GpxTour> parse(String xml)throws Exception{
         return GpxTour.parse(new ByteArrayInputStream(xml.getBytes("UTF-8")));
     }

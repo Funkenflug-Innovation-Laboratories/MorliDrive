@@ -10,6 +10,7 @@ final class VehicleArrow extends View {
     private final Path path=new Path();
     private final float[] x=new float[10],y=new float[10];
     private boolean tilted;
+    private final int tint;
     int angle=38;
     private float heading,cos=1,sin;
     void course(float degrees){
@@ -22,6 +23,7 @@ final class VehicleArrow extends View {
 
     VehicleArrow(Context context) {
         super(context);
+        tint=Palette.color(context,"arrow",0);
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStrokeCap(Paint.Cap.ROUND);
     }
@@ -40,6 +42,10 @@ final class VehicleArrow extends View {
     }
 
     private void face(int color,int... corners){
+        if(tint!=0){
+            float shade=(Color.red(color)+Color.green(color))/440f;
+            color=Color.rgb(Math.round(Color.red(tint)*shade),Math.round(Color.green(tint)*shade),Math.round(Color.blue(tint)*shade));
+        }
         path.rewind();
         path.moveTo(x[corners[0]],y[corners[0]]);
         for(int i=1;i<corners.length;i++)path.lineTo(x[corners[i]],y[corners[i]]);

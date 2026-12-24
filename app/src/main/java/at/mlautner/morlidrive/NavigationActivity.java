@@ -726,8 +726,8 @@ public final class NavigationActivity extends Activity {
             }
         });
         banner.setVisibility(View.GONE);
-        routeCard(first,RouteChoice.GOLD,0);
-        if(shown.second!=null)routeCard(second,RouteChoice.MINT,1);
+        routeCard(first,Palette.color(this,"route",RouteChoice.GOLD),0);
+        if(shown.second!=null)routeCard(second,Palette.color(this,"alternate",RouteChoice.MINT),1);
         DriveUi ui=new DriveUi(this);
         choices.addView(ui.button("Zurück",DriveUi.TEXT,false,this::stop),ui.dp(78),ui.dp(56));
         detail.setText(shown.second!=null?Route99.compare(first,second):

@@ -17,7 +17,7 @@ final class Cockpit97 {
         AlertDialog dialog=new DriveDialog(a).setTitle("Cockpit · "+db.vehicle().optString("name")).setView(ui.scroll(box)).setNegativeButton("Zurück",null).create();
         Spinner theme=spinner(a,box,"Akzentfarbe",styles,idx(db,"theme",0));
         Spinner first=spinner(a,box,"Anzeige oben",labels,idx(db,"top",0));
-        Spinner second=spinner(a,box,"Anzeige unten",labels,idx(db,"bottom",2));
+        Spinner second=spinner(a,box,"Anzeige unten",labels,idx(db,"bottom",1));
         EditText tank=ui.field(box,"Tankvolumen in Litern","Optional",db.get(key(db,"tank"),""),8194);
         CheckBox reverse=new CheckBox(a);reverse.setText("Tacho rechts");reverse.setChecked(idx(db,"reverse",0)==1);ui.add(box,reverse);
         ui.action(box,"Speichern",DriveUi.GREEN,()->{
@@ -44,7 +44,7 @@ final class Cockpit97 {
     final double tank;
     double rate;
     Cockpit97(Store db){
-        this.db=db;top=idx(db,"top",0);bottom=idx(db,"bottom",2);
+        this.db=db;top=idx(db,"top",0);bottom=idx(db,"bottom",1);
         accent=colors[idx(db,"theme",0)];reverse=idx(db,"reverse",0)==1;
         String t=db.get(key(db,"tank"),"");tank=t.isEmpty()?0:Double.parseDouble(t);
         recalc();

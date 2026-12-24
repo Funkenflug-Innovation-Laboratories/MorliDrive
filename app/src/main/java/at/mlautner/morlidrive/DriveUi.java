@@ -55,7 +55,7 @@ final class DriveUi {
         TextView view = new TextView(context);
         view.setText(content);
         view.setTextSize(size);
-        view.setTextColor(color);
+        view.setTextColor(color==BLUE?Palette.color(context,"menu",color):color);
         return view;
     }
 
@@ -67,15 +67,16 @@ final class DriveUi {
 
     GradientDrawable panel(int color, int radius, int stroke) {
         GradientDrawable background = new GradientDrawable();
-        background.setColor(color);
+        background.setColor(color==SURFACE?Palette.color(context,"surface",color):color);
         background.setCornerRadius(dp(radius));
         if (stroke != Color.TRANSPARENT) background.setStroke(dp(1), stroke);
         return background;
     }
 
     Button button(String text, int accent, boolean selected, Runnable action) {
+        if(accent==BLUE)accent=Palette.color(context,"menu",accent);
         Button button = new Button(context);
-        int tint = selected ? 0xff263648 : SURFACE;
+        int tint = selected ? 0xff263648 : Palette.color(context,"surface",SURFACE);
         int fill = tint & 0xff000000
                 | ((Color.red(tint) * 4 + Color.red(accent)) / 5 << 16)
                 | ((Color.green(tint) * 4 + Color.green(accent)) / 5 << 8)
@@ -108,7 +109,7 @@ final class DriveUi {
         b.setIncludeFontPadding(false);
         b.setPadding(dp(3), dp(3), dp(3), dp(3));
         android.graphics.drawable.Drawable glyph = context.getDrawable(icon).mutate();
-        glyph.setTint(active ? BACKGROUND : accent);
+        glyph.setTint(active ? BACKGROUND : accent==BLUE?Palette.color(context,"menu",accent):accent);
         glyph.setBounds(0,0,dp(22),dp(22));
         b.setCompoundDrawables(null,glyph,null,null);
         b.setCompoundDrawablePadding(dp(3));

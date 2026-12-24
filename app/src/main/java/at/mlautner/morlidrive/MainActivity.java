@@ -49,7 +49,7 @@ public final class MainActivity extends android.app.Activity {
     private DriveUi ui;
     private VehicleDashboard vehicle;
     private boolean vehicleOpen;
-    private android.widget.TextView vehicleTitle;
+    private android.widget.TextView vehicleTitle, totalDistance;
     private android.widget.TextView warning;
     private MainActivity.Area area = MainActivity.Area.DRIVE;
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -205,7 +205,10 @@ public final class MainActivity extends android.app.Activity {
             this.pages.addView(view, new android.widget.FrameLayout.LayoutParams(-1, -1));
         }
         if(view!=drivePage || !driveShown){
-            view.setAlpha(.75f);view.animate().alpha(1).setDuration(150).start();
+            view.animate().cancel();
+            view.setAlpha(.65f);view.setTranslationY(dp(5));
+            view.animate().alpha(1).translationY(0).setDuration(235)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
         }
         view.requestFocus();
         this.driveShown = view == this.drivePage;
@@ -358,7 +361,14 @@ public final class MainActivity extends android.app.Activity {
         car.setTint(DriveUi.BLUE);
         vehicleTitle.setCompoundDrawablesRelativeWithIntrinsicBounds(car,null,null,null);
         vehicleTitle.setCompoundDrawablePadding(dp(7));
-        add(header,vehicleTitle,0,-1,1);
+        LinearLayout identity=ui.column();
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        identity.addView(vehicleTitle,-1,dp(26));
+        totalDistance=ui.title("",12,DriveUi.MUTED);
+        totalDistance.setSingleLine();
+        totalDistance.setOnClickListener(v->vehiclePicker());
+        identity.addView(totalDistance,-1,dp(20));
+        add(header,identity,0,-1,1);
         status = indicator(header,"GPS");
         status.setOnClickListener(v -> {
             if (!hasGps()) requestLocation();
@@ -388,15 +398,16 @@ public final class MainActivity extends android.app.Activity {
         LinearLayout metrics = ui.row();
         panel.addView(metrics,-1,portrait ? dp(122) : -1);
         layout97=new Cockpit97(store);cockpitVehicle=store.activeVehicle();
-        speed = new SpeedDial(this);speed.accent=layout97.accent;
-        add(metrics,speed,0,-1,1);
+        speed = new SpeedDial(this);speed.accent=Palette.color(this,"gps",layout97.accent);
+        speed.dual=Palette.prefs(this).getBoolean("dual",true);
+        add(metrics,speed,0,-1,speed.dual?1.45f:1);
         LinearLayout readings = ui.column();
         readings.setGravity(Gravity.CENTER_VERTICAL);
         readings.setPadding(dp(8),0,dp(8),0);
         add(metrics,readings,0,-1,1);
-        if(layout97.reverse){metrics.removeView(speed);add(metrics,speed,0,-1,1);}
-        trip=reading(readings,Cockpit97.labels[layout97.top].toUpperCase(java.util.Locale.GERMAN),layout97.accent);
-        odo=reading(readings,Cockpit97.labels[layout97.bottom].toUpperCase(java.util.Locale.GERMAN),TEXT);
+        if(layout97.reverse){metrics.removeView(speed);add(metrics,speed,0,-1,speed.dual?1.45f:1);}
+        trip=reading(readings,Cockpit97.labels[layout97.top].toUpperCase(java.util.Locale.GERMAN),Palette.color(this,"upper",layout97.accent));
+        odo=reading(readings,Cockpit97.labels[layout97.bottom].toUpperCase(java.util.Locale.GERMAN),Palette.color(this,"lower",TEXT));
         warning = label("",15,DriveUi.AMBER);
         warning.setVisibility(View.GONE);
         add(root,warning,-1,-2,0);
@@ -1121,6 +1132,7 @@ public final class MainActivity extends android.app.Activity {
         ui.action(linearLayoutCard,"Belegabgleich und Synchronisierung",DriveUi.BLUE,()->PaperJob.menu(this,store,tankBook));
         ui.action(linearLayoutCard,"Sicherung, PDF und Excel",DriveUi.VIOLET,this::backupTools);
         ui.action(linearLayoutCard,"Sensoraufzeichnung, FIN und Warnungen",DriveUi.AMBER,()->Telemetry.settings(this,store));
+        ui.action(linearLayoutCard,"Farben und Tempoanzeige",DriveUi.BLUE,()->Palette.options(this));
         ui.action(linearLayoutCard,"Cockpit gestalten",DriveUi.BLUE,()->Cockpit97.options(this,store));
         DriveUi driveUi = this.ui;
         driveUi.add(linearLayoutCard, driveUi.text(vehicleCaption(), 16, MUTED));
@@ -1595,6 +1607,8 @@ public final class MainActivity extends android.app.Activity {
             TripEngine.Fix fix = DriveService.latest;
             boolean zFresh = fresh();
             speed.setSpeed(zFresh ? fix.kmh : Double.NaN);
+            speed.compare(zFresh?fix.accuracy:Double.NaN,ObdClient.latest);
+            totalDistance.setText(store.calibrated()?"Gesamt · "+layout97.value(2,null):"Gesamt · nicht kalibriert");
             updateIndicator(status,!hasGps() ? DriveUi.RED : zFresh ? DriveUi.GREEN : DriveUi.AMBER,
                     hasGps() ? DriveService.status : "Standort fehlt");
             this.clock.setText(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date()));

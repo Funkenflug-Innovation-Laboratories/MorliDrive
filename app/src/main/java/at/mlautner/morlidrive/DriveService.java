@@ -46,13 +46,15 @@ public final class DriveService extends android.app.Service implements android.l
         super.onCreate();
         Store store = new Store(this);
         this.store = store;
-        store.recover();SyncJob.schedule(this,store);
+        trip=store.resumeRecent(engine,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime());
+        SyncJob.schedule(this,store);
         this.observedVehicle = this.store.activeVehicle();
         heading = Double.NaN;
         lastMeasurement = null;
         latest = null;
-        driving = false;
-        tripMeters = 0.0d;
+        driving = engine.active;
+        tripMeters = engine.distanceM;
+        tripStarted = driving?(long)store.sum("SELECT started FROM trips WHERE id=?",Long.toString(trip)):0;
         running = true;
         android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
         this.handler = handler;

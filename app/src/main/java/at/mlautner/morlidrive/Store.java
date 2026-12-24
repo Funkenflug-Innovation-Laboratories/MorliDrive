@@ -214,6 +214,30 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         getWritableDatabase().update("trips", contentValues, "id=? AND ended IS NULL", new String[]{"" + j});
     }
 
+    // Continue only a recent open trip on the same vehicle. Never bridge the missing GPS interval.
+    synchronized long resumeRecent(TripEngine engine,long wall,long mono) {
+        android.database.sqlite.SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            long id=-1;
+            try(android.database.Cursor c=db.rawQuery("SELECT t.id,t.meters,MAX(p.time),MAX(CASE WHEN p.kmh>=3 THEN p.time END) "+
+                    "FROM trips t JOIN points p ON t.id=p.trip WHERE t.ended IS NULL AND t.vehicle_id=? "+
+                    "GROUP BY t.id ORDER BY MAX(p.time) DESC LIMIT 1",new String[]{vehicleArg()})){
+                if(c.moveToFirst() && !c.isNull(3)){
+                    long age=wall-c.getLong(2),idle=wall-c.getLong(3);
+                    if(age>=0 && age<=90000 && idle>=0 && idle<TripEngine.STOP_MS && mono>=idle){
+                        id=c.getLong(0);
+                        engine.active=true;engine.distanceM=c.getDouble(1);
+                        engine.lastMoving=mono-idle;engine.previous=null;
+                    }
+                }
+            }
+            db.execSQL("UPDATE trips SET ended=COALESCE((SELECT MAX(time) FROM points WHERE trip=trips.id),started) WHERE ended IS NULL AND id<>?",new Object[]{id});
+            db.setTransactionSuccessful();
+            return id;
+        }finally{db.endTransaction();}
+    }
+
     synchronized void recover() {
         getWritableDatabase().execSQL("UPDATE trips SET ended=COALESCE((SELECT MAX(time) FROM points WHERE trip=trips.id),started) WHERE ended IS NULL");
     }

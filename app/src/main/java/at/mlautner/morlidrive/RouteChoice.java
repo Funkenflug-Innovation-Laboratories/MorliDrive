@@ -23,10 +23,10 @@ final class RouteChoice {
         first=new RouteOverlay.Trip(a,end);
         second=b==null || same(a,b)?null:new RouteOverlay.Trip(b,end);
         draw(first,0xff152135,second==null?9:13);
-        draw(first,GOLD,second==null?6:10);
+        draw(first,Palette.color(map.getContext(),"route",GOLD),second==null?6:10);
         if(second!=null){
             draw(second,0xff152135,7);
-            draw(second,MINT,4);
+            draw(second,Palette.color(map.getContext(),"alternate",MINT),4);
         }
         marker(first.points.get(0),0xff368eff);
         marker(end,0xffed3761);

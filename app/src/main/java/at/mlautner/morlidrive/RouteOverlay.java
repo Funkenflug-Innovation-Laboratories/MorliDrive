@@ -38,10 +38,10 @@ final class RouteOverlay {
 
     RouteOverlay(MapView map) {
         float density=map.getResources().getDisplayMetrics().density;
-        track=new Polyline(stroke(0xffe055ef,4*density),AndroidGraphicFactory.INSTANCE);
+        track=new Polyline(stroke(Palette.color(map.getContext(),"track",0xffe055ef),4*density),AndroidGraphicFactory.INSTANCE);
         map.getLayerManager().getLayers().add(track);
         edge=new Polyline(stroke(0xff351431,8*density),AndroidGraphicFactory.INSTANCE);
-        line=new Polyline(stroke(0xffff9d14,5*density),AndroidGraphicFactory.INSTANCE);
+        line=new Polyline(stroke(Palette.color(map.getContext(),"route",0xffff9d14),5*density),AndroidGraphicFactory.INSTANCE);
         Paint dot=AndroidGraphicFactory.INSTANCE.createPaint();
         dot.setColor(0xffed3761);
         flag=new FixedPixelCircle(null,8,dot,stroke(0xffffffff,2*density));

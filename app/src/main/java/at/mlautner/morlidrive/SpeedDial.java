@@ -12,8 +12,21 @@ final class SpeedDial extends View {
     private float sweep;
 
     int accent=DriveUi.BLUE;
+    boolean dual;
+    private String ecu="–",accuracy="GPS –";
+    private final int obdColor;
+    void compare(double error,ObdClient.Snapshot data){
+        double v=data==null?Double.NaN:data.get(13);
+        Long when=data==null?null:data.times.get(13);
+        long age=when==null?Long.MAX_VALUE:android.os.SystemClock.elapsedRealtime()-when;
+        ecu=Double.isFinite(v) && age>=0 && age<=3000 ? Long.toString(Math.round(v)):"–";
+        accuracy=Double.isFinite(error)?"GPS ±"+Math.round(error)+" m":"GPS –";
+        if(dual)setContentDescription(accuracy+", GPS "+value+" km/h, OBD "+ecu+" km/h");
+        invalidate();
+    }
     SpeedDial(Context context) {
         super(context);
+        obdColor=Palette.color(context,"obd",DriveUi.GREEN);
         ink.setTextAlign(Paint.Align.CENTER);
         ink.setStrokeCap(Paint.Cap.ROUND);
         setContentDescription("Geschwindigkeit unbekannt");
@@ -29,6 +42,25 @@ final class SpeedDial extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
+        if(dual){
+            float scale=Math.min(getWidth()/200f,getHeight()/108f);
+            canvas.save();
+            canvas.translate(getWidth()/2f,getHeight()/2f);
+            canvas.scale(scale,scale);
+            ink.setStyle(Paint.Style.FILL);
+            ink.setTypeface(digits);
+            ink.setTextSize(13);
+            ink.setColor(accent);canvas.drawText(accuracy,-49,-32,ink);
+            ink.setColor(obdColor);canvas.drawText("OBD",49,-32,ink);
+            ink.setTextSize(44);
+            ink.setColor(accent);canvas.drawText(value,-49,14,ink);
+            ink.setColor(obdColor);canvas.drawText(ecu,49,14,ink);
+            ink.setColor(DriveUi.MUTED);ink.setTextSize(13);
+            canvas.drawText("km/h",-49,37,ink);canvas.drawText("km/h",49,37,ink);
+            ink.setColor(DriveUi.BORDER);ink.setStrokeWidth(1);
+            canvas.drawLine(0,-38,0,38,ink);
+            canvas.restore();return;
+        }
         float scale = Math.min(getWidth()/154f, getHeight()/120f);
         canvas.save();
         canvas.translate(getWidth()/2f, getHeight()/2f + 14*scale);

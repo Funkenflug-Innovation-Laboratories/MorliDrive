@@ -83,13 +83,13 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private void panTo(LatLong from,LatLong to){
         stopPan();
         pan=android.animation.ValueAnimator.ofFloat(0,1);
-        pan.setDuration(520);
+        pan.setDuration(780);
         pan.setInterpolator(new android.view.animation.LinearInterpolator());
         pan.addUpdateListener(v->{
             if(touching || !tracking || selecting)return;
             double t=(float)v.getAnimatedValue();
             long now=android.os.SystemClock.uptimeMillis();
-            if(t<1 && now-panFrame<40)return;
+            if(t<1 && now-panFrame<16)return;
             panFrame=now;
             map.setCenter(new LatLong(from.latitude+t*(to.latitude-from.latitude),
                     from.longitude+t*(to.longitude-from.longitude)));
@@ -189,11 +189,12 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         float delta=arc(start,mapAngle),diff=arc(head,course);
         if(hasDirection && animate && (Math.abs(delta)+Math.abs(diff)>1)){
             spin=android.animation.ValueAnimator.ofFloat(0,1);
-            spin.setDuration(Math.min(580,280+(long)Math.abs(delta)*4));
+            spin.setDuration(Math.min(760,430+(long)Math.max(Math.abs(delta),Math.abs(diff))*4));
+            spin.setInterpolator(new android.view.animation.PathInterpolator(.25f,.12f,.25f,1f));
             spin.addUpdateListener(v->{
                 float t=(float)v.getAnimatedValue();
                 long now=android.os.SystemClock.uptimeMillis();
-                if(t<1 && now-spinFrame<40)return;
+                if(t<1 && now-spinFrame<16)return;
                 spinFrame=now;
                 applyDirection(start+t*delta,head+t*diff);
             });
@@ -483,8 +484,10 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
 
     static int cacheCapacity(int w,int h,int tile,long memory){
-        int side=(int)Math.ceil(Math.hypot(w,h)*1.2/tile)+2;
+        int side=(int)Math.ceil(Math.hypot(w,h)*1.35/tile)+3;
         long budget=memory/5/(4L*tile*tile);
-        return (int)Math.max(48,Math.min(192,Math.min(budget,side*side)));
+        // Large high-density tiles would otherwise never grow beyond the initial 48.
+        if(memory>=(256L<<20) && tile<=704)budget=Math.max(budget,60);
+        return (int)Math.max(48,Math.min(256,Math.min(budget,side*side)));
     }
 }
