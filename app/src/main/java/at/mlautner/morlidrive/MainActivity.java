@@ -1132,6 +1132,7 @@ public final class MainActivity extends android.app.Activity {
         ui.action(linearLayoutCard,"Belegabgleich und Synchronisierung",DriveUi.BLUE,()->PaperJob.menu(this,store,tankBook));
         ui.action(linearLayoutCard,"Sicherung, PDF und Excel",DriveUi.VIOLET,this::backupTools);
         ui.action(linearLayoutCard,"Sensoraufzeichnung, FIN und Warnungen",DriveUi.AMBER,()->Telemetry.settings(this,store));
+        ui.action(linearLayoutCard,"Kartenbewegung und Leisten",DriveUi.BLUE,()->MotionOptions.show(this));
         ui.action(linearLayoutCard,"Farben und Tempoanzeige",DriveUi.BLUE,()->Palette.options(this));
         ui.action(linearLayoutCard,"Cockpit gestalten",DriveUi.BLUE,()->Cockpit97.options(this,store));
         DriveUi driveUi = this.ui;

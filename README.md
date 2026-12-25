@@ -1,4 +1,36 @@
-# Morli Drive 0.9.10 Lab
+# Morli Drive 0.9.12 Lab
+
+### Kartenbewegung und Leisten
+
+Unter **Einstellungen → Kartenbewegung und Leisten** die Regler anpassen und auf **Übernehmen** tippen. Die Auswahl gilt für Cockpit, Vollbild und Navigation. Die Einstellungen bleiben auf dem Gerät.
+
+| Regler | Bereich | Standard |
+| --- | --- | --- |
+| Drehung | 0–1200 ms | 650 ms |
+| GPS-Nachführung | 0–1200 ms | 950 ms |
+| Leisten ausblenden nach | 0–60 s | 10 s |
+| Ein- und Ausblenden | 0–1000 ms | 350 ms |
+
+Bei 0 Sekunden bleiben die Leisten sichtbar. Bei 0 Millisekunden entfällt der jeweilige Übergang. Die Schiebebewegung beim Ausblenden lässt sich separat abschalten. Warnungen und Fahrhinweise bleiben sichtbar.
+
+- Die Drehung folgt dem kürzeren Bogen über Norden und übernimmt bei neuen Positionsmeldungen die bisherige Drehgeschwindigkeit.
+- Nach dem Verschieben bleibt das Fadenkreuz erreichbar. Antippen zentriert die Karte. Gedrückt halten wechselt zwischen Norden und Fahrtrichtung.
+- Die gespeicherten GPS-Punkte und die OBD-Abfrage sind von diesen Anzeigeoptionen unabhängig.
+
+### Dawarich
+
+Bei der Ersteinrichtung ist die automatische Übertragung vorausgewählt und kann vor dem Speichern abgeschaltet werden. Für bestehende Verbindungen bleibt die bisherige Auswahl erhalten. Ein Wechsel des Servers oder Schlüssels deaktiviert die Automatik bis zur erneuten Freigabe.
+
+Während einer erkannten Fahrt prüft die App ungefähr alle zehn Sekunden, ob ein Versand eingeplant werden muss. Die tatsächliche Übertragung hängt von Android, Netzverbindung und Server ab. Bei Fahrtende wird erneut geprüft. Ausstehende GPS-Punkte aller Fahrzeuge einschließlich Privatfahrten bleiben lokal gespeichert. OBD-Messreihen werden nicht übertragen.
+
+Für mehrere Punkte nutzt die App Pakete mit bis zu 100 Einträgen über die Dawarich-Schnittstelle für GeoJSON. Die App prüft die Zahl eindeutiger Datensatz-IDs in der Antwort. Bei fehlender Unterstützung nutzt sie die bisherige OwnTracks-Verbindung. Zeitpunkte und Fahrzeugkennung bleiben erhalten. Die manuelle Übertragung sendet bis zu 100 einzelne Punkte pro Aufruf.
+
+### Vorherige Versionen
+
+- **0.9.11.1** korrigiert die leere Karte beim Start. Ein blockierter Zoom wird nach Ende der Geste automatisch zurückgesetzt.
+- **0.9.11** ergänzt den Doppel-Tacho, die GPS-Genauigkeit, den Gesamtkilometerstand unter dem Fahrzeugnamen und die Farbauswahl. Bei einer kürzlich unterbrochenen Fahrt desselben Fahrzeugs kann die Aufzeichnung nach dem Neustart fortgesetzt werden. Fehlende Messpunkte werden nicht ergänzt.
+
+## Archiv · 0.9.10 Lab
 
 ### Fahrzeug wechseln
 

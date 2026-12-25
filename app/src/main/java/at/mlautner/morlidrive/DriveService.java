@@ -21,7 +21,7 @@ public final class DriveService extends android.app.Service implements android.l
     private TripEngine engine = new TripEngine();
     private long trip = -1;
     private final java.util.ArrayList<TripEngine.Fix> pre = new java.util.ArrayList<>();
-    private long lastValid = -1;
+    private long lastValid = -1, nextUpload;
     private final Runnable watchdog = new Runnable() { // from class: DriveService.1
         @Override // Runnable
         public void run() {
@@ -170,6 +170,10 @@ public final class DriveService extends android.app.Service implements android.l
                 }
             }
             driving = this.engine.active;
+            if(driving && fix.mono>=nextUpload){
+                nextUpload=fix.mono+10000;
+                SyncJob.schedule(this,store);
+            }
             tripMeters = this.engine.active ? this.engine.distanceM : 0.0d;
         }
     }

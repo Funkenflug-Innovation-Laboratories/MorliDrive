@@ -20,6 +20,44 @@ public class CockpitTest {
     @Test @Config(qualifiers="w800dp-h360dp-land-mdpi")
     public void landscape() throws Exception { preview(800,360); }
 
+    @Test public void followAcrossNorthAndChangeTarget(){
+        MapScene.Axis axis=new MapScene.Axis();
+        float a=359;
+        for(int i=0;i<80;i++){
+            float next=axis.step(a,1,.016f,650);
+            Assert.assertTrue(MapScene.arc(a,next)>=-.001f);
+            Assert.assertTrue(MapScene.arc(next,1)>=-.001f);
+            a=next;
+        }
+        Assert.assertEquals(0,MapScene.arc(a,1),.01);
+        a=axis.step(0,70,.05f,650);
+        Assert.assertTrue(axis.step(a,90,.016f,650)>a);
+        Assert.assertTrue(axis.step(a,-40,.016f,650)<a);
+        Assert.assertEquals(25,axis.step(a,25,.016f,0),0);
+    }
+    @Test public void controlsRespectSettingsAndDetachedMap(){
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        MapControls controls=new MapControls();
+        FrameLayout root=new FrameLayout(a);
+        a.setContentView(root);
+        CenterButton center=CenterButton.attach(root,()->{});
+        Button zoom=new Button(a);
+        root.addView(zoom);
+        android.content.SharedPreferences p=MotionOptions.prefs(a);
+        p.edit().putInt("hide",0).putInt("fade",0).apply();
+        controls.bind(center,zoom);
+        org.robolectric.shadows.ShadowLooper loop=Shadows.shadowOf(android.os.Looper.getMainLooper());
+        loop.idleFor(java.time.Duration.ofSeconds(65));
+        Assert.assertEquals(View.VISIBLE,zoom.getVisibility());
+        p.edit().putInt("hide",3).apply();
+        controls.resume();
+        loop.idleFor(java.time.Duration.ofSeconds(3));
+        Assert.assertEquals(View.GONE,zoom.getVisibility());
+        Assert.assertEquals(View.VISIBLE,center.getVisibility());
+        center.performLongClick();
+        Assert.assertTrue(MapScene.settings(a).getBoolean("northUp",false));
+        controls.pause();
+    }
     private static View find(View view,String match){
         if(view instanceof TextView && ((TextView)view).getText().toString().contains(match))return view;
         if(view instanceof ViewGroup){
@@ -101,7 +139,7 @@ public class CockpitTest {
             org.robolectric.shadows.ShadowLooper loop=Shadows.shadowOf(android.os.Looper.getMainLooper());
             loop.idleFor(java.time.Duration.ofSeconds(9));
             Assert.assertEquals(View.VISIBLE,target.getVisibility());
-            loop.idleFor(java.time.Duration.ofSeconds(1));
+            loop.idleFor(java.time.Duration.ofMillis(1550));
             Assert.assertEquals(View.GONE,target.getVisibility());
             content.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
                             View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));

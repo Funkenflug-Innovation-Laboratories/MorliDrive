@@ -53,9 +53,35 @@ public final class SyncJob extends JobService {
         if(token.isEmpty())return false;
         String tracker=db.get("tracker_device","");
         long until=android.os.SystemClock.elapsedRealtime()+240000;
+        boolean batch=true;
         while(current==params){
             JSONArray points=db.pending();
             if(points.length()==0)return false;
+            if(batch && points.length()>1){
+                if(!url.equals(db.get("auto_sync_server","")) || current!=params)return false;
+                if(android.os.SystemClock.elapsedRealtime()>until)return true;
+                boolean confirmed;
+                try{
+                    String response=HomeLabApi.request(HomeLabApi.base(url)+"/api/v1/points",token,
+                        HomeLabApi.locations(points,tracker).toString(),true);
+                    confirmed=HomeLabApi.confirms(points,response);
+                }catch(java.io.IOException e){
+                    if(!"HTTP 404".equals(e.getMessage()) && !"HTTP 405".equals(e.getMessage()))throw e;
+                    confirmed=false;
+                }
+                if(confirmed){
+                    android.database.sqlite.SQLiteDatabase sql=db.getWritableDatabase();
+                    sql.beginTransaction();
+                    try{
+                        for(int i=0;i<points.length();i++)db.synced(points.getJSONObject(i).getLong("id"));
+                        db.set("last_dawarich",Long.toString(System.currentTimeMillis()));
+                        sql.setTransactionSuccessful();
+                    }finally{sql.endTransaction();}
+                    continue;
+                }
+                // Compatibility path for servers without per-point confirmations.
+                batch=false;
+            }
             for(int i=0;i<points.length();i++){
                 if(current!=params || !url.equals(db.get("auto_sync_server","")))return false;
                 if(android.os.SystemClock.elapsedRealtime()>until)return true;

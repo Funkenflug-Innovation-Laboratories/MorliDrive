@@ -56,6 +56,23 @@ public class TourTest {
         assertEquals(2,MapScene.arc(359,1),.01);
         assertEquals(-2,MapScene.arc(1,359),.01);
     }
+    @Test public void batchUsesOriginalTimeVehicleAndMetersPerSecond()throws Exception{
+        org.json.JSONObject p=new org.json.JSONObject().put("lat",47.1).put("lon",15.2).put("time",1234000L)
+            .put("accuracy",5).put("kmh",72).put("vehicle_tracker","abcdefghijkl").put("rpm",2500);
+        org.json.JSONArray points=new org.json.JSONArray().put(p);
+        org.json.JSONObject feature=HomeLabApi.locations(points,"123456789012").getJSONArray("locations").getJSONObject(0);
+        org.json.JSONObject props=feature.getJSONObject("properties");
+        assertEquals(15.2,feature.getJSONObject("geometry").getJSONArray("coordinates").getDouble(0),0);
+        assertEquals(20,props.getDouble("speed"),0);
+        assertEquals("1970-01-01T00:20:34Z",props.getString("timestamp"));
+        assertEquals("md-123456789012-abcdefghijkl",props.getString("device_id"));
+        assertFalse(props.has("rpm"));
+        assertFalse(HomeLabApi.confirms(points,"{data:[]}"));
+        assertTrue(HomeLabApi.confirms(points,"{data:[{id:73}]}"));
+        points.put(p);
+        assertFalse(HomeLabApi.confirms(points,"{data:[{id:73}]}"));
+        assertFalse(HomeLabApi.confirms(points,"{data:[{id:73},{id:73}]}"));
+    }
     private List<GpxTour> parse(String xml)throws Exception{
         return GpxTour.parse(new ByteArrayInputStream(xml.getBytes("UTF-8")));
     }

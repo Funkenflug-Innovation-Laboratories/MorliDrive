@@ -16,6 +16,13 @@ final class CenterButton extends ImageButton {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(side, side, Gravity.BOTTOM | Gravity.END);
         lp.setMargins(0, 0, Math.round(10 * dp), Math.round(12 * dp));
         b.setOnClickListener(v -> action.run());
+        b.setOnLongClickListener(v->{
+            android.content.SharedPreferences prefs=MapScene.settings(v.getContext());
+            boolean north=!prefs.getBoolean("northUp",false);
+            prefs.edit().putBoolean("northUp",north).apply();
+            android.widget.Toast.makeText(v.getContext(),north?"Norden oben":"Fahrtrichtung oben",android.widget.Toast.LENGTH_SHORT).show();
+            return true;
+        });
         parent.addView(b, lp);
         return b;
     }
@@ -25,7 +32,7 @@ final class CenterButton extends ImageButton {
         setBackground(null);
         setElevation(6 * getResources().getDisplayMetrics().density);
         setContentDescription("Auf meine GPS-Position zentrieren");
-        setTooltipText(getContentDescription());
+        setContentDescription("GPS zentrieren · lang drücken für Kartenausrichtung");
         setTag("gps-center");
         setScaleType(ScaleType.CENTER);
     }

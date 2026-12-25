@@ -128,6 +128,36 @@ final class HomeLabApi {
         return new org.json.JSONObject().put("_type", "location").put("lat", jSONObject.getDouble("lat")).put("lon", jSONObject.getDouble("lon")).put("tst", jSONObject.getLong("time") / 1000).put("acc", Math.round(jSONObject.getDouble("accuracy"))).put("vel", Math.round(jSONObject.getDouble("kmh"))).put("tid", strTrackerId).put("topic", "owntracks/morlidrive/" + strTrackerId);
     }
 
+    static org.json.JSONObject locations(org.json.JSONArray points,String device)throws Exception{
+        org.json.JSONArray features=new org.json.JSONArray();
+        java.text.SimpleDateFormat iso=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.ROOT);
+        iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        for(int i=0;i<points.length();i++){
+            org.json.JSONObject p=points.getJSONObject(i);
+            org.json.JSONObject geometry=new org.json.JSONObject().put("type","Point")
+                .put("coordinates",new org.json.JSONArray().put(p.getDouble("lon")).put(p.getDouble("lat")));
+            org.json.JSONObject properties=new org.json.JSONObject()
+                .put("timestamp",iso.format(new java.util.Date(p.getLong("time"))))
+                .put("device_id",trackerId(device,p.getString("vehicle_tracker")))
+                .put("speed",p.getDouble("kmh")/3.6)
+                .put("horizontal_accuracy",p.getDouble("accuracy"));
+            features.put(new org.json.JSONObject().put("type","Feature").put("geometry",geometry).put("properties",properties));
+        }
+        return new org.json.JSONObject().put("locations",features);
+    }
+
+    static boolean confirms(org.json.JSONArray points,String reply)throws Exception{
+        org.json.JSONArray rows=new org.json.JSONObject(reply).optJSONArray("data");
+        if(rows==null || rows.length()!=points.length() || rows.length()==0)return false;
+        java.util.HashSet<Long> ids=new java.util.HashSet<>();
+        for(int i=0;i<rows.length();i++){
+            org.json.JSONObject row=rows.getJSONObject(i);
+            long id=row.optLong("id",0);
+            if(id<=0 || !ids.add(id))return false;
+        }
+        return true;
+    }
+
     static void sendPoint(String str, String str2, String str3, org.json.JSONObject jSONObject) throws Exception {
         String response=request(base(str) + "/api/v1/owntracks/points",str2,ownTracksPoint(str3,jSONObject).toString(),true);
         // Do not acknowledge an HTML sign-in page returned by a proxy.

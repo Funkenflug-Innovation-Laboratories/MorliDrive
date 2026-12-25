@@ -73,7 +73,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
     }
     private long manualUntil,zoomAt,lastMono=-1,roadGeneration;
-    private long panFrame,spinFrame;
+    private long panFrame;
     private android.animation.ValueAnimator pan;
     private int appliedWidth,appliedHeight;
     private float appliedAngle=Float.NaN;
@@ -82,8 +82,10 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
     private void panTo(LatLong from,LatLong to){
         stopPan();
+        int duration=MotionOptions.pan(getContext());
+        if(duration==0 || !android.animation.ValueAnimator.areAnimatorsEnabled()){map.setCenter(to);return;}
         pan=android.animation.ValueAnimator.ofFloat(0,1);
-        pan.setDuration(780);
+        pan.setDuration(duration);
         pan.setInterpolator(new android.view.animation.LinearInterpolator());
         pan.addUpdateListener(v->{
             if(touching || !tracking || selecting)return;
@@ -97,7 +99,46 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         pan.start();
     }
     private boolean touching;
-    private android.animation.ValueAnimator spin;
+    private boolean spinning;
+    private long spinFrame;
+    private int turnMillis;
+    private final Axis mapAxis=new Axis(),pointerAxis=new Axis();
+    // Exact critically damped step. Keep angular velocity when another fix
+    // arrives mid-turn, and always take the shortest path across north.
+    static final class Axis {
+        float speed;
+        float step(float angle,float target,float seconds,int duration){
+            float delta=arc(angle,target);
+            if(duration<=0 || Math.abs(delta)<.06f && Math.abs(speed)<1){speed=0;return target;}
+            float omega=6000f/duration;
+            if(delta*speed<0)speed=0;
+            float v=Math.copySign(Math.min(Math.abs(speed),omega*Math.abs(delta)),delta);
+            float k=v-omega*delta;
+            float decay=(float)Math.exp(-omega*seconds);
+            speed=(v-omega*k*seconds)*decay;
+            return angle+delta+(-delta+k*seconds)*decay;
+        }
+    }
+    private void stopSpin(){
+        removeCallbacks(turnFrame);spinning=false;
+        mapAxis.speed=pointerAxis.speed=0;
+    }
+    private final Runnable turnFrame=new Runnable(){
+        public void run(){
+            if(!spinning)return;
+            long now=android.os.SystemClock.uptimeMillis();
+            float dt=Math.min(.1f,Math.max(1,now-spinFrame)/1000f);
+            spinFrame=now;
+            float next=mapAxis.step(rotation,targetRotation,dt,turnMillis);
+            float pointer=pointerAxis.step(arrowCourse,targetCourse,dt,turnMillis);
+            if(Math.abs(arc(next,targetRotation))+Math.abs(arc(pointer,targetCourse))<.08f){
+                stopSpin();applyDirection(targetRotation,targetCourse);
+            }else{
+                applyDirection(next,pointer);
+                postOnAnimation(this);
+            }
+        }
+    };
     private float arrowCourse,targetCourse,targetRotation;
     private boolean hasDirection;
     private Runnable returnToGps;
@@ -105,7 +146,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     void gesture(MotionEvent event,boolean follow,Runnable center){
         int action=event.getActionMasked();
         if(returnToGps!=null)removeCallbacks(returnToGps);
-        if(action==MotionEvent.ACTION_DOWN){stopPan();if(spin!=null)spin.cancel();}
+        if(action==MotionEvent.ACTION_DOWN){stopPan();stopSpin();}
         if(event.getPointerCount()>1)manualZoom();
         touching=action!=MotionEvent.ACTION_UP && action!=MotionEvent.ACTION_CANCEL;
         if(!touching && !follow && !selecting && NavTools.prefs(getContext()).getBoolean("center",true)){
@@ -182,24 +223,15 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
 
     private void direction(float mapAngle,float course,boolean animate){
-        if(hasDirection && mapAngle==targetRotation && course==targetCourse && spin!=null && spin.isRunning())return;
-        if(spin!=null)spin.cancel();
         targetRotation=mapAngle;targetCourse=course;
-        float start=rotation,head=arrowCourse;
-        float delta=arc(start,mapAngle),diff=arc(head,course);
-        if(hasDirection && animate && (Math.abs(delta)+Math.abs(diff)>1)){
-            spin=android.animation.ValueAnimator.ofFloat(0,1);
-            spin.setDuration(Math.min(760,430+(long)Math.max(Math.abs(delta),Math.abs(diff))*4));
-            spin.setInterpolator(new android.view.animation.PathInterpolator(.25f,.12f,.25f,1f));
-            spin.addUpdateListener(v->{
-                float t=(float)v.getAnimatedValue();
-                long now=android.os.SystemClock.uptimeMillis();
-                if(t<1 && now-spinFrame<16)return;
-                spinFrame=now;
-                applyDirection(start+t*delta,head+t*diff);
-            });
-            spin.start();
-        }else applyDirection(mapAngle,course);
+        turnMillis=MotionOptions.turn(getContext());
+        if(!animate || !hasDirection || turnMillis==0 || !android.animation.ValueAnimator.areAnimatorsEnabled()){
+            stopSpin();applyDirection(mapAngle,course);
+        }else if(!spinning && Math.abs(arc(rotation,mapAngle))+Math.abs(arc(arrowCourse,course))>.05f){
+            spinFrame=android.os.SystemClock.uptimeMillis();
+            spinning=true;
+            postOnAnimation(turnFrame);
+        }
         hasDirection=true;
     }
     static float arc(float a,float b){return ((b-a)%360+540)%360-180;}
@@ -372,7 +404,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         removeCallbacks(checkZoom);
         map.animate().cancel();map.setAlpha(1f);
         stopPan();
-        if(spin!=null)spin.cancel();
+        stopSpin();
         if(returnToGps!=null)removeCallbacks(returnToGps);
         touching=false;
         getViewTreeObserver().removeOnPreDrawListener(placeArrow);

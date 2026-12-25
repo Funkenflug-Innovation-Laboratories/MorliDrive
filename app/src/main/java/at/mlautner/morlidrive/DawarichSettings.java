@@ -27,10 +27,18 @@ final class DawarichSettings {
         final android.widget.EditText editTextField2 = this.ui.field(linearLayoutCard, "API-Schlüssel", "Leer lassen, um den gespeicherten Schlüssel zu behalten", "", 129);
         editTextField2.setSaveEnabled(false);
         editTextField2.setHint(secrets.status(this.store.get("dawarich_url", "")));
+        boolean firstSetup=store.get("dawarich_url","").isEmpty();
+        android.widget.CheckBox initial=new android.widget.CheckBox(activity);
+        if(firstSetup){
+            initial.setText("Automatisch auch während der Fahrt senden · alle offenen und künftigen GPS-Punkte aller Fahrzeuge, einschließlich Privatfahrten");
+            initial.setTextColor(DriveUi.TEXT);
+            initial.setChecked(true);
+            ui.add(linearLayoutCard,initial);
+        }
         this.ui.action(linearLayoutCard, "Dawarich speichern", -3688961, new Runnable() { // from class: DawarichSettings$$ExternalSyntheticLambda0
             @Override // Runnable
             public final void run() {
-                m2lambda$show$0$atmlautnermorlidriveDawarichSettings(editTextField, editTextField2);
+                m2lambda$show$0$atmlautnermorlidriveDawarichSettings(editTextField, editTextField2, firstSetup && initial.isChecked());
             }
         });
         ServiceCheck.add(activity,ui,linearLayoutCard,store,secrets,false);
@@ -61,8 +69,8 @@ final class DawarichSettings {
         auto.setText("Automatisch an Dawarich senden");
         auto.setTextColor(DriveUi.TEXT);
         auto.setChecked(SyncJob.enabled(store));
-        ui.add(linearLayoutCard3,auto);
-        ui.add(linearLayoutCard3,ui.text((int)store.sum("SELECT COUNT(*) FROM points WHERE synced=0")+" offene Punkte · Alle Fahrzeuge, auch private Fahrten. Bei Netzverbindung nach Fahrtende nachholen.",14,DriveUi.MUTED));
+        if(!firstSetup)ui.add(linearLayoutCard3,auto);
+        ui.add(linearLayoutCard3,ui.text((int)store.sum("SELECT COUNT(*) FROM points WHERE synced=0")+" offene Punkte · Alle Fahrzeuge, auch private Fahrten. Bei Netz auch während der Fahrt. Ohne Netz werden Punkte später nachgesendet.",14,DriveUi.MUTED));
         auto.setOnClickListener(v->{
             if(!auto.isChecked()){SyncJob.enable(context,store,false);return;}
             auto.setChecked(false);
@@ -77,7 +85,7 @@ final class DawarichSettings {
                 }).show();
         });
         DriveUi driveUi2 = this.ui;
-        driveUi2.add(linearLayoutCard3, driveUi2.text("Pro Aufruf werden bis zu 100 offene Punkte gesendet. Übertrage jede Fahrt nur von einem Gerät.", 15, -4996399));
+        driveUi2.add(linearLayoutCard3, driveUi2.text("Manuell bis zu 100 Punkte je Aufruf. Automatisch wird die ganze Warteschlange abgearbeitet. Übertrage jede Fahrt nur von einem Gerät.", 15, -4996399));
         final android.widget.TextView textViewText2 = this.ui.text(SYNCING.get() ? "Übertragung läuft …" : "", 15, -4996399);
         this.ui.add(linearLayoutCard3, textViewText2);
         this.ui.action(linearLayoutCard3, "Mit gespeicherter Verbindung senden", -8141313, new Runnable() { // from class: DawarichSettings$$ExternalSyntheticLambda2
@@ -90,7 +98,7 @@ final class DawarichSettings {
     }
 
     /* JADX INFO: renamed from: lambda$show$0$at-mlautner-morlidrive-DawarichSettings, reason: not valid java name */
-    /* synthetic */ void m2lambda$show$0$atmlautnermorlidriveDawarichSettings(android.widget.EditText editText, android.widget.EditText editText2) {
+    /* synthetic */ void m2lambda$show$0$atmlautnermorlidriveDawarichSettings(android.widget.EditText editText, android.widget.EditText editText2,boolean enable) {
         if (this.allowed.getAsBoolean()) {
             try {
                 String strBase = HomeLabApi.base(editText.getText().toString());
@@ -106,6 +114,7 @@ final class DawarichSettings {
                 if (!editText2.getText().toString().trim().isEmpty()) this.secrets.save(strBase, strTrim);
                 editText2.setHint(secrets.status(strBase));
                 this.store.set("dawarich_url", strBase);
+                if(enable)SyncJob.enable(context,store,true);
                 editText.setText(strBase);
                 editText2.setText("");
                 this.activity.toast("Dawarich gespeichert");show();
