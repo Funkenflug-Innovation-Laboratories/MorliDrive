@@ -398,7 +398,7 @@ public final class NavigationActivity extends Activity {
                 if(!parked() || busy || waiting || choice!=null)return;
                 DriveUi ui=new DriveUi(this);
                 LinearLayout box=ui.column();
-                ui.add(box,ui.text("Violett zeigt die GPX-Spur. Morli berechnet ab deinem Standort über bis zu "+
+                ui.add(box,ui.text("Violett zeigt die GPX-Spur. Spurfalke berechnet ab deinem Standort über bis zu "+
                         (points.size()-1)+" Zwischenziele eine Straßenroute. Sie kann von der Vorlage abweichen. Vor der Abfahrt vergleichen.",16,DriveUi.TEXT));
                 if(route!=null || !plan.via.isEmpty() || !plan.avoid.isEmpty())
                     ui.add(box,ui.text("Ersetzt die bisherige Planung samt Stopps und Sperren.",15,DriveUi.AMBER));
@@ -507,7 +507,7 @@ public final class NavigationActivity extends Activity {
             centerButton.setSelected(follow);
             chrome.bind(toolbar,centerButton);
             lastFix=0;
-            banner.setText(route==null ? "Morli Navi · Offline" : "Zielführung");
+            banner.setText(route==null ? getString(R.string.nav_offline) : "Zielführung");
             detail.setText(route==null ? "Ziel wählen" : "");
         }
     }

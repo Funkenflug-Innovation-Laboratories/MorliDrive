@@ -92,7 +92,7 @@ final class MarkerSync {
                         } else {
                             org.json.JSONObject jSONObject = new org.json.JSONObject(byteArrayOutputStream.toString("UTF-8"));
                             if (jSONObject.optInt("version") != 1) {
-                                throw new java.io.IOException("Die WebDAV-Datei ist keine Morli-Drive-Markierungsliste.");
+                                throw new java.io.IOException("Die WebDAV-Datei ist keine gültige Markierungsliste für Spurfalke.");
                             }
                             MarkerSync.Remote remote2 = new MarkerSync.Remote(headerField, jSONObject.getJSONArray("marks"));
                             byteArrayOutputStream.close();

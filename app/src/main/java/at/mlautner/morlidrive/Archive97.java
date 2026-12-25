@@ -23,7 +23,7 @@ final class Archive97 {
             String[] types={"application/pdf","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream","*/*"};
             Intent intent=new Intent(restore?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType(types[i]);
-            if(!restore)intent.putExtra(Intent.EXTRA_TITLE,"MorliDrive-"+System.currentTimeMillis()+new String[]{".pdf",".xlsx",".mdbak"}[i]);
+            if(!restore)intent.putExtra(Intent.EXTRA_TITLE,"Spurfalke-"+System.currentTimeMillis()+new String[]{".pdf",".xlsx",".mdbak"}[i]);
             a.startActivityForResult(intent,970+i);
         }).show();
     }
@@ -85,7 +85,7 @@ final class Archive97 {
             do{
                 PdfDocument.Page sheet=doc.startPage(new PdfDocument.PageInfo.Builder(842,595,++page).create());
                 Canvas c=sheet.getCanvas();
-                p.setTextSize(20);p.setColor(0xff14324a);c.drawText("Morli Drive   /   Fahrtenbuch",28,40,p);
+                p.setTextSize(20);p.setColor(0xff14324a);c.drawText("Spurfalke   /   Fahrtenbuch",28,40,p);
                 p.setTextSize(11);c.drawText(""+page,790,40,p);
                 int[] x={28,158,288,353,460,815};
                 for(int line=0;line<23;line++){

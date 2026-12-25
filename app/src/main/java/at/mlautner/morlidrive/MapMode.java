@@ -13,18 +13,71 @@ final class MapMode {
 
     // Keep an anchor across short fixes until the displacement exceeds GPS noise.
     static final class Course {
-        private TripEngine.Fix anchor;
+        private TripEngine.Fix anchor,previous;
+        private double pending=Double.NaN;
+        private long pendingAt;
         double update(TripEngine.Fix f,double gps,double last) {
-            if(f.kmh<5 || f.accuracy>25){anchor=null;return last;}
-            if(anchor!=null){
-                long dt=f.mono-anchor.mono;
-                if(dt<=0 || dt>TripEngine.MAX_GAP_MS ||
-                        TripEngine.meters(anchor,f)>Math.max(35,dt*.085)) anchor=null;
+            if(!f.valid() || previous!=null && f.mono<=previous.mono)return last;
+            if(previous!=null && !reachable(previous,f))return last;
+            previous=f;
+            if(f.kmh<5 || f.accuracy>25){
+                anchor=null;pending=Double.NaN;return last;
             }
-            double result=bearing(anchor,f,gps,last);
-            if(anchor==null || Double.isFinite(gps) || TripEngine.meters(anchor,f)>=
-                    Math.max(6,Math.max(f.accuracy,anchor.accuracy))) anchor=f;
-            return result;
+            if(anchor!=null && f.mono-anchor.mono>TripEngine.MAX_GAP_MS)anchor=null;
+            double movement=bearing(anchor,f,Double.NaN,Double.NaN);
+            boolean measured=Double.isFinite(movement);
+            if(measured || anchor==null)anchor=f;
+            // Do not turn the map around on a course report that contradicts a clear displacement.
+            double raw=gps;
+            if(measured && (!Double.isFinite(raw) || Math.abs(delta(raw,movement))>110))raw=movement;
+            if(!Double.isFinite(raw))return last;
+            if(Double.isFinite(last) && Math.abs(delta(last,raw))>115){
+                boolean confirmed=Double.isFinite(pending) && f.mono-pendingAt<=3500 &&
+                        Math.abs(delta(pending,raw))<45;
+                if(!confirmed){
+                    pending=raw;pendingAt=f.mono;
+                    return last;
+                }
+                pending=Double.NaN;
+                return (raw+360)%360;
+            }
+            pending=Double.NaN;
+            return bearing(null,f,raw,last);
+        }
+    }
+
+    static double delta(double from,double to){return ((to-from)%360+540)%360-180;}
+    static boolean reachable(TripEngine.Fix from,TripEngine.Fix to){
+        long dt=to.mono-from.mono;
+        if(dt>TripEngine.MAX_GAP_MS)return true;
+        if(dt<=0)return false;
+        double speed=Math.max(from.kmh,to.kmh)/3.6;
+        double limit=(speed+8)*dt/1000d+from.accuracy+to.accuracy+5;
+        return TripEngine.meters(from,to)<=Math.min(Math.max(35,dt*.085),limit);
+    }
+
+    // Only the camera uses this filter. The logbook receives the original fixes.
+    static final class Camera {
+        private TripEngine.Fix last;
+        private int backwards;
+        void clear(){last=null;backwards=0;}
+        boolean accept(TripEngine.Fix fix,double heading){
+            if(last!=null && fix.mono-last.mono<=TripEngine.MAX_GAP_MS){
+                if(!reachable(last,fix))return false;
+                double meters=TripEngine.meters(last,fix);
+                double noise=Math.max(3,Math.min(14,(last.accuracy+fix.accuracy)*.65));
+                if(fix.kmh<3 && meters<noise)return false;
+                if(Double.isFinite(heading) && meters>.5){
+                    double north=fix.lat-last.lat;
+                    double east=(fix.lon-last.lon)*Math.cos(Math.toRadians(fix.lat));
+                    double motion=Math.toDegrees(Math.atan2(east,north));
+                    if(Math.abs(delta(heading,motion))>115){
+                        if(meters<noise)return false;
+                        if(backwards==0){backwards=1;return false;}
+                    }
+                }
+            }
+            backwards=0;last=fix;return true;
         }
     }
 

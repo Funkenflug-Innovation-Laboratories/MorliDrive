@@ -886,7 +886,7 @@ public final class MainActivity extends android.app.Activity {
         guideLine(linearLayoutCard2, "Fahren", "Karte, GPS-Tacho, Navi und Schnellaktionen.", BLUE);
         guideLine(linearLayoutCard2, "Tanken", "Tankvorgänge erfassen und Paperless-Belege übernehmen.", -7872586);
         guideLine(linearLayoutCard2, "Einstellungen", "Profil, GPS, Anzeige, Paperless und Dawarich verwalten.", -3688961);
-        show(MainActivity.Area.INTRO, page("Willkommen bei Morli Drive", BLUE, linearLayoutColumn, null), null);
+        show(MainActivity.Area.INTRO, page("Willkommen bei Spurfalke", BLUE, linearLayoutColumn, null), null);
     }
 
     /* JADX INFO: renamed from: lambda$introduction$20$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
@@ -927,7 +927,7 @@ public final class MainActivity extends android.app.Activity {
         String strOptString = jSONObjectVehicle.optString("name");
         String strOptString2 = jSONObjectVehicle.optString("plate");
         if (strOptString.isEmpty()) {
-            return "Morli Drive";
+            return "Spurfalke";
         }
         return strOptString2.isEmpty() ? strOptString : strOptString + " · " + strOptString2;
     }
@@ -1193,7 +1193,7 @@ public final class MainActivity extends android.app.Activity {
 
     /* JADX INFO: renamed from: lambda$setup$24$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
     /* synthetic */ void m47lambda$setup$24$atmlautnermorlidriveMainActivity() {
-        startActivityForResult(new android.content.Intent("android.intent.action.CREATE_DOCUMENT").setType("application/json").addCategory("android.intent.category.OPENABLE").putExtra("android.intent.extra.TITLE", "morli-drive-export.json"), 12);
+        startActivityForResult(new android.content.Intent("android.intent.action.CREATE_DOCUMENT").setType("application/json").addCategory("android.intent.category.OPENABLE").putExtra("android.intent.extra.TITLE", "spurfalke-export.json"), 12);
     }
 
     /* JADX INFO: renamed from: lambda$setup$25$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
@@ -1843,7 +1843,7 @@ public final class MainActivity extends android.app.Activity {
                 if (d.getBondState() != android.bluetooth.BluetoothDevice.BOND_BONDED)
                     device = name + " ist nicht gekoppelt";
                 else if (d.getType() == android.bluetooth.BluetoothDevice.DEVICE_TYPE_LE)
-                    device = name + " unterstützt nur BLE. Morli Drive benötigt Bluetooth Classic (SPP).";
+                    device = name + " unterstützt nur BLE. Spurfalke benötigt Bluetooth Classic (SPP).";
                 else {
                     device = name + " ist gekoppelt";
                     ready = true;

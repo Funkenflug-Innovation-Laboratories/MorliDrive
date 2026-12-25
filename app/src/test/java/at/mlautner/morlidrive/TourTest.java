@@ -73,6 +73,35 @@ public class TourTest {
         assertFalse(HomeLabApi.confirms(points,"{data:[{id:73}]}"));
         assertFalse(HomeLabApi.confirms(points,"{data:[{id:73},{id:73}]}"));
     }
+    private TripEngine.Fix road(long second,double east,double speed){
+        return new TripEngine.Fix(second*1000,second*1000,47,15+east/75800d,speed,4);
+    }
+    @Test public void wrongGpsBearingCannotReverseAnEastboundCar(){
+        MapMode.Course c=new MapMode.Course();
+        double h=c.update(road(0,0,54),90,Double.NaN);
+        h=c.update(road(1,15,54),270,h);
+        assertEquals(90,h,.1);
+        assertEquals(90,c.update(road(2,30,54),270,h),.1);
+        assertEquals(90,c.update(road(3,-2000,54),270,h),.1);
+    }
+    @Test public void confirmRealReversalAndIgnoreOldFixes(){
+        MapMode.Course c=new MapMode.Course();
+        double h=c.update(road(0,0,36),90,Double.NaN);
+        h=c.update(road(1,0,0),270,h);
+        assertEquals(90,c.update(road(2,-10,36),270,h),.1);
+        assertEquals(270,c.update(road(3,-20,36),270,h),.1);
+        assertEquals(270,c.update(road(2,-10,36),90,270),.1);
+    }
+    @Test public void cameraRejectsJitterButResumesAfterGap(){
+        MapMode.Camera cam=new MapMode.Camera();
+        assertTrue(cam.accept(road(0,0,40),90));
+        assertFalse(cam.accept(road(1,-4,40),90));
+        assertFalse(cam.accept(road(2,1500,40),90));
+        assertTrue(cam.accept(road(3,30,40),90));
+        assertFalse(cam.accept(road(4,32,0),90));
+        assertTrue(cam.accept(road(5,20,40),270));
+        assertTrue(cam.accept(road(24,350,40),90));
+    }
     private List<GpxTour> parse(String xml)throws Exception{
         return GpxTour.parse(new ByteArrayInputStream(xml.getBytes("UTF-8")));
     }

@@ -29,6 +29,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private final RouteMotion.Tunnel tunnel=new RouteMotion.Tunnel();
     void clearDisplay(){
         stopPan();
+        camera.clear();hasBearing=false;
         preview=null;previewGuidance=null;
         vehicle=null;arrow.setVisibility(INVISIBLE);
         override=Double.NaN;
@@ -140,7 +141,8 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
     };
     private float arrowCourse,targetCourse,targetRotation;
-    private boolean hasDirection;
+    private boolean hasDirection,hasBearing;
+    private final MapMode.Camera camera=new MapMode.Camera();
     private Runnable returnToGps;
     void manualZoom(){stopPan();manualUntil=android.os.SystemClock.elapsedRealtime()+30000;}
     void gesture(MotionEvent event,boolean follow,Runnable center){
@@ -204,6 +206,12 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             }else street.setVisibility(GONE);
         }
         if(!follow || touching || selecting || !isAttachedToWindow())return;
+        // Filter the actual camera target, including the optional projection on the route.
+        if(!Double.isFinite(override)){
+            TripEngine.Fix target=projected==null?fix:new TripEngine.Fix(fix.mono,fix.wall,
+                    here.latitude,here.longitude,fix.kmh,fix.accuracy);
+            if(!camera.accept(target,heading))return;
+        }else camera.clear();
         int turn=g!=null && g.gap<=65?g.meters:-1;
         if(now>=manualUntil && !map.getModel().mapViewPosition.animationInProgress() && options.getBoolean("zoom",true) && (first || now-zoomAt>=3500)){
             int level=stableZoom(map.getModel().mapViewPosition.getZoomLevel(),fix.kmh,turn);
@@ -468,13 +476,21 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
 
     void orient(boolean follow) {
+        if(!follow || !tracking || selecting)camera.clear();
         tracking=follow && !selecting;
         if(!tracking)stopPan();
         double bearing=Double.isFinite(override)?override:DriveService.heading;
         boolean north=prefs.getBoolean("northUp",false);
         // Keep the frame still while the user is exploring the map.
         float degrees=north || selecting ? 0 : tracking ? -MapMode.course(true,bearing) : rotation;
-        direction(degrees,MapMode.course(true,bearing)+degrees,tracking && !touching);
+        // At launch or after a confirmed reversal, do not slide the map backwards
+        // while a long 180-degree animation is catching up with the current bearing.
+        float pointer=MapMode.course(true,bearing)+degrees;
+        boolean largeTurn=Math.max(Math.abs(arc(rotation,degrees)),Math.abs(arc(arrowCourse,pointer)))>115;
+        if(!touching){
+            direction(degrees,pointer,tracking && hasBearing && !largeTurn);
+            hasBearing=Double.isFinite(bearing);
+        }
         if(selecting)street.setVisibility(GONE);
         arrow.setContentDescription(Double.isFinite(bearing) ? "GPS-Fahrtrichtung" : "GPS-Position");
         arrow.setVisibility(vehicle!=null ? VISIBLE : INVISIBLE);

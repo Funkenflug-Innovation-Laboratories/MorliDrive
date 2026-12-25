@@ -9,7 +9,7 @@
     <string name="nav_failed">Simulation nicht möglich</string>
     <string name="nav_preview">Simulation · %1$s</string>
     <string name="nav_restart">Neustart</string>
-    <string name="nav_offline">Morli Navi · Offline</string>
+    <string name="nav_offline">Spurfalke · Offline</string>
     <string name="nav_ended">Simulation beendet</string>
     <string name="nav_tunnel">Tunnel · GPS unterbrochen</string>
     <string name="nav_estimate">Schätzung aus OBD-Tempo · keine Zielführung bis GPS zurückkehrt</string>

@@ -80,7 +80,7 @@ final class SensorReport {
                     else ui.action(box,"CSV speichern · ohne Positionen",DriveUi.GREEN,()->{
                         a.sensorExport=new String[]{vehicle,trip};
                         a.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                                .setType("text/csv").putExtra(Intent.EXTRA_TITLE,"Morli-OBD-"+trip+".csv"),SAVE);
+                                .setType("text/csv").putExtra(Intent.EXTRA_TITLE,"Spurfalke-OBD-"+trip+".csv"),SAVE);
                     });
                     new DriveDialog(a).setTitle("OBD-Auswertung").setView(ui.scroll(box)).setNegativeButton("Zurück",null).show();
                 });

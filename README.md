@@ -1,4 +1,15 @@
-# Morli Drive 0.9.12 Lab
+# Spurfalke 0.9.13 Lab
+
+Spurfalke ist der neue Anzeigename von Morli Drive. Android-Paketkennung, Signatur, lokale Datenbank, Kartenordner und Schlüssel bleiben unverändert. Die Lab-APK wird als Update der bisherigen Lab-Version installiert.
+
+### Kartennachführung und Fahrtrichtung
+
+- Aufeinanderfolgende Messungen prüfen, ob der GPS-Kurs mit der tatsächlichen Bewegung übereinstimmt. Eine abrupte Umkehr um mehr als 115 Grad muss eine zweite Messung bestätigen.
+- Die Kartenansicht filtert kurze Rückwärtssprünge, unplausible Positionssprünge und leichte Bewegungen im Stand. Nach einer längeren GPS-Pause übernimmt sie die aktuelle Position.
+- Beim Verschieben und Zoomen per Hand bleibt die Karte ruhig. Der erste bekannte Kurs und bestätigte Kehrtwenden werden ohne lange Drehung übernommen.
+- Die Filter betreffen die Darstellung. Die GPS-Aufzeichnung und der Versand an Dawarich bleiben unverändert.
+
+### Archiv · Morli Drive 0.9.12 Lab
 
 ### Kartenbewegung und Leisten
 

@@ -38,7 +38,7 @@ final class Privacy99 {
         DriveUi ui=new DriveUi(a);
         LinearLayout box=ui.column();
         ui.add(box,ui.title("Daten auf diesem Gerät",18,DriveUi.GREEN));
-        ui.add(box,ui.text("Morli Drive speichert Fahrzeugprofile, GPS-Punkte, Fahrten, Favoriten, Belege und optional Sensorwerte für die Wiedergabe. Die GPS-Aufzeichnung läuft auch bei ausgeschaltetem Display, solange der GPS-Dienst läuft. Du kannst ihn in der Benachrichtigung stoppen.",15,DriveUi.TEXT));
+        ui.add(box,ui.text("Spurfalke speichert Fahrzeugprofile, GPS-Punkte, Fahrten, Favoriten, Belege und optional Sensorwerte für die Wiedergabe. Die GPS-Aufzeichnung läuft auch bei ausgeschaltetem Display, solange der GPS-Dienst läuft. Du kannst ihn in der Benachrichtigung stoppen.",15,DriveUi.TEXT));
         ui.add(box,ui.title("Verbindungen",18,DriveUi.GREEN));
         ui.add(box,ui.text("Routen und Adresssuche laufen lokal. Online-Kacheln können den Kartenausschnitt an den Anbieter übermitteln. Downloads kontaktieren Mapsforge und BRouter. Paperless ruft Belege vom konfigurierten Server ab. Dawarich kann bei manuellem oder eingeschaltetem automatischen Versand auch private GPS-Punkte erhalten. Geteilte Markierungen gehen an den eingestellten Server. API-Schlüssel liegen lokal verschlüsselt und fehlen im Backup.",15,DriveUi.TEXT));
         String permissions="Genauer Standort · "+grant(a,"android.permission.ACCESS_FINE_LOCATION");

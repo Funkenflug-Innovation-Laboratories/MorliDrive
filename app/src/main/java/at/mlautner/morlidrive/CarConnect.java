@@ -21,7 +21,7 @@ public final class CarConnect extends BroadcastReceiver {
             m.createNotificationChannel(new NotificationChannel("car","Fahrzeug verbunden",NotificationManager.IMPORTANCE_DEFAULT));
             Intent start=new Intent(c,MainActivity.class).setAction("at.mlautner.morlidrive.START_DRIVE").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
             m.notify(97,new Notification.Builder(c,"car").setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                    .setContentTitle("Fahrzeug verbunden").setContentText("Tippen, um Morli Drive zu starten")
+                    .setContentTitle("Fahrzeug verbunden").setContentText("Tippen, um Spurfalke zu starten")
                     .setContentIntent(PendingIntent.getActivity(c,97,start,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT))
                     .setTimeoutAfter(180000).setAutoCancel(true).build());
         }catch(SecurityException ignored){}
