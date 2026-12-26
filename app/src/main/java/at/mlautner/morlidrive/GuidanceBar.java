@@ -98,6 +98,7 @@ final class GuidanceBar extends LinearLayout {
         worker.execute(()->{
             try {
                 LocalRoute fresh=LocalRoute.route(root,f.lat,f.lon,old.target.latitude,old.target.longitude,old.route.shortMode,plan.via,plan.avoid);
+                fresh.pause=plan.pause;
                 RouteOverlay.Trip replacement=new RouteOverlay.Trip(fresh,old.target);
                 post(()->{
                     if(RouteOverlay.active==old && isShown() && hasWindowFocus() && off>=3)RouteOverlay.active=replacement;

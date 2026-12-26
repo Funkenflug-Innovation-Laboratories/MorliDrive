@@ -367,15 +367,34 @@ public final class NavigationActivity extends Activity {
     private void planMenu(){
         List<String> rows=new ArrayList<>();
         int count=plan.via.size();
-        for(double[] p:plan.via)rows.add(String.format(Locale.ROOT,"Stopp %d · %.5f, %.5f",rows.size()+1,p[0],p[1]));
+        for(double[] p:plan.via)rows.add(String.format(Locale.ROOT,"Stopp %d · Pause %d min · %.5f, %.5f",rows.size()+1,StopTime.minutes(p),p[0],p[1]));
         for(double[] p:plan.avoid)rows.add(String.format(Locale.ROOT,"Sperre · %.5f, %.5f",p[0],p[1]));
         if(rows.isEmpty()){Toast.makeText(this,"Punkt auf der Karte wählen und als Stopp oder Sperre setzen",Toast.LENGTH_LONG).show();return;}
         DriveDialog menu=new DriveDialog(this);
         if(count>1)menu.setNeutralButton("Sortieren",(d,i)->Route99.reorder(this,plan,()->{
             overlay.markers(plan);if(route!=null)calculate();
         }));
-        menu.setTitle("Punkt zum Entfernen wählen").setItems(rows.toArray(new String[0]),(d,i)->{
-            if(i<count)plan.via.remove(i);else plan.avoid.remove(i-count);
+        menu.setTitle("Pause bearbeiten oder Punkt entfernen").setItems(rows.toArray(new String[0]),(d,i)->{
+            if(i<count){
+                Itinerary current=plan;
+                double[] p=current.via.get(i);
+                PauseDialog.show(this,i+1,StopTime.minutes(p),minutes->{
+                    if(current!=plan || busy || !parked() || i>=plan.via.size() || plan.via.get(i)!=p)return;
+                    double[] changed=StopTime.point(p[0],p[1],minutes);
+                    if(route!=null){
+                        int index=route.passed+i;
+                        if(index>=route.via.size() || route.via.get(index)!=p)return;
+                        route.via.set(index,changed);lastFix=-1;
+                    }
+                    plan.via.set(i,changed);
+                    if(route!=null){plan.save(this);update();}
+                },()->{
+                    if(current!=plan || busy || !parked() || i>=plan.via.size() || plan.via.get(i)!=p)return;
+                    plan.via.remove(i);overlay.markers(plan);if(route!=null)calculate();
+                });
+                return;
+            }
+            plan.avoid.remove(i-count);
             overlay.markers(plan);
             if(route!=null)calculate();
         }).setNegativeButton("Zurück",null).show();
@@ -593,6 +612,18 @@ public final class NavigationActivity extends Activity {
                 }
                 List<double[]> list=i==1?plan.via:plan.avoid;
                 if(list.size()>=12){dismissTarget();detail.setText("Maximal 12 Punkte je Typ");return;}
+                if(i==1){
+                    dismissTarget();
+                    Itinerary current=plan;
+                    PauseDialog.show(this,list.size()+1,0,minutes->{
+                        if(plan!=current || busy || !parked() || list.size()>=12)return;
+                        list.add(StopTime.point(point.latitude,point.longitude,minutes));
+                        overlay.markers(plan);
+                        if(route!=null)calculate();
+                        else detail.setText(getString(R.string.nav_stop_saved,minutes));
+                    },null);
+                    return;
+                }
                 list.add(new double[]{point.latitude,point.longitude});
                 overlay.markers(plan);
                 dismissTarget();
@@ -739,8 +770,9 @@ public final class NavigationActivity extends Activity {
         DriveUi ui=new DriveUi(this);
         Button back=ui.button("Zurück",DriveUi.TEXT,false,this::stop);
         back.setPadding(0,0,0,0);back.setTextSize(13);
-        detail.setText(shown.second!=null?Route99.compare(first,second):
-                second==null?"Eine Route verfügbar · zum Starten antippen":"Beide Wege identisch · zum Starten antippen");
+        String summary=shown.second!=null?Route99.compare(first,second):
+                second==null?"Eine Route verfügbar · zum Starten antippen":"Beide Wege identisch · zum Starten antippen";
+        detail.setText(first.pauseMinutes()>0?getString(R.string.nav_includes_pause,first.pauseMinutes(),summary):summary);
         editor=new RouteDrag(map,shown,detail,ui,draft->revise(shown,draft));
         choices.addView(editor.button(),ui.dp(60),ui.dp(56));
         choices.addView(back,ui.dp(58),ui.dp(56));
@@ -752,7 +784,7 @@ public final class NavigationActivity extends Activity {
         });
     }
     private void routeCard(LocalRoute r,int color,int index){
-        String text=String.format(Locale.GERMAN,"%d min%n%.1f km",(long)Math.ceil(r.seconds/60),r.meters[r.meters.length-1]/1000);
+        String text=String.format(Locale.GERMAN,"%d min%n%.1f km",r.totalMinutes(),r.meters[r.meters.length-1]/1000);
         DriveUi ui=new DriveUi(this);
         Button card=ui.button(text,color,true,()->selectRoute(index));
         card.setSingleLine(false);card.setLines(2);
@@ -764,6 +796,14 @@ public final class NavigationActivity extends Activity {
     private void revise(RouteChoice shown,Itinerary draft){
         if(choice!=shown || rerouting || !parked() || SpeedDial.liveObd(ObdClient.latest,SystemClock.elapsedRealtime())>0){
             if(choice==shown)detail.setText(R.string.nav_stationary);
+            return;
+        }
+        if(StopTime.sameLocations(shown.first.route.via,draft.via)){
+            shown.first.route.via=new ArrayList<>(draft.via);
+            if(shown.second!=null)shown.second.route.via=new ArrayList<>(draft.via);
+            plan=draft;
+            editor.close();shown.close();
+            compare(shown.first.route,shown.second==null?null:shown.second.route,shown.first.target,shown.token);
             return;
         }
         rerouting=true;
@@ -821,7 +861,7 @@ public final class NavigationActivity extends Activity {
     }
     private void startRoute(LocalRoute result,LatLong dest,int token){
         if(token!=generation)return;
-        endOverview();route=result;plan=new Itinerary(result);plan.save(this);busy=false;off=0;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
+        endOverview();result.pause=plan.pause;route=result;plan=new Itinerary(result);plan.save(this);busy=false;off=0;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
         RouteOverlay.active=new RouteOverlay.Trip(result,dest);
         overlay.sync();
         map.getModel().mapViewPosition.setZoomLevel((byte)16,false);

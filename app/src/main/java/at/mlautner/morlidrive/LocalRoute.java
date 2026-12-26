@@ -12,14 +12,26 @@ final class LocalRoute {
     List<double[]> via=Collections.emptyList(),avoid=Collections.emptyList();
     int[] viaIndices=new int[0];
     int passed;
+    StopTime pause=StopTime.NONE;
+    int pauseMinutes(){return StopTime.planned(via,passed);}
+    int totalMinutes(){return (int)Math.ceil(seconds/60.0)+pauseMinutes();}
     List<double[]> remaining(){return new ArrayList<>(via.subList(passed,via.size()));}
-    boolean visit(double lat,double lon){
+    boolean visit(double lat,double lon){return visit(lat,lon,System.currentTimeMillis());}
+    boolean visit(double lat,double lon,long now){
+        boolean changed=false;
+        if(pause!=StopTime.NONE){
+            if(!pause.finished(now,lat,lon))return false;
+            pause=StopTime.NONE;changed=true;
+        }
         if(passed<via.size()){
             double[] p=via.get(passed);
             int i=viaIndices[passed];
-            if(distance(lat,lon,p[0],p[1])<35 || distance(lat,lon,this.lat[i],this.lon[i])<30){passed++;return true;}
+            if(distance(lat,lon,p[0],p[1])<35 || distance(lat,lon,this.lat[i],this.lon[i])<30){
+                pause=StopTime.start(StopTime.minutes(p),now,lat,lon);
+                passed++;return true;
+            }
         }
-        return false;
+        return changed;
     }
     final TreeMap<Integer,String> turns;
     final float seconds;

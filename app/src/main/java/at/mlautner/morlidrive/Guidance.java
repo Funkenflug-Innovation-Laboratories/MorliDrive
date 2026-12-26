@@ -8,6 +8,8 @@ final class Guidance {
     final double traveled;
     final String then;
     final double remaining, gap, seconds;
+    private final StopTime pause;
+    private final int passed,planned;
     final String action;
     final boolean arrived, end;
 
@@ -15,7 +17,7 @@ final class Guidance {
     private static TripEngine.Fix lastFix;
     private static Guidance last;
     static Guidance at(LocalRoute route,TripEngine.Fix f){
-        if(lastRoute!=route || lastFix!=f){
+        if(lastRoute!=route || lastFix!=f || last.passed!=route.passed || last.pause!=route.pause || last.planned!=route.pauseMinutes()){
             last=new Guidance(route,f);
             lastFix=f;lastRoute=route;
         }
@@ -45,7 +47,8 @@ final class Guidance {
         gap=bestGap;segment=best;traveled=progress;
         remaining=Math.max(0,r.meters[last]-progress);
         arrived=r.passed==r.via.size() && remaining<25 && gap<30;
-        seconds=Math.max(0,r.seconds-elapsed);
+        pause=r.pause;passed=r.passed;planned=r.pauseMinutes();
+        seconds=Math.max(0,r.seconds-elapsed)+planned*60;
         Integer turn=r.turns.ceilingKey(best);
         if(turn!=null && turn<last && r.meters[turn]<=progress+1)turn=r.turns.higherKey(turn);
         if(exactSegment>0)through=r.passed==r.via.size()?last:r.viaIndices[r.passed];
@@ -67,8 +70,11 @@ final class Guidance {
         return (meters<1000 ? meters+" m" : String.format(Locale.GERMAN,"%.1f km",meters/1000d))+" · "+action;
     }
 
+    double remainingSeconds(long now){return seconds+pause.seconds(now);}
     String eta(long now){
-        String time=new SimpleDateFormat("HH:mm",Locale.GERMANY).format(new Date(now+Math.round(seconds*1000)));
-        return String.format(Locale.GERMANY,"Ankunft ca. %s  ·  %d min  ·  %.1f km",time,(long)Math.ceil(seconds/60),remaining/1000);
+        double total=remainingSeconds(now);
+        String time=new SimpleDateFormat("HH:mm",Locale.GERMANY).format(new Date(now+Math.round(total*1000)));
+        return String.format(Locale.GERMANY,"Ankunft ca. %s  ·  %d min  ·  %.1f km",time,(long)Math.ceil(total/60),remaining/1000)
+                +(pause.seconds(now)>0?" · Pause "+(int)Math.ceil(pause.seconds(now)/60)+" min":"");
     }
 }

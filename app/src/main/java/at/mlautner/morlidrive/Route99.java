@@ -52,7 +52,7 @@ final class Route99 {
                 for(int i=0;i<list.size();i++){
                     int pos=i;
                     double[] p=list.get(i);
-                    Button b=ui.button(String.format(Locale.ROOT,"≡   %d    %.5f, %.5f",i+1,p[0],p[1]),DriveUi.BLUE,false,()->{});
+                    Button b=ui.button(String.format(Locale.ROOT,"≡  %d · %d min · %.5f, %.5f",i+1,StopTime.minutes(p),p[0],p[1]),DriveUi.BLUE,false,()->{});
                     b.setOnLongClickListener(v->v.startDragAndDrop(ClipData.newPlainText("Stopp",""),new View.DragShadowBuilder(v),p,0));
                     b.setOnDragListener((v,e)->{
                         if(!list.contains(e.getLocalState()))return false;

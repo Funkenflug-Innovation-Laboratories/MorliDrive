@@ -20,7 +20,7 @@
     <string name="nav_routes">Route auswählen</string>
     <string name="nav_drag">Ziehen</string>
     <string name="nav_done">Fertig</string>
-    <string name="nav_drag_help">Linie oder Stopp ziehen · Stopp antippen zum Entfernen</string>
+    <string name="nav_drag_help">Linie oder Stopp ziehen · Stopp antippen für Pause oder Entfernen</string>
     <string name="nav_grab">Direkt auf der farbigen Linie beginnen</string>
     <string name="nav_full">Maximal 12 Stopps · zum Entfernen antippen</string>
     <string name="nav_move">Stopp %1$d · auf einer Straße loslassen</string>
@@ -28,4 +28,6 @@
     <string name="nav_stationary">Bitte im Stand bearbeiten</string>
     <string name="nav_refresh">Berechne neu · Stopps: %1$d</string>
     <string name="nav_unchanged">Route unverändert · %1$s</string>
+    <string name="nav_stop_saved">Stopp gespeichert · Pause %1$d min · Weiteren Punkt oder Endziel wählen</string>
+    <string name="nav_includes_pause">Inkl. %1$d min Pause · %2$s</string>
 </resources>

@@ -1,4 +1,17 @@
-# Spurfalke 0.9.27 Lab
+# Spurfalke 0.9.28 Lab
+
+## Pausen in die Ankunftszeit einplanen
+
+Im Stand unter **Navi → Ziel → Zwischenstopp hinzufügen** nach der Ortswahl die Pause in ganzen Minuten eintragen und **Speichern** wählen. Die Tasten 0, 15, 30 und 60 füllen das Feld aus. Eigene Werte von 0 bis 1440 sind möglich. Null bedeutet Durchfahrt ohne Pause.
+
+- **Navi → Ziel → Stopps und Sperren** öffnet die Liste. Auf einen Stopp tippen, Pause ändern oder den Stopp entfernen. Beim Sortieren und Verschieben bleibt die Dauer dem Ort zugeordnet.
+- Im Routenvergleich **Ziehen** aktivieren und einen vorhandenen Stopp antippen, um die Pause zu bearbeiten. Ein durch Ziehen der Linie neu angelegter Stopp beginnt mit 0 Minuten. Erneut **Ziehen** wählen und seine Nummer antippen, um die Pausenzeit einzutragen.
+- Beide Routenvorschläge zeigen die Gesamtdauer einschließlich aller geplanten Pausen. Bei 2 Stunden reiner Fahrzeit und Stopps mit 15 und 30 Minuten ergibt das 2 Stunden 45 Minuten. Die gefahrene Strecke und die Fahrtenbuchzeiten werden dadurch nicht verändert.
+- Bei der Navigation zählt die Ankunftszeit die Pausen der noch offenen Stopps und den Rest der laufenden Pause. Die bestehende GPS-Erkennung am Zwischenziel startet die Pause. Bei mehr als 65 m Entfernung vom erkannten Ankunftsort entfällt die ungenutzte Zeit mit dem nächsten ausreichend genauen GPS-Punkt. Eine längere Pause verschiebt die Ankunft entsprechend. Die Routenwiedergabe überspringt Wartezeiten an erreichten Stopps.
+
+Dauer und laufende Pause werden mit der aktiven Route auf dem Gerät gespeichert. Routen aus älteren Versionen bleiben lesbar und haben zunächst 0 Minuten Pause.
+
+## Archiv · Spurfalke 0.9.27 Lab
 
 ## Route auf der Karte ändern
 

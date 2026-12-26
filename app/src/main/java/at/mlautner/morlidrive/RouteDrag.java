@@ -98,14 +98,16 @@ final class RouteDrag {
         int pos=index;cancel();
         Itinerary draft=new Itinerary(shown.first.route);
         if(Math.hypot(e.getX()-x,e.getY()-y)<=slop){
-            if(moving)new DriveDialog(map.getContext()).setTitle("Stopp "+(pos+1)+" entfernen?")
-                .setNegativeButton("Abbrechen",null).setPositiveButton("Entfernen",(d,i)->{
-                    draft.via.remove(pos);drop.apply(draft);
-                }).show();
+            if(moving){
+                double[] old=draft.via.get(pos);
+                PauseDialog.show(map.getContext(),pos+1,StopTime.minutes(old),minutes->{
+                    draft.via.set(pos,StopTime.point(old[0],old[1],minutes));drop.apply(draft);
+                },()->{draft.via.remove(pos);drop.apply(draft);});
+            }
             else label.setText(R.string.nav_pull);
             return;
         }
-        double[] target={p.latitude,p.longitude};
+        double[] target=StopTime.point(p.latitude,p.longitude,moving?StopTime.minutes(draft.via.get(pos)):0);
         if(moving)draft.via.set(pos,target);else draft.via.add(pos,target);
         drop.apply(draft);
     }

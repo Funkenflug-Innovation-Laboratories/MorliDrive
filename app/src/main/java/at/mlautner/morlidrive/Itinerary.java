@@ -9,22 +9,30 @@ import org.json.*;
 
 final class Itinerary {
     final List<double[]> via=new ArrayList<>(),avoid=new ArrayList<>();
+    StopTime pause=StopTime.NONE;
     Itinerary(){}
-    Itinerary(LocalRoute r){via.addAll(r.remaining());avoid.addAll(r.avoid);}
+    Itinerary(LocalRoute r){pause=r.pause;via.addAll(r.remaining());avoid.addAll(r.avoid);}
     Itinerary(Context c){
         try{
             JSONArray json=new JSONArray(NavTools.prefs(c).getString("stages","[]"));
             for(int i=0;i<json.length();i++){
                 JSONArray item=json.getJSONArray(i);
-                (item.getBoolean(0)?avoid:via).add(new double[]{item.getDouble(1),item.getDouble(2)});
+                if(item.getBoolean(0))avoid.add(new double[]{item.getDouble(1),item.getDouble(2)});
+                else via.add(StopTime.point(item.getDouble(1),item.getDouble(2),item.optInt(3,0)));
             }
         }catch(JSONException bad){via.clear();avoid.clear();}
+        try{
+            JSONArray a=new JSONArray(NavTools.prefs(c).getString("stopPause","[]"));
+            if(a.length()==3 && a.getLong(0)>System.currentTimeMillis())
+                pause=new StopTime(a.getLong(0),a.getDouble(1),a.getDouble(2));
+        }catch(JSONException ignored){pause=StopTime.NONE;}
     }
     void save(Context c){
         JSONArray out=new JSONArray();
         for(boolean blocked:new boolean[]{false,true})for(double[] item:blocked?avoid:via)
-            out.put(new JSONArray().put(blocked).put(Double.toString(item[0])).put(Double.toString(item[1])));
-        NavTools.prefs(c).edit().putString("stages",out.toString()).apply();
+            out.put(new JSONArray().put(blocked).put(Double.toString(item[0])).put(Double.toString(item[1])).put(StopTime.minutes(item)));
+        JSONArray live=new JSONArray().put(pause.until).put(Double.toString(pause.lat)).put(Double.toString(pause.lon));
+        NavTools.prefs(c).edit().putString("stages",out.toString()).putString("stopPause",live.toString()).apply();
     }
     static boolean visit(Context c,LocalRoute r,TripEngine.Fix f){
         if(f.accuracy<=25 && r.visit(f.lat,f.lon)){new Itinerary(r).save(c);return true;}return false;
