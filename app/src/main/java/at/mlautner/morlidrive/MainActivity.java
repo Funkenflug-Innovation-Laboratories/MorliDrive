@@ -210,7 +210,10 @@ public final class MainActivity extends android.app.Activity {
         }
         view.requestFocus();
         this.driveShown = view == this.drivePage;
-        if (driveShown) chrome.bind(shortcutsBar,zoomBar,gpsButton,navigationBar);
+        boolean compact=driveShown && getResources().getConfiguration().orientation==
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        if(compact)chrome.bind(navigationBar,zoomBar,gpsButton);
+        else if (driveShown) chrome.bind(shortcutsBar,zoomBar,gpsButton,navigationBar);
         else chrome.bind();
         if (this.vehicleOpen) ObdClient.exploreUntil=0;
         this.vehicleOpen = false;
@@ -218,6 +221,8 @@ public final class MainActivity extends android.app.Activity {
         this.backAction = runnable;
         this.navigationBar.setVisibility(area != MainActivity.Area.INTRO ? android.view.View.VISIBLE : android.view.View.GONE);
         this.navigationBar.removeAllViews();
+        if(compact)navigationBar.setPadding(dp(6),0,dp(6),0);
+        else navigationBar.setPadding(dp(9),dp(6),dp(9),dp(8));
         add(this.navigationBar, this.ui.tab("Fahren", R.drawable.ic_car, area == MainActivity.Area.DRIVE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda42
             @Override // Runnable
             public final void run() {
@@ -236,6 +241,19 @@ public final class MainActivity extends android.app.Activity {
                 m51lambda$show$2$atmlautnermorlidriveMainActivity(area);
             }
         }), 0, 52, 1.0f);
+        if(compact){
+            // One row in landscape. The shortcuts scroll and the three tabs stay pinned.
+            for(int i=0;i<navigationBar.getChildCount();i++){
+                Button tab=(Button)navigationBar.getChildAt(i);
+                ui.compactTile(tab);
+                LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)tab.getLayoutParams();
+                lp.width=dp(i==2?88:60);
+                lp.height=dp(48);
+                lp.weight=0;
+                tab.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            }
+            navigationBar.addView(shortcutsBar,0,new LinearLayout.LayoutParams(0,-2,1));
+        }
         immersive();
     }
 
@@ -453,15 +471,17 @@ public final class MainActivity extends android.app.Activity {
             }
             Button tile = ui.tile(name,icon,name.equals("Navi")?layout97.accent:color,name.equals("Navi"),action);
             tile.setMinWidth(dp(74));
-            add(actions,tile,-2,62,1);
+            if(!portrait)ui.compactTile(tile);
+            add(actions,tile,-2,portrait?62:48,1);
         }
         for(String favorite:new String[]{"Zuhause","Arbeit"}){
             Button b=ui.tile(favorite,R.drawable.ic_nav,layout97.accent,false,()->favorite(favorite));
-            add(actions,b,-2,62,1);
+            if(!portrait)ui.compactTile(b);
+            add(actions,b,-2,portrait?62:48,1);
         }
         strip.addView(actions);
         shortcutsBar = strip;
-        if (actions.getChildCount()>0) root.addView(strip,-1,-2);
+        if (portrait && actions.getChildCount()>0) root.addView(strip,-1,-2);
         return root;
     }
 

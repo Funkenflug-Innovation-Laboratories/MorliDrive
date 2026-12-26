@@ -1,4 +1,10 @@
-# Spurfalke 0.9.16 Lab
+# Spurfalke 0.9.17 Lab
+
+Im Querformat teilen sich Schnellaktionen und Hauptnavigation eine Zeile. Die Symbole sind 17 dp groß, die Tasten bleiben mindestens 48 dp hoch. Die Schnellaktionen lassen sich bei geringer Bildschirmbreite seitlich verschieben. Fahren, Tanken und Einstellungen bleiben rechts erreichbar. Das Hochformat verwendet die bisherigen zwei Reihen.
+
+Die Cockpit-Tests prüfen 360 × 760, 640 × 320, 800 × 360 und 914 × 411 dp sowie den Wechsel zwischen Einstellungen und Fahransicht. Die zwölf Kurvenfahrten und ihre Prüfungen sind weiterhin Teil der Tests.
+
+## Archiv · Spurfalke 0.9.16 Lab
 
 Die Kursberechnung und die Kameraführung prüfen Positionssprünge mit denselben Distanzgrenzen. Bei durchgehenden, plausiblen Drehbewegungen darf die kalibrierte Halterung eine kurze Abweichung vom GPS-Kurs überbrücken. Beim automatischen Zoomen bleibt der aktuelle Kartenmittelpunkt erhalten, bevor die Kamera der Fahrt weiter folgt. Details enthält der [Vergleich der zwölf Fahrten](docs/Kreisverkehr-0.9.16.md).
 

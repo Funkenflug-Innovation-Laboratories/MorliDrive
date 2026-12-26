@@ -116,6 +116,16 @@ final class DriveUi {
         return b;
     }
 
+    void compactTile(Button button){
+        android.graphics.drawable.Drawable icon=button.getCompoundDrawables()[1];
+        icon.setBounds(0,0,dp(17),dp(17));
+        button.setCompoundDrawables(null,icon,null,null);
+        button.setCompoundDrawablePadding(dp(2));
+        button.setTextSize(11);
+        button.setPadding(dp(3),dp(4),dp(3),dp(3));
+        button.setMinWidth(dp(54));
+    }
+
     Button tab(String label, int icon, boolean active, Runnable action) {
         Button b = tile(label,icon,active ? BLUE : MUTED,false,action);
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),

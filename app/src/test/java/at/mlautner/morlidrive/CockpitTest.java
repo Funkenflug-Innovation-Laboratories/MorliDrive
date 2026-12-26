@@ -20,6 +20,32 @@ public class CockpitTest {
     @Test @Config(qualifiers="w800dp-h360dp-land-mdpi")
     public void landscape() throws Exception { preview(800,360); }
 
+    @Test @Config(qualifiers="w914dp-h411dp-land-mdpi")
+    public void a71Landscape() throws Exception { preview(914,411); }
+
+    @Test @Config(qualifiers="w640dp-h320dp-land-mdpi")
+    public void landscapeTabsReturnToSameScrollStrip(){
+        Context c=RuntimeEnvironment.getApplication();
+        try(Store db=new Store(c)){db.set("intro_seen","true");db.set("offline_only","true");}
+        try(org.robolectric.android.controller.ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).create().start()){
+            MainActivity a=controller.get();
+            DriveService.latest=null;
+            View root=a.findViewById(android.R.id.content);
+            View nav=find(root,"Navi");
+            root.measure(View.MeasureSpec.makeMeasureSpec(640,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY));
+            root.layout(0,0,640,320);
+            Assert.assertTrue(((View)nav.getParent()).getWidth()>((View)nav.getParent().getParent()).getWidth());
+            for(int i=0;i<2;i++){
+                find(root,"Einstellungen").performClick();
+                Assert.assertNotNull(find(root,"Cockpit gestalten"));
+                a.openDrive();
+                Assert.assertSame(nav,find(root,"Navi"));
+                Assert.assertNotNull(find(root,"Tanken"));
+            }
+        }
+    }
+
     @Test public void followAcrossNorthAndChangeTarget(){
         MapScene.Axis axis=new MapScene.Axis();
         float a=359;
@@ -137,7 +163,19 @@ public class CockpitTest {
             java.util.ArrayList<View> hits=new java.util.ArrayList<>();
             content.findViewsWithText(hits,"Navi",View.FIND_VIEWS_WITH_TEXT);
             Assert.assertTrue(hits.stream().anyMatch(v -> v instanceof Button && v.getWidth()>=48));
-            Assert.assertTrue(((View)target.getParent()).getHeight()>=125);
+            Button nav=(Button)hits.stream().filter(v->v instanceof Button).findFirst().get();
+            Assert.assertEquals(w>h?48:62,nav.getHeight());
+            Assert.assertEquals(w>h?17:22,nav.getCompoundDrawables()[1].getBounds().height());
+            if(w>h){
+                int[] pos=new int[2];nav.getLocationInWindow(pos);
+                for(String label:new String[]{"Radar","Fahren","Tanken","Einstellungen"}){
+                    Button tab=(Button)find(content,label);
+                    int[] xy=new int[2];tab.getLocationInWindow(xy);
+                    Assert.assertEquals(pos[1],xy[1]);
+                    Assert.assertTrue(tab.getWidth()>=48 && tab.getHeight()>=48);
+                }
+            }
+            Assert.assertTrue(((View)target.getParent()).getHeight()>=(w>h?240:125));
             hits.clear();
             content.findViewsWithText(hits,"OBD",View.FIND_VIEWS_WITH_TEXT);
             Assert.assertTrue(hits.isEmpty());
@@ -158,7 +196,7 @@ public class CockpitTest {
             content.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
                             View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
             content.layout(0,0,w,h);
-            Assert.assertTrue(((View)target.getParent()).getHeight()>=before+100);
+            Assert.assertTrue(((View)target.getParent()).getHeight()>=before+(w>h?54:100));
             content.draw(new Canvas(image));
             try(FileOutputStream out=new FileOutputStream("build/preview-"+w+"-idle.png")){
                 image.compress(Bitmap.CompressFormat.PNG,100,out);
