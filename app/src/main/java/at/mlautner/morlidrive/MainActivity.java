@@ -1639,12 +1639,11 @@ public final class MainActivity extends android.app.Activity {
     /* JADX INFO: Access modifiers changed from: private */
     public void refresh() {
         android.content.Intent intentRegisterReceiver = registerReceiver(null, new android.content.IntentFilter("android.intent.action.BATTERY_CHANGED"));
-        if (intentRegisterReceiver == null || intentRegisterReceiver.getIntExtra("plugged", 0) == 0) {
-            getWindow().clearFlags(128);
-        } else {
-            getWindow().addFlags(128);
-        }
-        comfort.tick(driveShown && fullMap==null && kiosk,intentRegisterReceiver!=null && intentRegisterReceiver.getIntExtra("plugged",0)!=0);
+        boolean plugged=intentRegisterReceiver!=null && intentRegisterReceiver.getIntExtra("plugged",0)!=0;
+        int keep=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        if(((getWindow().getAttributes().flags & keep)!=0)!=plugged)
+            getWindow().setFlags(plugged?keep:0,keep);
+        comfort.tick(driveShown && fullMap==null && kiosk,plugged);
         if(!DriveService.driving)autoExpanded=false;
         if(driveShown && cockpitVehicle!=store.activeVehicle()){recreate();return;}
         if(driveShown && DriveService.driving && !autoExpanded && NavTools.prefs(this).getBoolean("autoFull",false)){
@@ -1668,10 +1667,10 @@ public final class MainActivity extends android.app.Activity {
             TripEngine.Fix fix = DriveService.latest;
             boolean zFresh = fresh();
             speed.refreshSpeed();
-            totalDistance.setText(store.calibrated()?"Gesamt · "+layout97.value(2,null):"Gesamt · nicht kalibriert");
-            this.clock.setText(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date()));
-            this.trip.setText(layout97.value(layout97.top,ObdClient.latest));
-            this.odo.setText(layout97.value(layout97.bottom,ObdClient.latest));
+            DriveUi.updateText(totalDistance,store.calibrated()?"Gesamt · "+layout97.value(2,null):"Gesamt · nicht kalibriert");
+            DriveUi.updateText(this.clock,new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date()));
+            DriveUi.updateText(this.trip,layout97.value(layout97.top,ObdClient.latest));
+            DriveUi.updateText(this.odo,layout97.value(layout97.bottom,ObdClient.latest));
             directions.update(fix);
             this.map.update(fix, DriveService.driving);
             ObdClient.Snapshot snapshot = ObdClient.latest;
@@ -1679,28 +1678,25 @@ public final class MainActivity extends android.app.Activity {
             String warm=NavTools.prefs(this).getBoolean("showHeat",true)?Comfort.warmth(snapshot):"";
             boolean hasFuel=snapshot!=null && Double.isFinite(snapshot.get(47)) || Double.isFinite(layout97.estimate());
             if(getResources().getConfiguration().orientation!=2)warm=warm.replace("Wasser ","W ").replace(" · wärmt"," ↑").replace(" · kalt"," ↓");
-            heat.setText(warm);
+            DriveUi.updateText(heat,warm);
             heat.setVisibility(warm.isEmpty()?View.GONE:View.VISIBLE);
-            fuelLevel.setText(hasFuel?"Tank "+layout97.fuel(snapshot):"");
+            DriveUi.updateText(fuelLevel,hasFuel?"Tank "+layout97.fuel(snapshot):"");
             fuelLevel.setVisibility(hasFuel?View.VISIBLE:View.GONE);
             ((View)heat.getParent()).setVisibility(hasFuel || !warm.isEmpty()?View.VISIBLE:View.GONE);
             String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null,!speed.dual);
             extraMetrics.setVisibility(extras.isEmpty()?View.GONE:View.VISIBLE);
-            extraMetrics.setText(extras);
+            DriveUi.updateText(extraMetrics,extras);
             if (android.os.SystemClock.elapsedRealtime() - this.lastWarningCheck > 5000) {
                 this.lastWarningCheck = android.os.SystemClock.elapsedRealtime();
-                nearby(zFresh ? fix : null);
-                if(warning.length()==0)warning.setText(Garage.alert(store));
+                String message=nearby(zFresh ? fix : null);
+                DriveUi.updateText(warning,message.isEmpty()?Garage.alert(store):message);
                 warning.setVisibility(warning.length()==0 ? View.GONE : View.VISIBLE);
             }
         }
     }
 
-    private void nearby(TripEngine.Fix fix) {
-        if (fix == null) {
-            this.warning.setText("");
-            return;
-        }
+    private String nearby(TripEngine.Fix fix) {
+        if(fix==null)return "";
         org.json.JSONArray jSONArrayQuery = this.store.query("SELECT * FROM marks WHERE deleted=0 AND (kind='Radar' OR kind='Gefahr') AND time>? AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?", Long.toString(System.currentTimeMillis() - 604800000), Double.toString(fix.lat - 0.01d), Double.toString(fix.lat + 0.01d), Double.toString(fix.lon - 0.03d), Double.toString(fix.lon + 0.03d));
         double d = 501.0d;
         String strOptString = "";
@@ -1712,7 +1708,7 @@ public final class MainActivity extends android.app.Activity {
                 d = dMeters;
             }
         }
-        this.warning.setText(strOptString.isEmpty() ? "" : strOptString + "-Markierung ca. " + (Math.round(d / 10.0d) * 10) + " m (ungeprüft)");
+        return strOptString.isEmpty() ? "" : strOptString + "-Markierung ca. " + (Math.round(d / 10.0d) * 10) + " m (ungeprüft)";
     }
 
     void toast(String str) {

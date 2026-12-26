@@ -207,7 +207,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                 buildings.roads(here,next,Double.NaN,(name,streetAfter)->post(()->{
                     if(g!=null && !streetAfter.isEmpty() && !g.end)route.streets.put(g.next,streetAfter);
                     if(gen!=roadGeneration)return;
-                    street.setText(name);
+                    DriveUi.updateText(street,name);
                     street.setVisibility(!showName||name.isEmpty()||selecting?GONE:VISIBLE);
                 }));
             }else street.setVisibility(GONE);

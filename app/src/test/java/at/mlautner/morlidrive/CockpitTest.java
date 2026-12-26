@@ -61,6 +61,24 @@ public class CockpitTest {
         Assert.assertTrue(axis.step(a,-40,.016f,650)<a);
         Assert.assertEquals(25,axis.step(a,25,.016f,0),0);
     }
+    @Test public void stableReadoutsSkipRedundantUpdates(){
+        TextView value=new TextView(RuntimeEnvironment.getApplication());
+        java.util.concurrent.atomic.AtomicInteger changes=new java.util.concurrent.atomic.AtomicInteger();
+        value.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){changes.incrementAndGet();}
+            public void afterTextChanged(android.text.Editable s){}
+        });
+        DriveUi.updateText(value,"12,4 km");
+        DriveUi.updateText(value,new String("12,4 km"));
+        Assert.assertEquals(1,changes.get());
+        DriveUi.updateText(value,"12,5 km");
+        Assert.assertEquals("12,5 km",value.getText().toString());
+        DriveUi.updateText(value,"");
+        Assert.assertEquals(3,changes.get());
+        Assert.assertEquals(0,value.length());
+    }
+
     @Test public void controlsRespectSettingsAndDetachedMap(){
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
         MapControls controls=new MapControls();

@@ -1,4 +1,8 @@
-# Spurfalke 0.9.23 Lab
+# Spurfalke 0.9.24 Lab
+
+Das Cockpit aktualisiert Texte, Straßennamen und die Einstellung für das Wachhalten des Displays nur bei Änderungen. Hinweise zu Markierungen und Wartung werden vor der Anzeige zusammen ausgewertet. Das vermeidet wiederholte Layoutberechnungen während der Kartendrehung. Kartenfilter, Animationszeiten und Fahrterkennung bleiben unverändert.
+
+## Archiv · Spurfalke 0.9.23 Lab
 
 Die Karte folgt Kurven schneller, wenn die Verschiebung zwischen zwei GPS-Positionen die gemeldete Kursänderung bestätigt. Bei 8 bis 65 Grad Richtungsänderung übernimmt der Filter dann 95 Prozent des Winkelunterschieds. Voraussetzungen sind mindestens 10 km/h, höchstens zwei Sekunden Abstand und eine Bewegung, die mindestens vier Meter und mindestens die angegebene GPS-Genauigkeit erreicht. Bei unsicherem Empfang, kleinen Schwankungen und großen Richtungswechseln bleibt die bisherige Filterung erhalten. Die eingestellten Animationszeiten bleiben gleich.
 

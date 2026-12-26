@@ -59,6 +59,11 @@ final class DriveUi {
         return view;
     }
 
+    // TextView.setText can trigger a full measure pass, even for equal strings.
+    static void updateText(TextView label,String text){
+        if(!android.text.TextUtils.equals(label.getText(),text))label.setText(text);
+    }
+
     TextView title(String content, int size, int color) {
         TextView view = text(content, size, color);
         view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
