@@ -455,7 +455,9 @@ public final class MainActivity extends android.app.Activity {
             add(body,frame,-1,0,1);
         } else {
             int widthDp=getResources().getConfiguration().screenWidthDp;
-            int panelWidth=Math.max(152,Math.min(212,widthDp/5));
+            // Keep the 0.9.19 dial scale independent of the narrower panel.
+            speed.referenceWidthPx=dp(Math.max(152,Math.min(212,widthDp/5)))-2*dp(3);
+            int panelWidth=Math.max(130,Math.min(178,widthDp/6));
             add(body,frame,0,-1,1);
             ScrollView scroll = new ScrollView(this);
             scroll.setFillViewport(true);

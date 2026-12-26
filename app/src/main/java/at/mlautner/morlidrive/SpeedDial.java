@@ -13,6 +13,7 @@ final class SpeedDial extends View {
 
     int accent=DriveUi.BLUE;
     boolean dual,stacked;
+    int referenceWidthPx;
     private String ecu="–",accuracy="GPS –";
     private final int obdColor;
     private final DisplaySpeed gpsDisplay=new DisplaySpeed(),obdDisplay=new DisplaySpeed();
@@ -71,10 +72,15 @@ final class SpeedDial extends View {
         invalidate();
     }
 
+    float stackedScale(){
+        int width=referenceWidthPx>0?referenceWidthPx:getWidth();
+        return Math.min(width/146f,getHeight()/148f);
+    }
+
     private void drawRow(Canvas canvas,float center,String label,String number,int color){
         canvas.save();
         canvas.translate(getWidth()/2f,center);
-        float scale=Math.min(getWidth()/146f,getHeight()/148f);
+        float scale=stackedScale();
         canvas.scale(scale,scale);
         ink.setStyle(Paint.Style.FILL);
         ink.setTypeface(digits);

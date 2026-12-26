@@ -168,12 +168,21 @@ public class CockpitTest {
             Assert.assertEquals(w>h?17:22,nav.getCompoundDrawables()[1].getBounds().height());
             if(w>h){
                 int mapWidth=((View)target.getParent()).getWidth();
-                Assert.assertEquals(w-24-w/5,mapWidth,1);
+                Assert.assertEquals(w-24-w/6,mapWidth,1);
                 View distance=find(content,"FAHRTSTRECKE"),time=find(content,"FAHRZEIT");
                 Rect d=new Rect(),f=new Rect(),dial=new Rect();
                 ViewGroup readings=(ViewGroup)distance.getParent();
                 SpeedDial speeds=(SpeedDial)((ViewGroup)readings.getParent()).getChildAt(0);
                 Assert.assertTrue(speeds.stacked && speeds.dual);
+                float previousScale=Math.min((w/5-6)/146f,speeds.getHeight()/148f);
+                Assert.assertEquals(previousScale,speeds.stackedScale(),.0001f);
+                Paint digits=new Paint(Paint.ANTI_ALIAS_FLAG);
+                digits.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+                digits.setTextSize(41);
+                float numberWidth=digits.measureText("888");
+                digits.setTextSize(12);
+                Assert.assertTrue((numberWidth+5+digits.measureText("km/h"))*previousScale
+                        <=speeds.getWidth()-4);
                 distance.getDrawingRect(d);
                 View duration=readings.getChildAt(readings.indexOfChild(time)+1);
                 duration.getDrawingRect(f);

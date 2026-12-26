@@ -1,4 +1,8 @@
-# Spurfalke 0.9.19 Lab
+# Spurfalke 0.9.20 Lab
+
+Im Querformat ist die rechte Spalte auf ein Sechstel der Fensterbreite begrenzt (130 bis 178 dp). Der Doppeltacho behält die Zifferngröße von 0.9.19 bei. Die Karte nutzt den frei gewordenen Platz. Im Hochformat bleibt die bisherige Darstellung erhalten.
+
+## Archiv · Spurfalke 0.9.19 Lab
 
 Im Querformat zeigt der Doppeltacho GPS und OBD untereinander. Darunter stehen die beiden gewählten Fahrwerte, standardmäßig Fahrtstrecke und Fahrzeit. Die rechte Spalte nimmt ein Fünftel der Fensterbreite ein, mindestens 152 und höchstens 212 dp. Die Reihenfolge im Hochformat und die gewählten Fahrzeugdaten bleiben erhalten.
 
