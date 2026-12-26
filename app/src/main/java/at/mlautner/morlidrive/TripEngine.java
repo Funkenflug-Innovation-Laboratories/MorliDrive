@@ -12,7 +12,24 @@ public final class TripEngine {
     }
     public boolean active; public long lastMoving=-1, candidate=-1; public double distanceM, candidateM;
     public Fix previous, candidateFirst;
-    public Event accept(Fix f){
+    // Speed events arrive independently of GPS. Never invent a position for them.
+    public Event obdSpeed(long mono,double kmh){
+        if(!Double.isFinite(kmh) || kmh<0 || kmh>250 || mono<lastMoving)return Event.NONE;
+        if(kmh==0){
+            if(active && lastMoving>=0 && mono-lastMoving>=STOP_MS){finish();return Event.STOP;}
+            return Event.NONE;
+        }
+        lastMoving=mono;
+        if(active)return Event.NONE;
+        active=true;
+        boolean buffered=candidate>=0 && previous!=null && mono-previous.mono<=MAX_GAP_MS;
+        distanceM=buffered?candidateM:0;
+        if(!buffered){previous=null;candidateFirst=null;}
+        candidate=-1;candidateM=0;
+        return Event.START;
+    }
+    public Event accept(Fix f){return accept(f,false);}
+    public Event accept(Fix f,boolean obdStopped){
         if(!f.valid() || (previous!=null && f.mono<=previous.mono))return Event.NONE;
         boolean connected=previous!=null && f.mono-previous.mono<=MAX_GAP_MS;
         double d=connected?meters(previous,f):0;
@@ -20,15 +37,15 @@ public final class TripEngine {
         boolean plausible=connected && d<=Math.max(35, dt*85) && d>=2 && f.kmh>=3;
         previous=f;
         if(!active){
-            if(f.kmh>=8){
+            if(!obdStopped && f.kmh>=8){
                 if(candidate<0 || !connected || d>Math.max(35,dt*85)){candidate=f.mono;candidateFirst=f;candidateM=0;}
                 else if(plausible)candidateM+=d;
                 if(f.mono-candidate>=START_MS){active=true;distanceM=candidateM;lastMoving=f.mono;return Event.START;}
             }else{candidate=-1;candidateM=0;candidateFirst=null;}
             return Event.NONE;
         }
-        if(f.kmh>=3)lastMoving=f.mono;
-        if(plausible)distanceM+=d;
+        if(!obdStopped && f.kmh>=3)lastMoving=Math.max(lastMoving,f.mono);
+        if(!obdStopped && plausible)distanceM+=d;
         if(lastMoving>=0&&f.mono-lastMoving>=STOP_MS){finish();return Event.STOP;}
         return Event.NONE;
     }

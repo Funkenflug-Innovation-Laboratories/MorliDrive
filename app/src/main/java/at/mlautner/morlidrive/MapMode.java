@@ -60,13 +60,25 @@ final class MapMode {
     static final class Camera {
         private TripEngine.Fix last;
         private int backwards;
-        void clear(){last=null;backwards=0;}
+        private long lastSeen=-1;
+        private TripEngine.Fix suspect;
+        void clear(){last=null;backwards=0;lastSeen=-1;suspect=null;}
         boolean accept(TripEngine.Fix fix,double heading){
-            if(last!=null && fix.mono-last.mono<=TripEngine.MAX_GAP_MS){
+            if(!fix.valid() || fix.mono<=lastSeen)return false;
+            boolean continuous=last!=null && fix.mono-lastSeen<=TripEngine.MAX_GAP_MS;
+            lastSeen=fix.mono;
+            if(continuous){
                 if(!reachable(last,fix))return false;
                 double meters=TripEngine.meters(last,fix);
                 double noise=Math.max(3,Math.min(14,(last.accuracy+fix.accuracy)*.65));
-                if(fix.kmh<3 && meters<noise)return false;
+                // Rejected stationary samples still prove that reception has not stopped.
+                if(fix.kmh<3 && meters<Math.max(10,noise))return false;
+                double expected=Math.max(last.kmh,fix.kmh)*(fix.mono-last.mono)/3600d;
+                if(meters>expected+Math.max(12,noise)){
+                    TripEngine.Fix prior=suspect;
+                    suspect=fix;
+                    if(prior==null || fix.mono-prior.mono>3500 || !reachable(prior,fix))return false;
+                }
                 if(Double.isFinite(heading) && meters>.5){
                     double north=fix.lat-last.lat;
                     double east=(fix.lon-last.lon)*Math.cos(Math.toRadians(fix.lat));
@@ -77,7 +89,7 @@ final class MapMode {
                     }
                 }
             }
-            backwards=0;last=fix;return true;
+            suspect=null;backwards=0;last=fix;return true;
         }
     }
 

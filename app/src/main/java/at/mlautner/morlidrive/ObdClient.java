@@ -7,9 +7,15 @@ final class ObdClient implements AutoCloseable {
     static volatile long exploreUntil,scanUntil,scannedAt;
     static volatile String diagnostic="";
     static volatile String status="OBD aus"; static volatile Snapshot latest; static volatile Set<Integer> supported=null; static volatile Set<Integer> requested=Collections.emptySet();
-    static final class Snapshot {final long time;final Map<Integer,Double> values;final Map<Integer,Long> times;Snapshot(Map<Integer,Double> v,Map<Integer,Long> t){time=SystemClock.elapsedRealtime();values=Collections.unmodifiableMap(new HashMap<>(v));times=Collections.unmodifiableMap(new HashMap<>(t));}double get(int p){Long at=times.get(p);return at==null||SystemClock.elapsedRealtime()-at>15000?Double.NaN:values.getOrDefault(p,Double.NaN);}}
+    static final class Snapshot {final String adapter;final long time;final Map<Integer,Double> values;final Map<Integer,Long> times;Snapshot(Map<Integer,Double> v,Map<Integer,Long> t){this(v,t,"");}Snapshot(Map<Integer,Double> v,Map<Integer,Long> t,String mac){adapter=mac;time=SystemClock.elapsedRealtime();values=Collections.unmodifiableMap(new HashMap<>(v));times=Collections.unmodifiableMap(new HashMap<>(t));}
+        boolean stopped(){
+            Long at=times.get(0x0D);
+            return at!=null && SystemClock.elapsedRealtime()-at<=3000 && get(0x0D)==0;
+        }
+        double get(int p){Long at=times.get(p);return at==null||SystemClock.elapsedRealtime()-at>15000?Double.NaN:values.getOrDefault(p,Double.NaN);}}
     private final Context ctx;private final String mac;private volatile boolean closed;private volatile BluetoothSocket socket;private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor();private final Thread thread;
-    ObdClient(Context c,String m){ctx=c.getApplicationContext();mac=m;thread=new Thread(this::run,"OBD-SPP");thread.start();}
+    private final java.util.function.BiConsumer<Long,Double> speedListener;
+    ObdClient(Context c,String m,java.util.function.BiConsumer<Long,Double> listener){speedListener=listener;ctx=c.getApplicationContext();mac=m;thread=new Thread(this::run,"OBD-SPP");thread.start();}
     private static volatile long manualUntil;
     static void testForFiveMinutes(){ manualUntil=SystemClock.elapsedRealtime()+300000L; }
     private boolean vinFailed, plugged;
@@ -41,9 +47,10 @@ final class ObdClient implements AutoCloseable {
                 diagnostic=Faults.decode(exchange(s,in,out,"03",8000));
                 scannedAt=SystemClock.elapsedRealtime();
             }
-            Set<Integer> poll=new LinkedHashSet<>(Arrays.asList(0x0C,0x0D,0x05,0x42,0x2F,0x04,0x0F,0x11,0x5E));poll.addAll(requested);
+            Set<Integer> poll=new LinkedHashSet<>(Arrays.asList(0x0D,0x0C,0x05,0x42,0x2F,0x04,0x0F,0x11,0x5E));if(supported!=null && supported.contains(0xA6))poll.add(0xA6);
+            poll.addAll(requested);
             if(recordExtra || SystemClock.elapsedRealtime()<exploreUntil)cursor=LiveData.extend(poll,supported,cursor);
-            boolean got=false;for(int p:poll){if(closed||!powered())break;if(ObdCodec.find(p)==null||(supported!=null&&!supported.contains(p)))continue;double v=ObdCodec.decode(exchange(s,in,out,String.format(Locale.US,"01%02X",p),6000),p);if(Double.isFinite(v)){values.put(p,v);times.put(p,SystemClock.elapsedRealtime());got=true;failures=0;latest=new Snapshot(values,times);status="OBD verbunden";}else{values.remove(p);times.remove(p);latest=new Snapshot(values,times);}}if(!got){status="OBD: keine ECU-Daten";if(++noData>=2)break;}else noData=0;Thread.sleep(500);}}catch(SecurityException denied){if (!closed) status = "OBD: Bluetooth-Berechtigung fehlt"; break;}catch(Exception e){if(!closed)status=failure;}finally{quietClose(socket);socket=null;if(!closed){identity="";latest=null;supported=null;}}if(!closed)try{int delay=retrySeconds(failures++);status+=" · Neuer Versuch in "+delay+" s";Thread.sleep(delay*1000L);}catch(InterruptedException ignored){}}}
+            boolean got=false;for(int p:poll){if(closed||!powered())break;if(ObdCodec.find(p)==null||(supported!=null&&!supported.contains(p)))continue;double v=ObdCodec.decode(exchange(s,in,out,String.format(Locale.US,"01%02X",p),6000),p);if(Double.isFinite(v)){values.put(p,v);times.put(p,SystemClock.elapsedRealtime());got=true;failures=0;latest=new Snapshot(values,times,mac);status="OBD verbunden";if(p==0x0D && !closed)speedListener.accept(times.get(p),v);}else{values.remove(p);times.remove(p);latest=new Snapshot(values,times,mac);}}if(!got){status="OBD: keine ECU-Daten";if(++noData>=2)break;}else noData=0;Thread.sleep(500);}}catch(SecurityException denied){if (!closed) status = "OBD: Bluetooth-Berechtigung fehlt"; break;}catch(Exception e){if(!closed)status=failure;}finally{quietClose(socket);socket=null;if(!closed){identity="";latest=null;supported=null;}}if(!closed)try{int delay=retrySeconds(failures++);status+=" · Neuer Versuch in "+delay+" s";Thread.sleep(delay*1000L);}catch(InterruptedException ignored){}}}
     private String exchange(BluetoothSocket s,InputStream in,OutputStream out,String cmd,int ms)throws IOException{ScheduledFuture<?> deadline=timer.schedule(()->quietClose(s),ms,TimeUnit.MILLISECONDS);try{out.write((cmd+"\r").getBytes(java.nio.charset.StandardCharsets.US_ASCII));out.flush();StringBuilder b=new StringBuilder();while(b.length()<8192){int c=in.read();if(c<0)throw new EOFException();if(c=='>')return b.toString();b.append((char)c);}throw new IOException("Antwort zu lang");}finally{deadline.cancel(false);}}
     private static void quietClose(BluetoothSocket s){if(s!=null)try{s.close();}catch(IOException ignored){}}
     static int retrySeconds(int failures){return 2<<Math.min(3,failures);}

@@ -67,7 +67,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         String last="";
         long start=android.os.SystemClock.elapsedRealtime();
         try(java.io.PrintWriter log=new java.io.PrintWriter(context.openFileOutput("obd-test.txt",Context.MODE_PRIVATE),true);
-            ObdClient client=new ObdClient(context,mac)){
+            ObdClient client=new ObdClient(context,mac,(at,speed)->{})){
             long first=0;
             for(int i=0;i<480;i++){
                 long now=android.os.SystemClock.elapsedRealtime();
@@ -209,7 +209,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         click(activity, "Paperless-Einstellungen");
         require(visibleText(activity, "API-Token"), "Paperless settings missing");
         click(activity, "Fahren");
-        require(visibleText(activity, "OBD"), "Driving page missing");
+        require(visibleText(activity, "Navi"), "Driving page missing");
 
         try (Store db = new Store(context)) {
             require(db.getReadableDatabase().getVersion() == 1, "Unexpected schema version");

@@ -1,4 +1,12 @@
-# Spurfalke 0.9.13 Lab
+# Spurfalke 0.9.14 Lab
+
+- Im Cockpit öffnet ein Tipp auf den Tacho die GPS-Details, langes Drücken öffnet OBD. Die doppelten Anzeigen entfallen.
+- Unter „Gesamt“ oder „Einstellungen → Fahrzeugprofil und Kilometerstand“ stehen GPS-Zähler, OBD-Gesamtstand (PID 01 A6) und Differenz. „Sync · OBD → GPS“ passt nach Bestätigung nur die Kalibrierung des aktiven Profils an. Voraussetzung sind ein aktueller Kilometerstand und 0 km/h vom Adapter.
+- Mit laufendem Aufzeichnungsdienst startet die Fahrt beim ersten positiven OBD-Tempo, auch ohne GPS-Fix. Ohne OBD-Tempo gilt die GPS-Erkennung ab 8 km/h über 10 Sekunden. Streckenpunkte stammen weiterhin aus GPS.
+- Drive14Test simuliert 120 Sekunden einschließlich Stillstand, Positionsausreißern und falscher Kursangabe. Der Kamerafilter unterscheidet laufende Standmessungen von Empfangspausen und prüft ungewöhnlich große Vorwärtsschritte. Fahrversuche stehen aus.
+- Für einen getrennten Test erzeugt `gradle :app:assembleDebug -PparallelLab` die Variante mit Endung .preview und eigenem Datenbestand.
+
+## Archiv · Spurfalke 0.9.13 Lab
 
 Spurfalke ist der neue Anzeigename von Morli Drive. Android-Paketkennung, Signatur, lokale Datenbank, Kartenordner und Schlüssel bleiben unverändert. Die Lab-APK wird als Update der bisherigen Lab-Version installiert.
 

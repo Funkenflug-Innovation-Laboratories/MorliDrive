@@ -26,7 +26,6 @@ public final class MainActivity extends android.app.Activity {
     private DriveMap map;
     private MarkerSettings markerSettings;
     private android.widget.LinearLayout navigationBar;
-    private android.widget.TextView obdText;
     private android.widget.TextView odo;
     private android.widget.FrameLayout pages;
     private CockpitActions shortcuts;
@@ -42,7 +41,6 @@ public final class MainActivity extends android.app.Activity {
         if(!new Places(this).all().containsKey(key)){toast("Bitte im Navi einen Ort als „"+key+"“ speichern");return;}
         startActivity(new Intent(this,NavigationActivity.class).putExtra("favorite",key));
     }
-    private android.widget.TextView status;
     private Store store;
     private FuelModule tankBook;
     private android.widget.TextView trip;
@@ -304,27 +302,6 @@ public final class MainActivity extends android.app.Activity {
         return super.dispatchTouchEvent(event);
     }
 
-    private TextView indicator(LinearLayout parent, String title) {
-        TextView view = label(title,12,TEXT);
-        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
-        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        dot.setSize(dp(9),dp(9));
-        dot.setColor(MUTED);
-        view.setCompoundDrawablesRelativeWithIntrinsicBounds(dot,null,null,null);
-        view.setCompoundDrawablePadding(dp(5));
-        view.setPaddingRelative(dp(6),0,dp(4),0);
-        parent.addView(view,dp(56),dp(48));
-        return view;
-    }
-
-    private void updateIndicator(TextView view, int color, String detail) {
-        android.graphics.drawable.GradientDrawable dot =
-            (android.graphics.drawable.GradientDrawable)view.getCompoundDrawablesRelative()[0];
-        dot.setColor(color);
-        view.setContentDescription(view.getText()+" · "+detail);
-        view.setTooltipText(detail);
-    }
-
     private void openObdStatus() {
         if (DriveService.driving || fresh() && !stopped()) {openSensors();return;}
         if (!hasGps()) { requestLocation(); return; }
@@ -366,16 +343,9 @@ public final class MainActivity extends android.app.Activity {
         identity.addView(vehicleTitle,-1,dp(26));
         totalDistance=ui.title("",12,DriveUi.MUTED);
         totalDistance.setSingleLine();
-        totalDistance.setOnClickListener(v->vehiclePicker());
+        totalDistance.setOnClickListener(v->{if(safe())vehicleSettings();});
         identity.addView(totalDistance,-1,dp(20));
         add(header,identity,0,-1,1);
-        status = indicator(header,"GPS");
-        status.setOnClickListener(v -> {
-            if (!hasGps()) requestLocation();
-            else new GpsPanel(this);
-        });
-        obdText = indicator(header,"OBD");
-        obdText.setOnClickListener(v -> openObdStatus());
         clock = label("",16,TEXT);
         add(header,clock,54,-1,0);
 
@@ -398,7 +368,14 @@ public final class MainActivity extends android.app.Activity {
         LinearLayout metrics = ui.row();
         panel.addView(metrics,-1,portrait ? dp(122) : -1);
         layout97=new Cockpit97(store);cockpitVehicle=store.activeVehicle();
-        speed = new SpeedDial(this);speed.accent=Palette.color(this,"gps",layout97.accent);
+        speed = new SpeedDial(this);
+        speed.setOnClickListener(v -> {
+            if(!hasGps()) requestLocation();
+            else new GpsPanel(this);
+        });
+        speed.setOnLongClickListener(v -> {openObdStatus();return true;});
+        speed.setTooltipText("GPS-Details · für OBD gedrückt halten");
+        speed.accent=Palette.color(this,"gps",layout97.accent);
         speed.dual=Palette.prefs(this).getBoolean("dual",true);
         add(metrics,speed,0,-1,speed.dual?1.45f:1);
         LinearLayout readings = ui.column();
@@ -1221,6 +1198,7 @@ public final class MainActivity extends android.app.Activity {
         });
         android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Kilometerstand", BLUE);
         final android.widget.EditText editTextField3 = this.ui.field(linearLayoutCard2, "Kilometerstand am Fahrzeug", "km", this.store.calibrated() ? String.format(java.util.Locale.US, "%.1f", Double.valueOf(this.store.odo())) : "", 8194);
+        OdometerSync.attach(this,store,ui,linearLayoutCard2,editTextField3);
         this.ui.action(linearLayoutCard2, "Kilometerstand kalibrieren", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda27
             @Override // Runnable
             public final void run() {
@@ -1610,8 +1588,6 @@ public final class MainActivity extends android.app.Activity {
             speed.setSpeed(zFresh ? fix.kmh : Double.NaN);
             speed.compare(zFresh?fix.accuracy:Double.NaN,ObdClient.latest);
             totalDistance.setText(store.calibrated()?"Gesamt · "+layout97.value(2,null):"Gesamt · nicht kalibriert");
-            updateIndicator(status,!hasGps() ? DriveUi.RED : zFresh ? DriveUi.GREEN : DriveUi.AMBER,
-                    hasGps() ? DriveService.status : "Standort fehlt");
             this.clock.setText(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date()));
             this.trip.setText(layout97.value(layout97.top,ObdClient.latest));
             this.odo.setText(layout97.value(layout97.bottom,ObdClient.latest));
@@ -1619,13 +1595,9 @@ public final class MainActivity extends android.app.Activity {
             this.map.update(fix, DriveService.driving);
             ObdClient.Snapshot snapshot = ObdClient.latest;
             boolean live = snapshot!=null && SystemClock.elapsedRealtime()-snapshot.time<=TripEngine.MAX_GAP_MS;
-            String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null);
+            String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null,!speed.dual);
             extraMetrics.setVisibility(extras.isEmpty()?View.GONE:View.VISIBLE);
             extraMetrics.setText(extras);
-            if (!hasGps() || !hasBluetooth()) updateIndicator(obdText,DriveUi.RED,"Berechtigung fehlt");
-            else if (live) updateIndicator(obdText,DriveUi.GREEN,"Verbunden");
-            else if (store.obdMac().isEmpty()) updateIndicator(obdText,MUTED,"Adapter auswählen");
-            else updateIndicator(obdText,DriveUi.AMBER,ObdClient.status);
             if (android.os.SystemClock.elapsedRealtime() - this.lastWarningCheck > 5000) {
                 this.lastWarningCheck = android.os.SystemClock.elapsedRealtime();
                 nearby(zFresh ? fix : null);

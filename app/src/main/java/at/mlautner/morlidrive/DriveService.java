@@ -86,7 +86,11 @@ public final class DriveService extends android.app.Service implements android.l
                 this.obdMac = "";
             }
             if (z && !strObdMac.isEmpty() && this.obd == null) {
-                this.obd = new ObdClient(this, strObdMac);
+                int generation=++obdGeneration;
+                this.obd = new ObdClient(this, strObdMac,(at,speed)->handler.post(()->{
+                    if(running && obd!=null && generation==obdGeneration && obdMac.equals(store.obdMac()))
+                        onSpeed(at,speed);
+                }));
                 this.obdMac = strObdMac;
             }
             if (this.lm == null) {
@@ -103,6 +107,36 @@ public final class DriveService extends android.app.Service implements android.l
         } catch (SecurityException unused2) {
             stopSelf();
             return START_NOT_STICKY;
+        }
+    }
+
+    private int obdGeneration;
+    void onSpeed(long at,double speed){
+        long age=android.os.SystemClock.elapsedRealtime()-at;
+        if(age<0 || age>3000)return;
+        long vehicle=store.activeVehicle();
+        if(vehicle!=observedVehicle){
+            if(engine.active)return;
+            observedVehicle=vehicle;
+            engine=new TripEngine();
+            pre.clear();
+        }
+        long wall=System.currentTimeMillis()-age;
+        TripEngine.Event event=engine.obdSpeed(at,speed);
+        if(event==TripEngine.Event.START){
+            boolean buffered=engine.candidateFirst!=null && !pre.isEmpty();
+            tripStarted=buffered?engine.candidateFirst.wall:wall;
+            trip=buffered?store.startBuffered(pre,engine.distanceM):store.start(wall);
+            pre.clear();
+            tripMeters=engine.distanceM;
+            driving=true;
+        }else if(event==TripEngine.Event.STOP && trip>=0){
+            store.end(trip,wall);
+            Garage.commute(this,store,trip);
+            SyncJob.schedule(this,store);
+            trip=-1;
+            tripMeters=0;
+            driving=false;
         }
     }
 
@@ -141,7 +175,9 @@ public final class DriveService extends android.app.Service implements android.l
             if(obd!=null)obd.recordExtra=recording && "1".equals(store.get("record_extra","0"));
             if(recording)fix.sensors=Telemetry.sample(ObdClient.latest,fix.mono);
             boolean z = this.engine.active;
-            TripEngine.Event eventAccept = this.engine.accept(fix);
+            ObdClient.Snapshot data=ObdClient.latest;
+            boolean stopped=obd!=null && data!=null && data.stopped() && obdMac.equals(data.adapter) && obdMac.equals(store.obdMac());
+            TripEngine.Event eventAccept = this.engine.accept(fix,stopped);
             if (!z) {
                 if (this.engine.candidate < 0) {
                     this.pre.clear();
@@ -195,6 +231,7 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override // android.app.Service
     public void onDestroy() {
+        obdGeneration++;
         ObdClient obdClient = this.obd;
         if (obdClient != null) {
             obdClient.close();
@@ -205,7 +242,7 @@ public final class DriveService extends android.app.Service implements android.l
         }
         long j = this.trip;
         if (j >= 0) {
-            this.store.end(j, latest != null ? latest.wall : System.currentTimeMillis());SyncJob.schedule(this,store);
+            this.store.end(j, Math.max(tripStarted,latest != null ? latest.wall : System.currentTimeMillis()));SyncJob.schedule(this,store);
         }
         this.handler.removeCallbacksAndMessages(null);
         this.store.close();

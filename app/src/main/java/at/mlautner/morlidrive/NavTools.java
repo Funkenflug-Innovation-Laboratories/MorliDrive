@@ -39,9 +39,12 @@ final class NavTools {
     }
 
     static String metrics(Context c,TripEngine.Fix f,ObdClient.Snapshot data){
+        return metrics(c,f,data,true);
+    }
+    static String metrics(Context c,TripEngine.Fix f,ObdClient.Snapshot data,boolean includeSpeed){
         SharedPreferences p=prefs(c);
         java.util.List<String> values=new java.util.ArrayList<>();
-        if(p.getBoolean("obdSpeed",false)){
+        if(includeSpeed && p.getBoolean("obdSpeed",false)){
             values.add("GPS "+number(f==null?Double.NaN:f.kmh,0));
             values.add("OBD "+number(data==null?Double.NaN:data.get(13),0)+" km/h");
         }

@@ -112,9 +112,10 @@ public class CockpitTest {
             DriveService.latest=new TripEngine.Fix(now,System.currentTimeMillis(),48,15,104,4);
             DriveService.driving=true;
             DriveService.tripMeters=12600;
+            DriveService.tripStarted=System.currentTimeMillis()-720000;
             DriveService.status="GPS ±4 m";
-            java.util.Map<Integer,Double> values=java.util.Map.of(12,2120d,5,87d,66,14.2,47,63d);
-            ObdClient.latest=new ObdClient.Snapshot(values,java.util.Map.of(12,now,5,now,66,now,47,now));
+            java.util.Map<Integer,Double> values=java.util.Map.of(12,2120d,5,87d,66,14.2,47,63d,13,105d);
+            ObdClient.latest=new ObdClient.Snapshot(values,java.util.Map.of(12,now,5,now,66,now,47,now,13,now));
             a.refresh();
             View content=a.findViewById(android.R.id.content);
             content.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
@@ -128,7 +129,9 @@ public class CockpitTest {
             Assert.assertTrue(((View)target.getParent()).getHeight()>=125);
             hits.clear();
             content.findViewsWithText(hits,"OBD",View.FIND_VIEWS_WITH_TEXT);
-            Assert.assertFalse(hits.isEmpty());
+            Assert.assertTrue(hits.isEmpty());
+            content.findViewsWithText(hits,"GPS",View.FIND_VIEWS_WITH_TEXT);
+            Assert.assertTrue(hits.isEmpty());
             Assert.assertTrue(target.getWidth()>=48);
             Assert.assertTrue(target.getHeight()>=48);
             Bitmap image=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
