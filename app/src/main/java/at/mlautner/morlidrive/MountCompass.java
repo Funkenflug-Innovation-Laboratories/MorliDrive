@@ -15,6 +15,7 @@ final class MountCompass implements SensorEventListener {
     private float[] axis;
     private boolean listening;
     private long lastEvent,lastFix=-1;
+    private double offset;
     private double course=Double.NaN,bias;
     private final Calibration learning=new Calibration();
 
@@ -35,14 +36,18 @@ final class MountCompass implements SensorEventListener {
         }
         boolean enabled=p.getBoolean("mount",false);
         boolean ready=p.contains("mountX");
-        String state=!enabled?"GPS aktiv":ready?"Halterung kalibriert":"Warte auf gerade Fahrt";
-        ui.add(box,ui.text(state+" · Handy im Stand fest montieren. Danach mit offener Karte mindestens 4 Sekunden geradeaus fahren (ab 15 km/h). Nach Umsetzen neu kalibrieren.",14,DriveUi.TEXT));
-        ui.action(box,enabled?"Neu kalibrieren":"Halterung kalibrieren",DriveUi.GREEN,()->{
-            if(DriveService.driving || DriveService.latest!=null && SystemClock.elapsedRealtime()-DriveService.latest.mono<5000 && DriveService.latest.kmh>=3){
+        String state=!enabled?"GPS aktiv":p.getBoolean("mountZero",false)?
+            (p.contains("mountOffset")?"0° gespeichert · GPS abgeglichen":"0° gespeichert · GPS-Abgleich beim Losfahren"):
+            ready?"Halterung kalibriert":"Warte auf gerade Fahrt";
+        ui.add(box,ui.text(state+"\nHandy im Stand fest montieren und „Jetzt geradeaus“ antippen. Nach dem Umsetzen erneut nullsetzen.",14,DriveUi.TEXT));
+        ui.action(box,"Jetzt geradeaus · 0°",DriveUi.GREEN,()->{dismiss.run();StandstillZero.show(c);});
+        ui.add(box,ui.text("Alternativ im Stand starten und danach mit offener Karte 4 Sekunden geradeaus fahren (ab 15 km/h).",14,DriveUi.TEXT));
+        ui.action(box,"Über Geradeausfahrt kalibrieren",DriveUi.BLUE,()->{
+            if(!StandstillZero.parked()){
                 Toast.makeText(c,"Bitte erst nach Fahrtende kalibrieren",Toast.LENGTH_SHORT).show();
                 return;
             }
-            p.edit().remove("mountX").remove("mountY").remove("mountZ").putBoolean("mount",true).apply();
+            p.edit().remove("mountZero").remove("mountOffset").remove("mountX").remove("mountY").remove("mountZ").putBoolean("mount",true).apply();
             dismiss.run();
             Toast.makeText(c,"Bereit für die nächste gerade Fahrt",Toast.LENGTH_LONG).show();
         });
@@ -55,6 +60,7 @@ final class MountCompass implements SensorEventListener {
     void start(){
         if(vector==null || !prefs.getBoolean("mount",false) || listening)return;
         axis=prefs.contains("mountX")?new float[]{prefs.getFloat("mountX",0),prefs.getFloat("mountY",0),prefs.getFloat("mountZ",0)}:null;
+        offset=prefs.getBoolean("mountZero",false)?prefs.getFloat("mountOffset",Float.NaN):0;
         listening=sensors.registerListener(this,vector,SensorManager.SENSOR_DELAY_GAME);
     }
     void stop(){
@@ -135,6 +141,13 @@ final class MountCompass implements SensorEventListener {
             return;
         }
         double raw=azimuth(matrix,axis)+declination;
+        if(Double.isNaN(offset)){
+            if(tunnel)return;
+            offset=StandstillZero.align(f,now,raw);
+            if(Double.isFinite(offset))prefs.edit().putFloat("mountOffset",(float)offset).apply();
+            return;
+        }
+        raw+=offset;
         if(!Double.isFinite(raw) || f.kmh<2){
             course=Double.NaN;turn.reset();
             lastFix=f.mono;

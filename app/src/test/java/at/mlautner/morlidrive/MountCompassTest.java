@@ -19,6 +19,29 @@ public class MountCompassTest {
     private TripEngine.Fix fix(int t,double speed){
         return new TripEngine.Fix(t*1000,t*1000,0,t*8/111194.9266,speed,4);
     }
+    @Test public void parkedZeroTracksTurnsAfterGpsAlignment(){
+        TripEngine.Fix f=fix(1,12);
+        assertTrue(Double.isNaN(StandstillZero.align(f,1000,0)));
+        f.measuredCourse=355;
+        assertTrue(Double.isNaN(StandstillZero.align(f,2300,0)));
+        for(float[] m:new float[][]{FLAT,VERTICAL,LANDSCAPE,turn(VERTICAL,38)}){
+            float[] axis=MountCompass.forward(m,0);
+            assertEquals(0,MapMode.delta(0,MountCompass.azimuth(m,axis)),.001);
+            double offset=StandstillZero.align(f,1100,MountCompass.azimuth(turn(m,10),axis)+4);
+            assertEquals(5,MountCompass.azimuth(turn(m,20),axis)+4+offset,.001);
+        }
+    }
+    @Test public void rejectsMovementAndInterruptedCapture(){
+        assertFalse(StandstillZero.parked(true,0,0));
+        assertFalse(StandstillZero.parked(false,3,0));
+        assertFalse(StandstillZero.parked(false,0,1));
+        assertTrue(StandstillZero.parked(false,Double.NaN,Double.NaN));
+        StandstillZero.Stable stable=new StandstillZero.Stable();
+        for(int i=0;i<12;i++)assertFalse(stable.accept(FLAT,i*50));
+        assertFalse(stable.accept(VERTICAL,600));
+        for(int i=0;i<12;i++)assertFalse(stable.accept(VERTICAL,1000+i*50));
+        assertTrue(stable.accept(VERTICAL,1600));
+    }
     @Test public void mountIndependentOfScreenAngle(){
         for(float[] m:new float[][]{FLAT,VERTICAL,LANDSCAPE,turn(VERTICAL,38)}){
             float[] axis=MountCompass.forward(m,350);

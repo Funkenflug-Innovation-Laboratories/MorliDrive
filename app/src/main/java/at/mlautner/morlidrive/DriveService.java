@@ -167,6 +167,8 @@ public final class DriveService extends android.app.Service implements android.l
         if (latest == null || elapsedRealtimeNanos > latest.mono) {
             boolean reliable = location.hasBearing() &&
                     (!location.hasBearingAccuracy() || location.getBearingAccuracyDegrees()<=35);
+            if(reliable && (!location.hasBearingAccuracy() || location.getBearingAccuracyDegrees()<=20))
+                fix.measuredCourse=location.getBearing();
             heading = course.update(fix,reliable ? location.getBearing() : Double.NaN,heading);
             latest = fix;
             this.lastValid = android.os.SystemClock.elapsedRealtime();
