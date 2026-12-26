@@ -36,7 +36,7 @@ final class OfflineBasemap {
     }
 
     static int load(MapView map, MapPacks packs, Consumer<File> unreadable) {
-        MultiMapDataStore maps = new MultiMapDataStore(MultiMapDataStore.DataPolicy.RETURN_FIRST);
+        MultiMapDataStore maps = new MultiMapDataStore(MultiMapDataStore.DataPolicy.DEDUPLICATE);
         int count = 0;
         File[] files=packs.files(".map");
         Arrays.sort(files,(a,b)->Long.compare(b.length(),a.length()));

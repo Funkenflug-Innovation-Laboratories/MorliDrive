@@ -23,6 +23,8 @@ public final class NavigationActivity extends Activity {
     private RouteOverlay overlay;
     private LinearLayout toolbar,picker,choices;
     private RouteChoice choice;
+    private RouteDrag editor;
+    private boolean rerouting;
     private GestureDetector taps;
     private TargetCross cross;
     private boolean picking,beforePick,overview;
@@ -76,6 +78,7 @@ public final class NavigationActivity extends Activity {
         button(row,"Stopp",R.drawable.ic_stop,DriveUi.RED,this::stop);
         toolbar=row;
         choices=new LinearLayout(this);
+        choices.setBaselineAligned(false);
         choices.setVisibility(View.GONE);
         root.addView(choices,-1,-2);
         player=new LinearLayout(this);
@@ -120,7 +123,11 @@ public final class NavigationActivity extends Activity {
         MapControls.Drag drag = new MapControls.Drag();
         map.setOnTouchListener((v,e)->{
             if(demo!=null)return true;
-            if(choice!=null){taps.onTouchEvent(e);return false;}
+            if(choice!=null){
+                if(rerouting)return true;
+                if(editor.editing()){editor.touch(e);return true;}
+                taps.onTouchEvent(e);return false;
+            }
             drag.touch(v,e,follow,()->{
                 follow=false;centerButton.setSelected(false);scene.orient(false);
             },()->{
@@ -181,7 +188,7 @@ public final class NavigationActivity extends Activity {
             startForegroundService(new Intent(this,DriveService.class));
     }
     @Override protected void onResume(){super.onResume();chrome.resume();timer.post(tick);}
-    @Override protected void onPause(){chrome.pause();timer.removeCallbacks(tick);super.onPause();}
+    @Override protected void onPause(){if(editor!=null)editor.cancel();chrome.pause();timer.removeCallbacks(tick);super.onPause();}
     @Override protected void onDestroy(){
         generation++;timer.removeCallbacksAndMessages(null);
         if(map!=null)map.destroyAll();
@@ -713,12 +720,13 @@ public final class NavigationActivity extends Activity {
         choices.removeAllViews();
         choices.setVisibility(View.VISIBLE);
         goal.setLatLong(null);
+        overlay.markers(new Itinerary());
         RouteChoice shown=new RouteChoice(map,first,second,dest,token);
         choice=shown;
         taps=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent e){return true;}
             @Override public boolean onSingleTapConfirmed(MotionEvent e){
-                if(choice!=shown || isFinishing() || isDestroyed())return false;
+                if(choice!=shown || rerouting || editor.editing() || isFinishing() || isDestroyed())return false;
                 int hit=shown.hit(e.getX(),e.getY());
                 if(hit==-2)detail.setText("Gemeinsamer Abschnitt · oben die Farbe wählen");
                 if(hit>=0)selectRoute(hit);
@@ -729,9 +737,13 @@ public final class NavigationActivity extends Activity {
         routeCard(first,Palette.color(this,"route",RouteChoice.GOLD),0);
         if(shown.second!=null)routeCard(second,Palette.color(this,"alternate",RouteChoice.MINT),1);
         DriveUi ui=new DriveUi(this);
-        choices.addView(ui.button("Zurück",DriveUi.TEXT,false,this::stop),ui.dp(78),ui.dp(56));
+        Button back=ui.button("Zurück",DriveUi.TEXT,false,this::stop);
+        back.setPadding(0,0,0,0);back.setTextSize(13);
         detail.setText(shown.second!=null?Route99.compare(first,second):
                 second==null?"Eine Route verfügbar · zum Starten antippen":"Beide Wege identisch · zum Starten antippen");
+        editor=new RouteDrag(map,shown,detail,ui,draft->revise(shown,draft));
+        choices.addView(editor.button(),ui.dp(60),ui.dp(56));
+        choices.addView(back,ui.dp(58),ui.dp(56));
         choices.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
             @Override public void onLayoutChange(View view,int l,int t,int r,int b,int oldL,int oldT,int oldR,int oldB){
                 view.removeOnLayoutChangeListener(this);
@@ -744,12 +756,49 @@ public final class NavigationActivity extends Activity {
         DriveUi ui=new DriveUi(this);
         Button card=ui.button(text,color,true,()->selectRoute(index));
         card.setSingleLine(false);card.setLines(2);
+        card.setPadding(0,0,0,0);card.setTextSize(14);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,ui.dp(56),1);
         lp.setMargins(ui.dp(3),0,ui.dp(3),0);
         choices.addView(card,lp);
     }
+    private void revise(RouteChoice shown,Itinerary draft){
+        if(choice!=shown || rerouting || !parked() || SpeedDial.liveObd(ObdClient.latest,SystemClock.elapsedRealtime())>0){
+            if(choice==shown)detail.setText(R.string.nav_stationary);
+            return;
+        }
+        rerouting=true;
+        editor.button().setEnabled(false);
+        editor.preview(draft);
+        detail.setText(getString(R.string.nav_refresh,draft.via.size()));
+        LatLong start=shown.first.points.get(0),dest=shown.first.target;
+        work.execute(()->{
+            try{
+                LocalRoute first=LocalRoute.route(packs.root,start.latitude,start.longitude,dest.latitude,
+                        dest.longitude,false,draft.via,draft.avoid);
+                LocalRoute alternate;
+                try{alternate=LocalRoute.route(packs.root,start.latitude,start.longitude,dest.latitude,
+                        dest.longitude,true,draft.via,draft.avoid);}
+                catch(IOException unavailable){alternate=null;}
+                LocalRoute second=alternate;
+                ui(()->{
+                    if(choice!=shown || generation!=shown.token)return;
+                    editor.close();shown.close();rerouting=false;
+                    plan=draft;
+                    compare(first,second,dest,shown.token);
+                    map.post(()->{if(choice!=null && choice.first.route==first)choice.fit();});
+                });
+            }catch(Exception e){
+                ui(()->{
+                    if(choice!=shown)return;
+                    rerouting=false;editor.button().setEnabled(true);
+                    editor.preview(new Itinerary(shown.first.route));
+                    detail.setText(getString(R.string.nav_unchanged,e.getMessage()));
+                });
+            }
+        });
+    }
     private void selectRoute(int index){
-        if(choice==null)return;
+        if(choice==null || rerouting)return;
         RouteChoice selected=choice;
         RouteOverlay.Trip trip=index==0?selected.first:selected.second;
         if(trip==null)return;
@@ -758,6 +807,7 @@ public final class NavigationActivity extends Activity {
     }
     private void closeChoice(){
         if(choice==null)return;
+        editor.close();editor=null;rerouting=false;
         choice.close();choice=null;taps=null;
         choices.setVisibility(View.GONE);
         choices.removeAllViews();

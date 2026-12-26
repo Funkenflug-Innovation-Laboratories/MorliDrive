@@ -16,6 +16,7 @@ final class RouteChoice {
     private final ArrayList<org.mapsforge.map.layer.Layer> layers=new ArrayList<>();
     private final float density;
     final int token;
+    final JunctionLayer stops=new JunctionLayer(true);
 
     RouteChoice(MapView map,LocalRoute a,LocalRoute b,LatLong end,int token){
         this.map=map;this.token=token;
@@ -30,6 +31,9 @@ final class RouteChoice {
         }
         marker(first.points.get(0),0xff368eff);
         marker(end,0xffed3761);
+        layers.add(stops);
+        map.getLayerManager().getLayers().add(stops);
+        stops.markers(new Itinerary(a));
     }
     private void marker(LatLong point,int color){
         org.mapsforge.core.graphics.Paint fill=AndroidGraphicFactory.INSTANCE.createPaint();

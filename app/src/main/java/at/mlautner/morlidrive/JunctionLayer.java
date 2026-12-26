@@ -51,6 +51,9 @@ final class JunctionLayer extends Layer {
         }
     }
 
+    private final boolean planning;
+    JunctionLayer(){this(false);}
+    JunctionLayer(boolean planning){this.planning=planning;}
     private volatile Itinerary markers=new Itinerary();
     void markers(Itinerary plan){
         Itinerary copy=new Itinerary();copy.via.addAll(plan.via);copy.avoid.addAll(plan.avoid);
@@ -72,7 +75,7 @@ final class JunctionLayer extends Layer {
 
     @Override public void draw(BoundingBox bounds,byte zoom,org.mapsforge.core.graphics.Canvas graphics,
                               Point origin,Rotation rotation) {
-        if(zoom<9)return;
+        if(zoom<9 && !planning)return;
         Canvas c=AndroidGraphicFactory.getCanvas(graphics);
         int size=displayModel.getTileSize();
         long world=MercatorProjection.getMapSize(zoom,size);

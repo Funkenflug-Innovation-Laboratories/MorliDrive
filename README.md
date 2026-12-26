@@ -1,4 +1,23 @@
-# Spurfalke 0.9.26 Lab
+# Spurfalke 0.9.27 Lab
+
+## Route auf der Karte ändern
+
+1. Im Stand **Navi → Ziel** öffnen, Endziel wählen und **Routen vergleichen** aufrufen. Bei langen Strecken vor dem Bearbeiten zum gewünschten Abschnitt zoomen.
+2. **Ziehen** antippen. Eine farbige Linie greifen und auf der gewünschten Straße loslassen. Die App fügt den Zwischenstopp im gegriffenen Streckenabschnitt ein. Maximal zwölf Stopps sind möglich.
+3. Zum Verschieben erneut **Ziehen** wählen und die Stoppmarkierung versetzen. Antippen der Markierung im Bearbeitungsmodus öffnet die Rückfrage zum Entfernen. **Fertig** verlässt den Bearbeitungsmodus. Nach einer erfolgreichen Neuberechnung erscheint wieder der Vergleich. Eine fehlgeschlagene Änderung lässt den vorherigen Vorschlag bestehen.
+4. Zum Start die gewünschte Routenkarte mit Zeit und Strecke antippen. **Zurück** beendet den Vergleich. Alternativ vor dem Endziel Orte über **Zwischenstopp hinzufügen** einplanen und unter **Ziel → Stopps und Sperren → Sortieren** durch langes Drücken und Ziehen anordnen.
+
+Zwischenstopps sind Wegpunkte ohne hinterlegte Pausenzeit. Das Autorouting sucht befahrbare Straßen in der Nähe. Bei großem Kartenausschnitt vor dem Losfahren prüfen, ob der Vorschlag die richtige Straßenseite und Zufahrt trifft.
+
+## Grenzüberschreitendes Offline-Routing
+
+Mapsforge kombiniert überlappende Länderdateien mit DEDUPLICATE. Für Österreich, Slowenien und Kroatien sind auf den beiden Testgeräten je drei Karten und Suchdateien sowie E5_N45, E10_N45, E15_N45, E10_N40 und E15_N40 als BRouter-Segmente installiert. Die Daten stammen aus dem Kartenmanager-Katalog von Mapsforge und BRouter und sind separate Downloads.
+
+Am 26.12.2026 berechneten beide Testinstallationen mit lokalen Dateien Graz–Maribor–Zagreb über einen Stopp in Maribor (183,2 km), Ljubljana–Split (451,0 km) und Graz–Salzburg (277,9 km). Verschieben des Stopps nach Celje ergab jeweils 232,4 km für den ersten Vorschlag. Die Werte hängen von den Testkoordinaten, dem Profil und den Kartendaten ab. Die Prüfung deckt keine echte Grenzfahrt, Verkehrslage oder aktuelle Sperren ab.
+
+Die Tests BorderRouteTest und RouteDragTest prüfen die Beispielstrecken, Segmentauswahl und Reihenfolge. Für die Routingtests MORLI_TEST_ROUTER auf das lokale Verzeichnis mit car-vario.brf, lookups.dat und den genannten Routingdateien setzen.
+
+## Archiv · Spurfalke 0.9.26 Lab
 
 Die Kartenverschiebung folgt dem Displaytakt ohne das bisherige Mindestintervall von 16 ms. Die Drehung nutzt die Zeitstempel von Androids Choreographer und klingt in kleineren Winkelschritten aus. GPS-Filter, Zoom und die konfigurierten Animationszeiten bleiben erhalten. Die tatsächlich erreichte Bildrate hängt von Gerät, Displaymodus und Systemlast ab.
 
