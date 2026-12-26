@@ -101,16 +101,22 @@ final class MountCompass implements SensorEventListener {
         return listening && SystemClock.elapsedRealtime()-lastEvent<=750 && Double.isFinite(course)?course:gps;
     }
     private final Turn turn=new Turn();
+    double tunnelCourse=Double.NaN;
     private double declination;
+    static double assisted(double route,double sensor){
+        double delta=MapMode.delta(route,sensor);
+        return Math.abs(delta)<=30?route+delta*.45:route;
+    }
     private long fieldAt=-1;
     @Override public void onSensorChanged(SensorEvent event){
         long now=SystemClock.elapsedRealtime();
         if(!listening || now-lastEvent<45)return;
         TripEngine.Fix f=DriveService.latest;
-        double gps=DriveService.heading;
+        boolean tunnel=Double.isFinite(tunnelCourse) && axis!=null && f!=null && now-f.mono>=3000 && now-f.mono<=90000;
+        double gps=tunnel?tunnelCourse:DriveService.heading;
         if(event.accuracy==SensorManager.SENSOR_STATUS_UNRELIABLE ||
             event.values.length>4 && event.values[4]>.52f ||
-            f==null || now-f.mono>3000 || !Double.isFinite(gps)){
+            f==null || !tunnel && now-f.mono>3000 || !Double.isFinite(gps)){
             learning.reset();turn.reset();
             if(Double.isFinite(course)){course=Double.NaN;redraw.run();}
             return;
@@ -134,12 +140,12 @@ final class MountCompass implements SensorEventListener {
             lastFix=f.mono;
             return;
         }
-        if(lastFix!=f.mono && f.kmh>=12 && f.accuracy<=15){
+        if(!tunnel && lastFix!=f.mono && f.kmh>=12 && f.accuracy<=15){
             lastFix=f.mono;
             double error=MapMode.delta(raw+bias,gps);
             if(Math.abs(error)<25)bias=Math.max(-20,Math.min(20,bias+error*.12));
         }
-        double next=turn.update(course,raw+bias,gps,now);
+        double next=tunnel?assisted(gps,raw+bias):turn.update(course,raw+bias,gps,now);
         lastEvent=now;
         if(!Double.isFinite(course) || Math.abs(MapMode.delta(course,next))>.25){
             course=next;redraw.run();

@@ -31,6 +31,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     void clearDisplay(){
         stopPan();
         camera.clear();hasBearing=false;
+        compass.tunnelCourse=Double.NaN;
         preview=null;previewGuidance=null;
         vehicle=null;arrow.setVisibility(INVISIBLE);
         override=Double.NaN;
@@ -47,7 +48,9 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
     boolean estimate(TripEngine.Fix f,boolean follow){
         RouteOverlay.Trip active=RouteOverlay.active;
-        RouteMotion motion=tunnel.update(active==null?null:active.route,f);
+        boolean enabled=NavTools.prefs(getContext()).getBoolean("tunnelAssist",true);
+        RouteMotion motion=tunnel.update(!enabled || active==null?null:active.route,f);
+        compass.tunnelCourse=motion!=null && motion.fix.kmh>=2?motion.heading:Double.NaN;
         if(motion!=null){
             plot(motion,follow,"Tunnel · Position geschätzt (OBD)");
             return true;
@@ -65,7 +68,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         return false;
     }
     private void plot(RouteMotion m,boolean follow,String status){
-        override=m.heading;
+        override=status==null?m.heading:compass.heading(m.heading);
         LatLong point=new LatLong(m.fix.lat,m.fix.lon);
         locate(follow,point);
         move(m.fix,follow,point);

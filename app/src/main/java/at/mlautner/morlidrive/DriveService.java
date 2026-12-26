@@ -131,7 +131,7 @@ public final class DriveService extends android.app.Service implements android.l
             tripMeters=engine.distanceM;
             driving=true;
         }else if(event==TripEngine.Event.STOP && trip>=0){
-            store.end(trip,wall);
+            store.end(trip,wall);NasJob.schedule(this);
             Garage.commute(this,store,trip);
             SyncJob.schedule(this,store);
             trip=-1;
@@ -200,7 +200,7 @@ public final class DriveService extends android.app.Service implements android.l
                 if (j >= 0) {
                     this.store.point(j, fix, this.engine.distanceM);
                     if (eventAccept == TripEngine.Event.STOP) {
-                        this.store.end(this.trip, fix.wall);Garage.commute(this,store,this.trip);SyncJob.schedule(this,store);
+                        this.store.end(this.trip, fix.wall);NasJob.schedule(this);Garage.commute(this,store,this.trip);SyncJob.schedule(this,store);
                         this.trip = -1L;
                     }
                 }
@@ -242,7 +242,7 @@ public final class DriveService extends android.app.Service implements android.l
         }
         long j = this.trip;
         if (j >= 0) {
-            this.store.end(j, Math.max(tripStarted,latest != null ? latest.wall : System.currentTimeMillis()));SyncJob.schedule(this,store);
+            this.store.end(j, Math.max(tripStarted,latest != null ? latest.wall : System.currentTimeMillis()));NasJob.schedule(this);SyncJob.schedule(this,store);
         }
         this.handler.removeCallbacksAndMessages(null);
         this.store.close();

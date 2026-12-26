@@ -56,7 +56,7 @@ final class ObdClient implements AutoCloseable {
                 diagnostic=Faults.decode(exchange(s,in,out,"03",8000));
                 scannedAt=SystemClock.elapsedRealtime();
             }
-            Set<Integer> poll=new LinkedHashSet<>(Arrays.asList(0x0D,0x0C,0x05,0x42,0x2F,0x04,0x0F,0x11,0x5E));if(supported!=null && supported.contains(0xA6))poll.add(0xA6);
+            Set<Integer> poll=new LinkedHashSet<>(Arrays.asList(0x0D,0x0C,0x05,0x42,0x2F,0x04,0x0F,0x11,0x5E));if(supported!=null && supported.contains(0x5C))poll.add(0x5C);if(supported!=null && supported.contains(0xA6))poll.add(0xA6);
             poll.addAll(requested);
             if(recordExtra || SystemClock.elapsedRealtime()<exploreUntil)cursor=LiveData.extend(poll,supported,cursor);
             boolean got=false;

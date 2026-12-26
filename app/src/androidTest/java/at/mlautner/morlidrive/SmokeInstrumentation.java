@@ -31,6 +31,14 @@ public final class SmokeInstrumentation extends Instrumentation {
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
+            if ("comfort".equals(phase)) {
+                jcifs.CIFSContext client=NasJob.client("test","local");
+                if(!client.getConfig().isSigningEnforced())throw new AssertionError("SMB signing");
+                client.close();
+                result.putString("morlidrive","PASS comfort");
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             if ("obd".equals(phase)) {
                 result.putString("morlidrive", testAdapter());
                 finish(Activity.RESULT_OK, result);

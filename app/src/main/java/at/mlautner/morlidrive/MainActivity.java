@@ -13,7 +13,13 @@ public final class MainActivity extends android.app.Activity {
     private static final int MUTED = -4996399;
     private static final int TEXT = -1051140;
     private Runnable backAction;
-    private android.widget.TextView clock;
+    private android.widget.TextView clock,heat,fuelLevel;
+    private Comfort comfort;
+
+    @Override public void onUserInteraction(){
+        super.onUserInteraction();
+        if(comfort!=null)comfort.wake();
+    }
     private DawarichSettings dawarich;
     private android.view.View drivePage;
     private boolean driveShown;
@@ -110,6 +116,7 @@ public final class MainActivity extends android.app.Activity {
         this.navigationBar.setBackgroundColor(DriveUi.BACKGROUND);
         linearLayoutColumn.addView(this.navigationBar, new android.widget.LinearLayout.LayoutParams(-1, -2));
         setContentView(linearLayoutColumn);
+        comfort=new Comfort(this,linearLayoutColumn);
         if (!introSeen() || (bundle != null && MainActivity.Area.INTRO.name().equals(bundle.getString("area")))) {
             introduction(bundle == null ? null : bundle.getString("introName"), bundle == null ? null : bundle.getString("introPlate"), bundle != null ? bundle.getString("introKm") : null);
         } else if (bundle != null && MainActivity.Area.FUEL.name().equals(bundle.getString("area"))) {
@@ -316,6 +323,7 @@ public final class MainActivity extends android.app.Activity {
     private View shortcutsBar, zoomBar, gpsButton;
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if(comfort!=null && comfort.consume(event))return true;
         chrome.touch(event);
         return super.dispatchTouchEvent(event);
     }
@@ -364,6 +372,17 @@ public final class MainActivity extends android.app.Activity {
         totalDistance.setOnClickListener(v->{if(safe())vehicleSettings();});
         identity.addView(totalDistance,-1,dp(20));
         add(header,identity,0,-1,1);
+        LinearLayout health=ui.column();
+        health.setGravity(Gravity.CENTER);
+        heat=ui.title("",12,DriveUi.AMBER);
+        fuelLevel=ui.title("",12,DriveUi.GREEN);
+        for(TextView v:new TextView[]{heat,fuelLevel}){
+            v.setMaxLines(1);v.setGravity(Gravity.CENTER);
+            v.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            health.addView(v,-1,dp(20));
+        }
+        health.setVisibility(View.GONE);
+        add(header,health,getResources().getConfiguration().orientation==2?184:114,-1,0);
         clock = label("",16,TEXT);
         LinearLayout device=ui.column();
         device.setGravity(Gravity.CENTER);
@@ -1164,6 +1183,8 @@ public final class MainActivity extends android.app.Activity {
         }
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeug und Cockpit", BLUE);
+        ui.action(linearLayoutCard,"Fahrkomfort und virtueller Tank",DriveUi.GREEN,()->Comfort.show(this,store));
+        ui.action(linearLayoutCard,"Automatische NAS-Sicherung",DriveUi.BLUE,()->NasJob.settings(this));
         ui.action(linearLayoutCard,"Fahrzeugstatus und Fehlercodes",DriveUi.AMBER,()->Faults.show(this));
         ui.action(linearLayoutCard,"Garage · Wartung und Kosten",DriveUi.GREEN,this::garage);
         ui.action(linearLayoutCard,"Datenschutz, Berechtigungen und Lizenzen",DriveUi.VIOLET,()->Privacy99.show(this));
@@ -1623,6 +1644,7 @@ public final class MainActivity extends android.app.Activity {
         } else {
             getWindow().addFlags(128);
         }
+        comfort.tick(driveShown && fullMap==null && kiosk,intentRegisterReceiver!=null && intentRegisterReceiver.getIntExtra("plugged",0)!=0);
         if(!DriveService.driving)autoExpanded=false;
         if(driveShown && cockpitVehicle!=store.activeVehicle()){recreate();return;}
         if(driveShown && DriveService.driving && !autoExpanded && NavTools.prefs(this).getBoolean("autoFull",false)){
@@ -1654,6 +1676,14 @@ public final class MainActivity extends android.app.Activity {
             this.map.update(fix, DriveService.driving);
             ObdClient.Snapshot snapshot = ObdClient.latest;
             boolean live = snapshot!=null && SystemClock.elapsedRealtime()-snapshot.time<=TripEngine.MAX_GAP_MS;
+            String warm=NavTools.prefs(this).getBoolean("showHeat",true)?Comfort.warmth(snapshot):"";
+            boolean hasFuel=snapshot!=null && Double.isFinite(snapshot.get(47)) || Double.isFinite(layout97.estimate());
+            if(getResources().getConfiguration().orientation!=2)warm=warm.replace("Wasser ","W ").replace(" · wärmt"," ↑").replace(" · kalt"," ↓");
+            heat.setText(warm);
+            heat.setVisibility(warm.isEmpty()?View.GONE:View.VISIBLE);
+            fuelLevel.setText(hasFuel?"Tank "+layout97.fuel(snapshot):"");
+            fuelLevel.setVisibility(hasFuel?View.VISIBLE:View.GONE);
+            ((View)heat.getParent()).setVisibility(hasFuel || !warm.isEmpty()?View.VISIBLE:View.GONE);
             String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null,!speed.dual);
             extraMetrics.setVisibility(extras.isEmpty()?View.GONE:View.VISIBLE);
             extraMetrics.setText(extras);

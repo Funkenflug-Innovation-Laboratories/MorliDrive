@@ -153,6 +153,11 @@ public class CockpitTest {
             content.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
                             View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
             content.layout(0,0,w,h);
+            for(String sensor:new String[]{"87°","Tank 63 %"}){
+                View label=find(content,sensor);
+                Assert.assertNotNull(sensor,label);
+                Assert.assertTrue(sensor+" "+label,label.getWidth()>90 && label.getHeight()>10 && label.getVisibility()==View.VISIBLE);
+            }
             int[] location=new int[2];
             battery.getLocationInWindow(location);
             Assert.assertTrue(battery.getText().toString().contains("84 %"));

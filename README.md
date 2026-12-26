@@ -1,4 +1,14 @@
-# Spurfalke 0.9.20 Lab
+# Spurfalke 0.9.21 Lab
+
+Unter **Einstellungen → Fahrkomfort und virtueller Tank** lassen sich die Assistenzfunktionen anpassen.
+
+* Auf einer aktiven Vektorkartenroute überbrückt die Karte GPS-Lücken in kartierten Tunneln bei frischem OBD-Tempo ab drei Sekunden für bis zu 90 Sekunden. Die kalibrierte Halterung unterstützt die Pfeilrichtung bei plausiblen Sensorwerten. Nur die Anzeige wird geschätzt. Bei fehlendem Tempo, am Tunnelende oder vor der nächsten Abzweigung endet die Schätzung.
+* Tankgröße und Verbrauch in l/100 km pro Fahrzeug eintragen oder den Volltankdurchschnitt nutzen. Als Ausgangspunkt dienen der manuell eingegebene aktuelle Prozentwert oder ein Volltankeintrag mit kalibriertem Kilometerstand. Teilbetankungen im Tankbuch erfassen. Die Schätzung (≈) nutzt die aufgezeichnete Strecke. Fehlende Strecken, Standverbrauch und abweichender Verbrauch verursachen Differenzen. Ein echter OBD-Messwert hat Vorrang.
+* Kühlmittel und optional Öl erscheinen oben, im Hochformat steht W für Wasser. Die Warmfahranzeige orientiert sich am Öl, ersatzweise am Kühlmittel. Die Temperaturangaben gelten nur für den jeweils angezeigten Sensor.
+* Einbrennschutz verschiebt das Cockpit jede Minute um einen Pixel pro Achse, maximal zwei Pixel vom Ausgangspunkt. Kiosk-Standby blendet nach erkanntem Drehzahlabfall auf null oder Trennen der Stromversorgung nach 90 Sekunden bestätigtem Stand außerhalb einer Fahrt Schwarz ein. Antippen, Bewegung, Motordrehzahl oder Ladestart beenden die Blende. Android kann den Bildschirm unabhängig sperren.
+* **Automatische NAS-Sicherung** im Heim-WLAN einmalig mit privater IP/Freigabe/Ordner, eigenem NAS-Benutzer und separatem Sicherungspasswort einrichten. Standortberechtigung und Standortdienst für die WLAN-Erkennung erforderlich. Zugangsdaten sind über den Android-Schlüsselspeicher geschützt. Die App plant beim Einrichten und nach Fahrtende einen Hintergrundauftrag ein. Android bestimmt den Ausführungszeitpunkt. Bei gleichem WLAN-Namen ohne VPN wird eine verschlüsselte .mdbak-Datei über signiertes SMB2 geschrieben, zurückgelesen und bei Übereinstimmung umbenannt. Nur in vertrauenswürdigen WLANs verwenden. Ein gleichnamiges Netz ist keine eindeutige Netzidentifikation. Der Ordner muss existieren. Ältere Dateien und abgebrochene .part-Dateien bleiben erhalten. Status im NAS-Menü prüfen. Wiederherstellung über die bisherige Sicherungsfunktion. Karten und Einstellungen sind separat zu sichern.
+
+## Archiv · Spurfalke 0.9.20 Lab
 
 Im Querformat ist die rechte Spalte auf ein Sechstel der Fensterbreite begrenzt (130 bis 178 dp). Der Doppeltacho behält die Zifferngröße von 0.9.19 bei. Die Karte nutzt den frei gewordenen Platz. Im Hochformat bleibt die bisherige Darstellung erhalten.
 

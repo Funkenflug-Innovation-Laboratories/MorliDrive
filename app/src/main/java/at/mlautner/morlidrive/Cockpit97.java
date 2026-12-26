@@ -42,7 +42,19 @@ final class Cockpit97 {
     final boolean reverse;
     final Store db;
     final double tank;
-    double rate;
+    double rate,startKm,startLitres,consumption;
+    boolean calibratedStart;
+    double estimate(){
+        if(!(tank>0 && consumption>0 && startLitres>=0))return Double.NaN;
+        double distance=(calibratedStart?db.odo():db.totalKm())-startKm;
+        if(!(distance>=0))return Double.NaN;
+        return Math.max(0,Math.min(100,(startLitres-distance*consumption)*100/tank));
+    }
+    String fuel(ObdClient.Snapshot data){
+        if(data!=null && Double.isFinite(data.get(47)))return ObdClient.tankLabel(data);
+        double n=estimate();
+        return Double.isFinite(n)?Garage.fmt("≈ %.0f %%",n):ObdClient.tankLabel(data);
+    }
     Cockpit97(Store db){
         this.db=db;top=idx(db,"top",0);bottom=idx(db,"bottom",1);
         accent=colors[idx(db,"theme",0)];reverse=idx(db,"reverse",0)==1;
@@ -52,6 +64,21 @@ final class Cockpit97 {
     void recalc(){
         Logbook.Rate r=new Logbook.Rate(db.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",db.vehicleArg()));
         rate=r.km>0?r.litres/r.km:0;
+        double manual=Comfort.number(db.get(key(db,"consumption"),""));
+        consumption=manual>0?manual/100:rate;
+        double percent=Comfort.number(db.get(key(db,"startPercent"),""));
+        long time=(long)Comfort.number(db.get(key(db,"startTime"),"0"));
+        startKm=Comfort.number(db.get(key(db,"startKm"),""));
+        startLitres=percent*tank/100;
+        calibratedStart=false;
+        org.json.JSONArray rows=db.query("SELECT time,odo,full,liters FROM fuel WHERE vehicle_id=? ORDER BY time,id",db.vehicleArg());
+        for(int i=0;i<rows.length();i++){
+            org.json.JSONObject row=rows.optJSONObject(i);
+            if(Double.isFinite(percent) && row.optLong("time")<=time)continue;
+            if(row.optInt("full")==1 && db.calibrated() && row.optDouble("odo")>0){
+                startKm=row.optDouble("odo");startLitres=tank;calibratedStart=true;
+            }else startLitres+=row.optDouble("liters",0);
+        }
     }
     static String time(){
         long s=DriveService.driving?Math.max(0,System.currentTimeMillis()-DriveService.tripStarted)/1000:0;
@@ -61,7 +88,7 @@ final class Cockpit97 {
         if(index==0)return DriveService.driving?Garage.fmt("%.1f km",DriveService.tripMeters/1000):"Bereit";
         if(index==1)return time();
         if(index==2)return db.calibrated()?Garage.fmt("%,.1f km",db.odo()):"Nicht kalibriert";
-        if(index==7)return ObdClient.tankLabel(data);
+        if(index==7)return fuel(data);
         if(index==8)return data==null?"–":Telemetry.instant(data.get(94),data.get(13));
         if(index==9)return rate>0?Garage.fmt("%.1f l/100 km",rate*100):"Tankdaten fehlen";
         if(index==10){
@@ -70,9 +97,10 @@ final class Cockpit97 {
         }
         int pid=index==4?5:index==5?66:index==6?12:47;
         double n=data==null?Double.NaN:data.get(pid);
-        if(index==3 && (tank<=0 || rate<=0))return "Tankdaten fehlen";
+        if(index==3 && !Double.isFinite(n))n=estimate();
+        if(index==3 && (tank<=0 || consumption<=0))return "Tankdaten fehlen";
         if(!Double.isFinite(n))return "–";
-        if(index==3)return Garage.fmt("ca. %.0f km",tank*n/100/rate);
+        if(index==3)return Garage.fmt("ca. %.0f km",tank*n/100/consumption);
         return Garage.fmt(index==4?"%.0f °C":index==5?"%.1f V":index==6?"%.0f U/min":"%.0f %%",n);
     }
 }
