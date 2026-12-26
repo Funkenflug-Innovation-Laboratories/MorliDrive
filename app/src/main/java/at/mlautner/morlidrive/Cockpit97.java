@@ -61,6 +61,7 @@ final class Cockpit97 {
         if(index==0)return DriveService.driving?Garage.fmt("%.1f km",DriveService.tripMeters/1000):"Bereit";
         if(index==1)return time();
         if(index==2)return db.calibrated()?Garage.fmt("%,.1f km",db.odo()):"Nicht kalibriert";
+        if(index==7)return ObdClient.tankLabel(data);
         if(index==8)return data==null?"–":Telemetry.instant(data.get(94),data.get(13));
         if(index==9)return rate>0?Garage.fmt("%.1f l/100 km",rate*100):"Tankdaten fehlen";
         if(index==10){

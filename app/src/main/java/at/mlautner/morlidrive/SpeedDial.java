@@ -15,14 +15,44 @@ final class SpeedDial extends View {
     boolean dual;
     private String ecu="–",accuracy="GPS –";
     private final int obdColor;
-    void compare(double error,ObdClient.Snapshot data){
-        double v=data==null?Double.NaN:data.get(13);
+    private final DisplaySpeed gpsDisplay=new DisplaySpeed(),obdDisplay=new DisplaySpeed();
+    private final Runnable sample=new Runnable(){
+        public void run(){
+            if(!isShown())return;
+            refreshSpeed();
+            postDelayed(this,100);
+        }
+    };
+    @Override public void onVisibilityAggregated(boolean visible){
+        super.onVisibilityAggregated(visible);
+        removeCallbacks(sample);
+        if(visible)post(sample);
+    }
+    @Override protected void onDetachedFromWindow(){
+        removeCallbacks(sample);
+        super.onDetachedFromWindow();
+    }
+    static double liveObd(ObdClient.Snapshot data,long now){
         Long when=data==null?null:data.times.get(13);
-        long age=when==null?Long.MAX_VALUE:android.os.SystemClock.elapsedRealtime()-when;
-        ecu=Double.isFinite(v) && age>=0 && age<=3000 ? Long.toString(Math.round(v)):"–";
-        accuracy=Double.isFinite(error)?"GPS ±"+Math.round(error)+" m":"GPS –";
-        if(dual)setContentDescription(accuracy+", GPS "+value+" km/h, OBD "+ecu+" km/h");
-        invalidate();
+        return when!=null && now>=when && now-when<=3000?data.get(13):Double.NaN;
+    }
+    void refreshSpeed(){
+        long now=android.os.SystemClock.elapsedRealtime();
+        TripEngine.Fix fix=DriveService.latest;
+        boolean fresh=fix!=null && now-fix.mono>=0 && now-fix.mono<=TripEngine.START_MS;
+        double obd=liveObd(ObdClient.latest,now);
+        boolean live=Double.isFinite(obd);
+        double gps=gpsDisplay.update(fresh?fix.kmh:Double.NaN,now,live);
+        double motor=obdDisplay.update(obd,now,live);
+        String next=live?Long.toString(Math.round(motor)):"–";
+        String quality=fresh?"GPS ±"+Math.round(fix.accuracy)+" m":"GPS –";
+        String before=value;
+        setSpeed(!dual && live?motor:gps);
+        if(dual && (!before.equals(value) || !next.equals(ecu) || !quality.equals(accuracy))){
+            ecu=next;accuracy=quality;
+            setContentDescription(accuracy+", GPS "+value+" km/h, OBD "+ecu+" km/h");
+            invalidate();
+        }
     }
     SpeedDial(Context context) {
         super(context);

@@ -59,7 +59,7 @@ final class MountCompass implements SensorEventListener {
     }
     void stop(){
         if(listening)sensors.unregisterListener(this);
-        listening=false;
+        listening=false;turn.reset();
         course=Double.NaN;lastEvent=0;lastFix=-1;bias=0;learning.reset();
     }
 
@@ -100,6 +100,7 @@ final class MountCompass implements SensorEventListener {
     double heading(double gps){
         return listening && SystemClock.elapsedRealtime()-lastEvent<=750 && Double.isFinite(course)?course:gps;
     }
+    private final Turn turn=new Turn();
     private double declination;
     private long fieldAt=-1;
     @Override public void onSensorChanged(SensorEvent event){
@@ -110,7 +111,7 @@ final class MountCompass implements SensorEventListener {
         if(event.accuracy==SensorManager.SENSOR_STATUS_UNRELIABLE ||
             event.values.length>4 && event.values[4]>.52f ||
             f==null || now-f.mono>3000 || !Double.isFinite(gps)){
-            learning.reset();
+            learning.reset();turn.reset();
             if(Double.isFinite(course)){course=Double.NaN;redraw.run();}
             return;
         }
@@ -129,7 +130,7 @@ final class MountCompass implements SensorEventListener {
         }
         double raw=azimuth(matrix,axis)+declination;
         if(!Double.isFinite(raw) || f.kmh<2){
-            course=Double.NaN;
+            course=Double.NaN;turn.reset();
             lastFix=f.mono;
             return;
         }
@@ -138,10 +139,30 @@ final class MountCompass implements SensorEventListener {
             double error=MapMode.delta(raw+bias,gps);
             if(Math.abs(error)<25)bias=Math.max(-20,Math.min(20,bias+error*.12));
         }
-        double next=blend(course,raw+bias,gps);
+        double next=turn.update(course,raw+bias,gps,now);
         lastEvent=now;
         if(!Double.isFinite(course) || Math.abs(MapMode.delta(course,next))>.25){
             course=next;redraw.run();
+        }
+    }
+    // A continuous gyro turn can lead 1 Hz GPS, especially after a rejected fix.
+    // Only bridge short disagreements and require consecutive, plausible samples.
+    static final class Turn {
+        private double previous=Double.NaN;
+        private long at,agree=-1;
+        void reset(){previous=Double.NaN;agree=-1;}
+        double update(double old,double measured,double gps,long now){
+            if(!Double.isFinite(measured)){reset();return gps;}
+            long dt=now-at;
+            boolean smooth=Double.isFinite(previous) && dt>0 && dt<=200 &&
+                Math.abs(MapMode.delta(previous,measured))<=1.5+dt*.095;
+            previous=measured;at=now;
+            if(!smooth)agree=-1;
+            if(Math.abs(MapMode.delta(gps,measured))<=55)agree=now;
+            if(smooth && agree>=0 && now-agree<=2200 && Double.isFinite(old)
+                    && Math.abs(MapMode.delta(old,measured))<18)
+                return blend(old,measured,measured);
+            return blend(old,measured,gps);
         }
     }
     static double blend(double old,double measured,double gps){

@@ -34,7 +34,7 @@ public final class MainActivity extends android.app.Activity {
     private long cockpitVehicle;
     private boolean autoExpanded;
     private long warnedAt;
-    private TextView floatSpeed;
+
     void rebuildCockpit(){resetDrivePage();openDrive();}
     private void favorite(String key){
         if(!settingsAllowed())return;
@@ -315,7 +315,7 @@ public final class MainActivity extends android.app.Activity {
                 .setMessage("Drehzahl   "+obdValue(data,12," U/min",0)
                     +"\nKühlmittel   "+obdValue(data,5," °C",0)
                     +"\nSpannung   "+obdValue(data,66," V",1)
-                    +"\nTank   "+obdValue(data,47," %",0))
+                    +"\nTank   "+ObdClient.tankLabel(data))
                 .setPositiveButton("Schließen",null)
                 .setNegativeButton("Fehlercodes",(d,i)->Faults.show(this))
                 .setNeutralButton("Verbindung",(d,i)->obdCheck()).show();
@@ -347,7 +347,11 @@ public final class MainActivity extends android.app.Activity {
         identity.addView(totalDistance,-1,dp(20));
         add(header,identity,0,-1,1);
         clock = label("",16,TEXT);
-        add(header,clock,54,-1,0);
+        LinearLayout device=ui.column();
+        device.setGravity(Gravity.CENTER);
+        device.addView(clock,-1,dp(24));
+        device.addView(new PhoneBattery(this),-1,dp(19));
+        add(header,device,68,-1,0);
 
         extraMetrics=ui.text("",13,DriveUi.BLUE);
         extraMetrics.setGravity(Gravity.CENTER);
@@ -535,12 +539,31 @@ public final class MainActivity extends android.app.Activity {
         linearLayoutColumn.addView(fullDirections,-1,-2);
         FrameLayout fullFrame = new FrameLayout(this);
         fullFrame.addView(mapViewCreateMap, new FrameLayout.LayoutParams(-1,-1));
-        floatSpeed=ui.title("– km/h",21,layout97==null?DriveUi.BLUE:layout97.accent);
-        floatSpeed.setBackground(ui.panel(0xed09121e,18,DriveUi.BORDER));
-        floatSpeed.setPadding(dp(13),dp(7),dp(13),dp(7));
+        LinearLayout info=ui.column();
+        info.setBackground(ui.panel(0xed09121e,18,DriveUi.BORDER));
+        info.setPadding(dp(10),dp(4),dp(10),dp(5));
+        info.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView floatSpeed=ui.title("– km/h",21,layout97==null?DriveUi.BLUE:layout97.accent);
+        info.addView(floatSpeed);
+        info.addView(new PhoneBattery(this),-2,dp(18));
+        floatSpeed.post(new Runnable(){
+            final DisplaySpeed filter=new DisplaySpeed();
+            @Override public void run(){
+                if(!floatSpeed.isAttachedToWindow())return;
+                if(floatSpeed.isShown()){
+                    long now=SystemClock.elapsedRealtime();
+                    double motor=SpeedDial.liveObd(ObdClient.latest,now);
+                    double raw=Double.isFinite(motor)?motor:fresh()?DriveService.latest.kmh:Double.NaN;
+                    double n=filter.update(raw,now,Double.isFinite(motor));
+                    String text=Double.isFinite(n)?Math.round(n)+" km/h":"– km/h";
+                    if(!text.contentEquals(floatSpeed.getText()))floatSpeed.setText(text);
+                }
+                floatSpeed.postDelayed(this,100);
+            }
+        });
         FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);
         badge.setMargins(dp(10),dp(10),0,0);
-        fullFrame.addView(floatSpeed,badge);
+        fullFrame.addView(info,badge);
         mapViewCreateMap.attachCenter(fullFrame, this::ensureGps);
         linearLayoutColumn.addView(fullFrame, new android.widget.LinearLayout.LayoutParams(-1, 0, 1.0f));
         show(MainActivity.Area.DRIVE, linearLayoutColumn, jSONObject == null ? new MainActivity$$ExternalSyntheticLambda21(this) : new MainActivity$$ExternalSyntheticLambda55(this));
@@ -1573,7 +1596,6 @@ public final class MainActivity extends android.app.Activity {
         }
         DriveMap mapView = this.fullMap;
         if (mapView != null) {
-            floatSpeed.setText(fresh()?fmt(DriveService.latest.kmh,0)+" km/h":"– km/h");
             fullDirections.update(DriveService.latest);
             mapView.update(DriveService.latest, DriveService.driving);
             return;
@@ -1585,8 +1607,7 @@ public final class MainActivity extends android.app.Activity {
         if (this.driveShown) {
             TripEngine.Fix fix = DriveService.latest;
             boolean zFresh = fresh();
-            speed.setSpeed(zFresh ? fix.kmh : Double.NaN);
-            speed.compare(zFresh?fix.accuracy:Double.NaN,ObdClient.latest);
+            speed.refreshSpeed();
             totalDistance.setText(store.calibrated()?"Gesamt · "+layout97.value(2,null):"Gesamt · nicht kalibriert");
             this.clock.setText(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date()));
             this.trip.setText(layout97.value(layout97.top,ObdClient.latest));

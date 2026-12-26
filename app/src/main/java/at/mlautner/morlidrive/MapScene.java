@@ -161,6 +161,9 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
     }
 
+    static LatLong zoomCenter(boolean first,LatLong center,LatLong fix){
+        return first?fix:center;
+    }
     static int autoLevel(double speed,int turn){
         if(turn>=0 && turn<55 && speed<45)return 18;
         if(turn>=0 && turn<130)return 17;
@@ -213,18 +216,18 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                     here.latitude,here.longitude,fix.kmh,fix.accuracy);
             if(!camera.accept(target,heading))return;
         }else camera.clear();
+        LatLong from=map.getModel().mapViewPosition.getCenter();
         int turn=g!=null && g.gap<=65?g.meters:-1;
         if(now>=manualUntil && !map.getModel().mapViewPosition.animationInProgress() && options.getBoolean("zoom",true) && (first || now-zoomAt>=3500)){
             int level=stableZoom(map.getModel().mapViewPosition.getZoomLevel(),fix.kmh,turn);
             if(level!=map.getModel().mapViewPosition.getZoomLevel()){
                 stopPan();
                 map.getModel().mapViewPosition.setMapPosition(
-                        new org.mapsforge.core.model.MapPosition(here,(double)level,map.getMapRotation()),false);
+                        new org.mapsforge.core.model.MapPosition(zoomCenter(first,from,here),(double)level,map.getMapRotation()),false);
                 zoomAt=now;
-                return;
+                if(first)return;
             }
         }
-        LatLong from=map.getModel().mapViewPosition.getCenter();
         double shift=LocalRoute.distance(from.latitude,from.longitude,here.latitude,here.longitude);
         if(!first && fix.kmh<3 && shift<Math.min(10,fix.accuracy))return;
         if(first || shift>150){stopPan();map.setCenter(here);}

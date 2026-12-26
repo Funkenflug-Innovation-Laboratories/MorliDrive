@@ -14,11 +14,12 @@ final class MapMode {
     // Keep an anchor across short fixes until the displacement exceeds GPS noise.
     static final class Course {
         private TripEngine.Fix anchor,previous;
+        private final StepCheck steps=new StepCheck();
         private double pending=Double.NaN;
         private long pendingAt;
         double update(TripEngine.Fix f,double gps,double last) {
             if(!f.valid() || previous!=null && f.mono<=previous.mono)return last;
-            if(previous!=null && !reachable(previous,f))return last;
+            if(previous!=null && !steps.accept(previous,f))return last;
             previous=f;
             if(f.kmh<5 || f.accuracy>25){
                 anchor=null;pending=Double.NaN;return last;
@@ -56,29 +57,41 @@ final class MapMode {
         return TripEngine.meters(from,to)<=Math.min(Math.max(35,dt*.085),limit);
     }
 
+    // Test a displacement before it can modify either the bearing anchor or the camera.
+    static final class StepCheck {
+        TripEngine.Fix suspect;
+        boolean accept(TripEngine.Fix from,TripEngine.Fix to){
+            if(!reachable(from,to))return false;
+            long dt=to.mono-from.mono;
+            double expected=Math.max(from.kmh,to.kmh)*dt/3600d;
+            double allowance=Math.max(12,Math.min(14,(from.accuracy+to.accuracy)*.65));
+            if(dt<=TripEngine.MAX_GAP_MS && TripEngine.meters(from,to)>expected+allowance){
+                TripEngine.Fix prior=suspect;
+                suspect=to;
+                if(prior==null || to.mono-prior.mono>3500 || !reachable(prior,to))return false;
+            }
+            suspect=null;
+            return true;
+        }
+    }
+
     // Only the camera uses this filter. The logbook receives the original fixes.
     static final class Camera {
         private TripEngine.Fix last;
         private int backwards;
         private long lastSeen=-1;
-        private TripEngine.Fix suspect;
-        void clear(){last=null;backwards=0;lastSeen=-1;suspect=null;}
+        private final StepCheck steps=new StepCheck();
+        void clear(){last=null;backwards=0;lastSeen=-1;steps.suspect=null;}
         boolean accept(TripEngine.Fix fix,double heading){
             if(!fix.valid() || fix.mono<=lastSeen)return false;
             boolean continuous=last!=null && fix.mono-lastSeen<=TripEngine.MAX_GAP_MS;
             lastSeen=fix.mono;
             if(continuous){
-                if(!reachable(last,fix))return false;
+                if(!steps.accept(last,fix))return false;
                 double meters=TripEngine.meters(last,fix);
                 double noise=Math.max(3,Math.min(14,(last.accuracy+fix.accuracy)*.65));
                 // Rejected stationary samples still prove that reception has not stopped.
                 if(fix.kmh<3 && meters<Math.max(10,noise))return false;
-                double expected=Math.max(last.kmh,fix.kmh)*(fix.mono-last.mono)/3600d;
-                if(meters>expected+Math.max(12,noise)){
-                    TripEngine.Fix prior=suspect;
-                    suspect=fix;
-                    if(prior==null || fix.mono-prior.mono>3500 || !reachable(prior,fix))return false;
-                }
                 if(Double.isFinite(heading) && meters>.5){
                     double north=fix.lat-last.lat;
                     double east=(fix.lon-last.lon)*Math.cos(Math.toRadians(fix.lat));
@@ -89,7 +102,7 @@ final class MapMode {
                     }
                 }
             }
-            suspect=null;backwards=0;last=fix;return true;
+            steps.suspect=null;backwards=0;last=fix;return true;
         }
     }
 

@@ -1,4 +1,12 @@
-# Spurfalke 0.9.15 Lab
+# Spurfalke 0.9.16 Lab
+
+Die Kursberechnung und die Kameraführung prüfen Positionssprünge mit denselben Distanzgrenzen. Bei durchgehenden, plausiblen Drehbewegungen darf die kalibrierte Halterung eine kurze Abweichung vom GPS-Kurs überbrücken. Beim automatischen Zoomen bleibt der aktuelle Kartenmittelpunkt erhalten, bevor die Kamera der Fahrt weiter folgt. Details enthält der [Vergleich der zwölf Fahrten](docs/Kreisverkehr-0.9.16.md).
+
+Unter der Uhr und im Vollbild unter dem Tempo stehen der Akkustand des Handys und beim Laden ein Blitz. Ein volles Akkusymbol bedeutet vollständig geladen. Bei aktiver OBD-Geschwindigkeit glättet die App die Anzeige in kurzen Schritten. Der Doppeltacho behält getrennte GPS- und OBD-Werte. Einzelanzeige und Karten-Vollbild verwenden bei aktuellem OBD-Tempo den Fahrzeugwert, nach drei Sekunden ohne Messung wieder GPS. Aufzeichnung, Fahrtstart und Kilometerstand verwenden unveränderte Messwerte.
+
+Den Tankfüllstand kann man unter „Cockpit gestalten“ wählen. Fehlt der Standardwert 01 2F in der Liste des Fahrzeugs, prüft die App ihn einmal direkt. Ein echter Wert von 0 % ist von „Kein Messwert“ zu unterscheiden. Ob das Fahrzeug diesen Wert liefert, muss im Betrieb geprüft werden.
+
+## Archiv · Spurfalke 0.9.15 Lab
 
 ## Kompass und Gyroskop für eine feste Halterung
 

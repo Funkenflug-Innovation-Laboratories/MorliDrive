@@ -1,5 +1,6 @@
 package at.mlautner.morlidrive;
 import org.junit.Test;
+import org.mapsforge.core.model.LatLong;
 import java.io.*;
 import java.util.*;
 import static java.lang.Math.*;
@@ -21,6 +22,7 @@ public class RoundReplayTest {
         for(int ring:new int[]{12,9,6})for(boolean nav:new boolean[]{false,true})for(boolean noise:new boolean[]{false,true})run(ring,nav,noise);
     }
     static void run(int ring,boolean nav,boolean noise)throws Exception{
+        MountCompass.Turn sensor=new MountCompass.Turn();
         MapMode.Course c=new MapMode.Course(); MapMode.Camera cam=new MapMode.Camera();
         MapScene.Axis pa=new MapScene.Axis(),ga=new MapScene.Axis(),ma=new MapScene.Axis();
         MountCompass.Calibration calibration=new MountCompass.Calibration();
@@ -58,8 +60,11 @@ public class RoundReplayTest {
                     int turn=nav&&t>=11&&t<18?(int)((18-t)*6):nav&&t>=24&&t<32+ring?(int)((32+ring-t)*6):-1;
                     int level=MapScene.stableZoom(zoom,v*3.6,turn);
                     if(level!=zoom && t-zoomAt>=3.5){
-                        zoom=level;zooms++;zoomAt=t;mx=tx=sx=x+dx;my=ty=sy=y+dy;panStart=t-2;
-                    }else if(shift>.4 && !(v*3.6<3&&shift<4)){
+                        zoom=level;zooms++;zoomAt=t;
+                        LatLong center=MapScene.zoomCenter(i==0,new LatLong(my/111194.9266,mx/111194.9266),new LatLong(f.lat,f.lon));
+                        mx=center.longitude*111194.9266;my=center.latitude*111194.9266;
+                    }
+                    if(shift>.4 && !(v*3.6<3&&shift<4)){
                         sx=mx;sy=my;tx=x+dx;ty=y+dy;panStart=t;
                     }
                 }else if(v>0)rejected++;
@@ -70,7 +75,7 @@ public class RoundReplayTest {
                     double error=MapMode.delta(raw+bias,gps);
                     if(abs(error)<25)bias=max(-20,min(20,bias+error*.12));
                 }
-                double next=MountCompass.blend(fused,raw+bias,gps);
+                double next=sensor.update(fused,raw+bias,gps,i*1000L/60);
                 if(!Double.isFinite(fused)||abs(MapMode.delta(fused,next))>.25)fused=next;
             }
             double target=Double.isFinite(fused)&&v*3.6>=2?fused:gps;
@@ -91,8 +96,12 @@ public class RoundReplayTest {
         assertNotNull(axis);
         assertEquals(0,leaks);
         assertEquals(0,stopMove,.001);
-        if(!nav)assertTrue(maxJump<.25);
-        if(ring==12){assertTrue(maxLag<15);assertEquals(0,wrong,.01);}
+        assertTrue(maxJump<.25);
+        assertTrue(maxLag<20);
+        assertTrue(maxStep<1);
+        assertEquals(0,wrong,.01);
+        assertEquals(0,pause,.01);
+        if(nav)assertTrue(zooms>0);
         System.out.printf(Locale.ROOT,"ring=%d nav=%b noise=%b dist=%.1f maxframe=%.3fm angle=%.2f lag=%.1f lagGPS=%.1f curves=%.1f wrong=%.1f pause=%.2f rejected=%d leaks=%d stop=%.1f zooms=%d%n",ring,nav,noise,dist,maxJump,maxStep,maxLag,maxGps,maxNormal,wrong,pause,rejected,leaks,stopMove,zooms);
     }
 }

@@ -118,9 +118,20 @@ public class CockpitTest {
             ObdClient.latest=new ObdClient.Snapshot(values,java.util.Map.of(12,now,5,now,66,now,47,now,13,now));
             a.refresh();
             View content=a.findViewById(android.R.id.content);
+            PhoneBattery battery=content.findViewWithTag("phone-battery");
+            Assert.assertNotNull(battery);
+            battery.update(new android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED)
+                    .putExtra(android.os.BatteryManager.EXTRA_LEVEL,84)
+                    .putExtra(android.os.BatteryManager.EXTRA_SCALE,100)
+                    .putExtra(android.os.BatteryManager.EXTRA_STATUS,android.os.BatteryManager.BATTERY_STATUS_CHARGING));
             content.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
                             View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
             content.layout(0,0,w,h);
+            int[] location=new int[2];
+            battery.getLocationInWindow(location);
+            Assert.assertTrue(battery.getText().toString().contains("84 %"));
+            Assert.assertTrue("battery "+location[0]+","+location[1]+" "+battery.getWidth()+"x"+battery.getHeight(),
+                battery.getWidth()>=54 && battery.getHeight()>=16 && location[1]+battery.getHeight()<=60);
             View target=content.findViewWithTag("gps-center");
             Assert.assertNotNull(target);
             java.util.ArrayList<View> hits=new java.util.ArrayList<>();
