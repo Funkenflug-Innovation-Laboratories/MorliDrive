@@ -67,6 +67,22 @@ public class ComfortTest {
             layout.recalc();assertEquals(95,layout.estimate(),.01);
         }
     }
+    @Test public void nasRecoversWithoutRepeatingAuthenticationFailures()throws Exception{
+        NasJob.Report report=new NasJob.Report();
+        report.stage="Schreiben";
+        NasJob.send(report,()->{if(report.attempts==1)throw new IOException();},0);
+        assertEquals(2,report.attempts);
+        assertTrue(report.first.contains("Schreiben"));
+        assertThrows(IOException.class,()->NasJob.send(report,()->{throw new IOException();},0));
+        assertEquals(3,report.attempts);
+        java.lang.reflect.Constructor<jcifs.smb.SmbAuthException> auth=
+                jcifs.smb.SmbAuthException.class.getDeclaredConstructor(int.class);
+        auth.setAccessible(true);
+        assertThrows(jcifs.smb.SmbAuthException.class,()->NasJob.send(report,()->{
+            throw auth.newInstance(jcifs.smb.NtStatus.NT_STATUS_LOGON_FAILURE);
+        },0));
+        assertEquals(1,report.attempts);
+    }
     @Test public void nasVerification()throws Exception{
         assertTrue(NasJob.valid("192.168.1.1/share/folder"));
         assertFalse(NasJob.valid("10.0.0.1/share/../folder"));

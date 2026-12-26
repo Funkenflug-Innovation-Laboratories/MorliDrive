@@ -80,6 +80,7 @@ public final class NasJob extends JobService {
         if(!prefs(c).getBoolean("on",false))return;
         JobInfo info=new JobInfo.Builder(ID,new ComponentName(c,NasJob.class))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true)
+            .setMinimumLatency(3000)
             .setBackoffCriteria(120000,JobInfo.BACKOFF_POLICY_LINEAR).build();
         int result=c.getSystemService(JobScheduler.class).schedule(info);
         prefs(c).edit().putString("status",result==JobScheduler.RESULT_SUCCESS?"Wartet auf Heim-WLAN":"Planung fehlgeschlagen").apply();
@@ -106,23 +107,62 @@ public final class NasJob extends JobService {
     private boolean ready(JobParameters job,String network){
         return job==current && !network.isEmpty() && network.equals(wifi(this)) && !DriveService.driving;
     }
-    private void save(JobParameters job,String network,String path)throws Exception{
+    static final class Report {
+        String stage="Zugang", first="";
+        int attempts;
+        String reason(Throwable e){
+            String detail=e instanceof SmbException?
+                    String.format(Locale.ROOT," 0x%08X",((SmbException)e).getNtStatus()):"";
+            Throwable cause=e.getCause();
+            return stage+" · "+e.getClass().getSimpleName()+detail+
+                    (cause==null?"":" / "+cause.getClass().getSimpleName());
+        }
+    }
+    interface Transfer {void run()throws Exception;}
+    static void send(Report report,Transfer transfer,long pause)throws Exception{
+        for(int i=1;i<=3;i++){
+            report.attempts=i;
+            try{transfer.run();return;}
+            catch(SmbAuthException e){throw e;}
+            catch(IOException e){
+                if(i==3)throw e;
+                if(i==1)report.first=report.reason(e);
+                Thread.sleep(pause*i);
+            }
+        }
+    }
+    private void save(JobParameters job,String network,String path,Report report)throws Exception{
         if(!valid(path))throw new IOException();
         JSONArray auth=new JSONArray(new ApiCredentials(this,"nasLogin").load(path+"|"+network));
+        report.stage="Archiv";
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         char[] secret=auth.getString(2).toCharArray();
         try(Store db=new Store(this)){Backup97.save(db,out,secret);}
         finally{Arrays.fill(secret,'\0');}
-        if(!ready(job,network))throw new IOException();
         byte[] bytes=out.toByteArray();
-        CIFSContext ctx=client(auth.getString(0),auth.getString(1));
         String target="smb://"+path+"/Spurfalke-"+System.currentTimeMillis()+".mdbak";
-        try(SmbFile tmp=new SmbFile(target+".part",ctx);SmbFile file=new SmbFile(target,ctx)){
-            try(OutputStream stream=tmp.openOutputStream()){stream.write(bytes);}
-            try(InputStream input=tmp.openInputStream()){verify(bytes,input);}
-            if(!ready(job,network))throw new IOException();
-            tmp.renameTo(file);
-        }finally{ctx.close();}
+        send(report,()->{
+            report.stage="Heim-WLAN";
+            if(!ready(job,network))throw new IllegalStateException();
+            report.stage="SMB-Verbindung";
+            CIFSContext ctx=client(auth.getString(0),auth.getString(1));
+            try(SmbFile tmp=new SmbFile(target+".part",ctx);SmbFile file=new SmbFile(target,ctx)){
+                // A lost rename acknowledgement must not create another snapshot.
+                if(report.attempts>1 && file.exists()){
+                    report.stage="Zieldatei prüfen";
+                    try(InputStream input=file.openInputStream()){verify(bytes,input);}
+                    return;
+                }
+                report.stage="Schreiben";
+                try(OutputStream stream=tmp.openOutputStream()){stream.write(bytes);}
+                report.stage="Rücklesen";
+                try(InputStream input=tmp.openInputStream()){verify(bytes,input);}
+                report.stage="Heim-WLAN";
+                if(!ready(job,network))throw new IllegalStateException();
+                report.stage="Umbenennen";
+                tmp.renameTo(file);
+            }finally{ctx.close();}
+        },2000);
     }
     @Override public boolean onStartJob(JobParameters job){
         SharedPreferences p=prefs(this);
@@ -130,16 +170,18 @@ public final class NasJob extends JobService {
         current=job;
         new Thread(()->{
             String network=p.getString("wifi","");
+            Report report=new Report();
             boolean retry=true;
             String status="Wartet auf Heim-WLAN und Fahrtende";
             try{
                 if(ready(job,network)){
-                    save(job,network,p.getString("dest",""));
+                    save(job,network,p.getString("dest",""),report);
                     retry=false;
-                    status="Geprüft · "+java.text.DateFormat.getDateTimeInstance().format(new Date());
+                    status="Geprüft · "+java.text.DateFormat.getDateTimeInstance().format(new Date())
+                            +" · Versuch "+report.attempts+(report.first.isEmpty()?"":" · zuvor "+report.first);
                 }
             }catch(SmbAuthException e){status="NAS-Zugang prüfen und erneut sichern";retry=false;}
-            catch(Exception | LinkageError e){status="Sicherung fehlgeschlagen · Ziel und Netzwerk prüfen";}
+            catch(Exception | LinkageError e){status="Sicherung fehlgeschlagen · "+report.reason(e);}
             synchronized(this){
                 if(current!=job)return;
                 current=null;p.edit().putString("status",status).apply();jobFinished(job,retry);

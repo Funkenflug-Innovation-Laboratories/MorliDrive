@@ -38,7 +38,9 @@ final class Backup97 {
                     rows.writeBoolean(true);
                     for(int i=0;i<columns.length;i++){
                         rows.writeBoolean(!cur.isNull(i));
-                        if(!cur.isNull(i))rows.writeUTF(cur.getString(i));
+                        // Android's cursor string conversion rounds REAL values to six significant digits.
+                        if(!cur.isNull(i))rows.writeUTF(cur.getType(i)==Cursor.FIELD_TYPE_FLOAT
+                                ?Double.toString(cur.getDouble(i)):cur.getString(i));
                     }
                 }
                 rows.writeBoolean(false);
@@ -72,10 +74,20 @@ final class Backup97 {
                     if(table.equals("samples") && count==7)keys=java.util.Arrays.copyOf(keys,7);
                     if(keys.length!=count)throw new IOException();
                     for(String key:keys)if(!key.equals(rows.readUTF()))throw new IOException();
+                    Set<String> reals=new HashSet<>();
+                    try(Cursor schema=db.rawQuery("PRAGMA table_info("+table+")",null)){
+                        while(schema.moveToNext())if("REAL".equalsIgnoreCase(schema.getString(2)))
+                            reals.add(schema.getString(1));
+                    }
                     db.delete(table,null,null);
                     while(rows.readBoolean()){
                         ContentValues vals=new ContentValues();
-                        for(String key:keys)if(rows.readBoolean())vals.put(key,rows.readUTF());else vals.putNull(key);
+                        for(String key:keys){
+                            if(!rows.readBoolean()){vals.putNull(key);continue;}
+                            String value=rows.readUTF();
+                            if(reals.contains(key))vals.put(key,Double.valueOf(value));
+                            else vals.put(key,value);
+                        }
                         db.insertOrThrow(table,null,vals);
                     }
                 }

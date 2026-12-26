@@ -47,6 +47,26 @@ public class Drive97Test {
         assertTrue(Faults.decode("NO DATA").startsWith("Keine eindeutige"));
         assertTrue(Faults.decode("00A\r0:430403010302\r1:03030304").contains("P0304"));
     }
+    @Test public void exactRouteRoundTrip()throws Exception{
+        try(Store db=new Store(app)){
+            long id=db.start(1000);
+            double lat=48.20123456789012, lon=16.30567891234567, meters=1439.9480822885093;
+            TripEngine.Fix fix=new TripEngine.Fix(1,1000,lat,lon,43.20000171661377,4);
+            fix.sensors=new double[]{1812.25,85,14.234567890123};
+            db.point(id,fix,meters);db.end(id,1200);
+            ByteArrayOutputStream data=new ByteArrayOutputStream();
+            char[] pw="test-only-secret".toCharArray();
+            Backup97.save(db,data,pw);
+            db.getWritableDatabase().execSQL("UPDATE points SET lat=0,lon=0");
+            Backup97.restore(db,new ByteArrayInputStream(data.toByteArray()),pw);
+            try(android.database.Cursor row=db.getReadableDatabase().rawQuery(
+                    "SELECT lat,lon,kmh,meters,volts FROM points JOIN trips ON trip=trips.id JOIN samples ON point=points.id",null)){
+                assertTrue(row.moveToFirst());
+                double[] expected={lat,lon,fix.kmh,meters,fix.sensors[2]};
+                for(int i=0;i<expected.length;i++)assertEquals(expected[i],row.getDouble(i),0);
+            }
+        }
+    }
     @Test public void backupRoundtripAndRollback()throws Exception{
         try(Store db=new Store(app)){
             db.start(10);db.end(1,11);

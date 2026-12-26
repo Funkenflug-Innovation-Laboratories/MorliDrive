@@ -1,4 +1,10 @@
-# Spurfalke 0.9.21 Lab
+# Spurfalke 0.9.22 Lab
+
+Die verschlüsselte Sicherung liest SQLite-REAL-Werte direkt als Double und übernimmt sie mit voller Genauigkeit. Bestehende Sicherungen bleiben lesbar. Bereits gerundete Werte lassen sich aus einem alten Archiv allein nicht rekonstruieren.
+
+Nach Fahrtende erhält der NAS-Auftrag drei Sekunden Vorlauf. Android bestimmt den tatsächlichen Start. Bei E/A-Fehlern versucht die App die Übertragung nach zwei und vier Sekunden erneut. Sie verwendet dieselben verschlüsselten Daten und denselben Dateinamen. Eine bereits umbenannte Zieldatei wird nach einem Verbindungsabbruch erneut geprüft. Bei Anmeldefehlern gibt es keine automatischen Sofortversuche. Die Statusanzeige nennt die Versuchsnummer und bei Fehlern den betroffenen Schritt. Für spätere Wiederholungen bleibt der Android-Auftrag bestehen.
+
+## Archiv · Spurfalke 0.9.21 Lab
 
 Unter **Einstellungen → Fahrkomfort und virtueller Tank** lassen sich die Assistenzfunktionen anpassen.
 
