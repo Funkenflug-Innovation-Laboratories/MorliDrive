@@ -1,0 +1,153 @@
+package at.mlautner.morlidrive;
+
+import android.content.*;
+import android.hardware.*;
+import android.os.SystemClock;
+import android.widget.*;
+
+/** Display only. The Android rotation vector combines gyro, gravity and magnetic field. */
+final class MountCompass implements SensorEventListener {
+    private final SensorManager sensors;
+    private final Sensor vector;
+    private final SharedPreferences prefs;
+    private final Runnable redraw;
+    private final float[] matrix=new float[9];
+    private float[] axis;
+    private boolean listening;
+    private long lastEvent,lastFix=-1;
+    private double course=Double.NaN,bias;
+    private final Calibration learning=new Calibration();
+
+    MountCompass(Context context,Runnable redraw){
+        sensors=context.getSystemService(SensorManager.class);
+        vector=sensors==null?null:sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        prefs=MapScene.settings(context);
+        this.redraw=redraw;
+    }
+
+    static void controls(Context c,DriveUi ui,LinearLayout box,Runnable dismiss){
+        SensorManager manager=c.getSystemService(SensorManager.class);
+        SharedPreferences p=MapScene.settings(c);
+        ui.add(box,ui.title("Kompass & Gyroskop",16,DriveUi.BLUE));
+        if(manager==null || manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)==null){
+            ui.add(box,ui.text("Kein Rotationssensor verfügbar. GPS bleibt aktiv.",14,DriveUi.TEXT));
+            return;
+        }
+        boolean enabled=p.getBoolean("mount",false);
+        boolean ready=p.contains("mountX");
+        String state=!enabled?"GPS aktiv":ready?"Halterung kalibriert":"Warte auf gerade Fahrt";
+        ui.add(box,ui.text(state+" · Handy im Stand fest montieren. Danach mit offener Karte mindestens 4 Sekunden geradeaus fahren (ab 15 km/h). Nach Umsetzen neu kalibrieren.",14,DriveUi.TEXT));
+        ui.action(box,enabled?"Neu kalibrieren":"Halterung kalibrieren",DriveUi.GREEN,()->{
+            if(DriveService.driving || DriveService.latest!=null && SystemClock.elapsedRealtime()-DriveService.latest.mono<5000 && DriveService.latest.kmh>=3){
+                Toast.makeText(c,"Bitte erst nach Fahrtende kalibrieren",Toast.LENGTH_SHORT).show();
+                return;
+            }
+            p.edit().remove("mountX").remove("mountY").remove("mountZ").putBoolean("mount",true).apply();
+            dismiss.run();
+            Toast.makeText(c,"Bereit für die nächste gerade Fahrt",Toast.LENGTH_LONG).show();
+        });
+        if(enabled)ui.action(box,"Nur GPS verwenden",DriveUi.BLUE,()->{
+            p.edit().putBoolean("mount",false).apply();
+            dismiss.run();
+        });
+    }
+
+    void start(){
+        if(vector==null || !prefs.getBoolean("mount",false) || listening)return;
+        axis=prefs.contains("mountX")?new float[]{prefs.getFloat("mountX",0),prefs.getFloat("mountY",0),prefs.getFloat("mountZ",0)}:null;
+        listening=sensors.registerListener(this,vector,SensorManager.SENSOR_DELAY_GAME);
+    }
+    void stop(){
+        if(listening)sensors.unregisterListener(this);
+        listening=false;
+        course=Double.NaN;lastEvent=0;lastFix=-1;bias=0;learning.reset();
+    }
+
+    // R transforms device coordinates to East, North, Up. Store R^T * forward
+    // so the mount can be upright, tilted or in landscape.
+    static float[] forward(float[] r,double magnetic){
+        double e=Math.sin(Math.toRadians(magnetic)),n=Math.cos(Math.toRadians(magnetic));
+        float[] v=new float[3];
+        for(int i=0;i<3;i++)v[i]=(float)(r[i]*e+r[i+3]*n);
+        return v;
+    }
+    static double azimuth(float[] r,float[] v){
+        double e=0,n=0;
+        for(int i=0;i<3;i++){e+=r[i]*v[i];n+=r[i+3]*v[i];}
+        if(Math.hypot(e,n)<.85)return Double.NaN;
+        return (360+Math.toDegrees(Math.atan2(e,n)))%360;
+    }
+
+    static final class Calibration {
+        private TripEngine.Fix origin,prev;
+        private double start;
+        private float[] reference;
+        void reset(){origin=prev=null;reference=null;}
+        boolean accept(TripEngine.Fix f,double gps,float[] r){
+            if(!f.valid() || f.kmh<15 || f.accuracy>12 || !Double.isFinite(gps)){reset();return false;}
+            if(prev!=null && f.mono<=prev.mono)return false;
+            if(origin==null || f.mono-prev.mono>2000 || !MapMode.reachable(prev,f) ||
+                    Math.abs(MapMode.delta(start,gps))>5 || !(Math.abs(MapMode.delta(0,azimuth(r,reference)))<6)){
+                origin=f;start=gps;reference=forward(r,0);
+            }
+            prev=f;
+            double travel=MapMode.bearing(origin,f,Double.NaN,Double.NaN);
+            return f.mono-origin.mono>=4000 && TripEngine.meters(origin,f)>=16 &&
+                    Math.abs(MapMode.delta(travel,gps))<10;
+        }
+    }
+
+    double heading(double gps){
+        return listening && SystemClock.elapsedRealtime()-lastEvent<=750 && Double.isFinite(course)?course:gps;
+    }
+    private double declination;
+    private long fieldAt=-1;
+    @Override public void onSensorChanged(SensorEvent event){
+        long now=SystemClock.elapsedRealtime();
+        if(!listening || now-lastEvent<45)return;
+        TripEngine.Fix f=DriveService.latest;
+        double gps=DriveService.heading;
+        if(event.accuracy==SensorManager.SENSOR_STATUS_UNRELIABLE ||
+            event.values.length>4 && event.values[4]>.52f ||
+            f==null || now-f.mono>3000 || !Double.isFinite(gps)){
+            learning.reset();
+            if(Double.isFinite(course)){course=Double.NaN;redraw.run();}
+            return;
+        }
+        SensorManager.getRotationMatrixFromVector(matrix,event.values);
+        if(fieldAt<0 || now-fieldAt>60000){
+            declination=new GeomagneticField((float)f.lat,(float)f.lon,0,System.currentTimeMillis()).getDeclination();
+            fieldAt=now;
+        }
+        if(axis==null){
+            if(f.mono==lastFix)return;
+            lastFix=f.mono;
+            if(!learning.accept(f,gps,matrix))return;
+            axis=forward(matrix,gps-declination);
+            prefs.edit().putFloat("mountX",axis[0]).putFloat("mountY",axis[1]).putFloat("mountZ",axis[2]).apply();
+            return;
+        }
+        double raw=azimuth(matrix,axis)+declination;
+        if(!Double.isFinite(raw) || f.kmh<2){
+            course=Double.NaN;
+            lastFix=f.mono;
+            return;
+        }
+        if(lastFix!=f.mono && f.kmh>=12 && f.accuracy<=15){
+            lastFix=f.mono;
+            double error=MapMode.delta(raw+bias,gps);
+            if(Math.abs(error)<25)bias=Math.max(-20,Math.min(20,bias+error*.12));
+        }
+        double next=blend(course,raw+bias,gps);
+        lastEvent=now;
+        if(!Double.isFinite(course) || Math.abs(MapMode.delta(course,next))>.25){
+            course=next;redraw.run();
+        }
+    }
+    static double blend(double old,double measured,double gps){
+        if(!Double.isFinite(measured) || Math.abs(MapMode.delta(gps,measured))>55)return gps;
+        double base=Double.isFinite(old)?old:gps;
+        return (360+base+.38*MapMode.delta(base,measured))%360;
+    }
+    @Override public void onAccuracyChanged(Sensor s,int value){}
+}

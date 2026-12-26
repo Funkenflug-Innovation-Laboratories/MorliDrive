@@ -1,4 +1,14 @@
-# Spurfalke 0.9.14 Lab
+# Spurfalke 0.9.15 Lab
+
+## Kompass und Gyroskop für eine feste Halterung
+
+1. Handy fest montieren. Im Stand in der Mapsforge-Karte „Ansicht → Halterung kalibrieren“ auswählen.
+2. Die Karte offen lassen. Die Kalibrierung läuft automatisch bei gerader Fahrt ab 15 km/h über mindestens vier Sekunden mit guten Standort- und Sensormessungen. Bei Kurven oder Messlücken beginnt die Prüfung erneut. Den Status nach Fahrtende unter „Ansicht“ prüfen.
+3. Bei „Norden oben“ dreht sich der Pfeil. Bei „Fahrtrichtung oben“ dreht sich die Karte. Nach dem Umsetzen des Handys neu kalibrieren. „Nur GPS verwenden“ schaltet die Sensorunterstützung ab.
+
+Der Android-Rotationsvektor kombiniert die Sensoren. Aus einer geraden GPS-Strecke und der magnetischen Deklination wird die Vorwärtsrichtung in den Geräteachsen ermittelt. Die Anzeige glättet Richtungswechsel zwischen GPS-Punkten und verwendet bei starker Abweichung wieder den GPS-Kurs. Die Kalibrierung gilt für diese Montage auf dem Gerät. Sie beeinflusst weder gespeicherte GPS-Punkte noch OBD-Werte. Die Wirkung in einem fahrenden Fahrzeug muss noch erprobt werden.
+
+## Archiv · Spurfalke 0.9.14 Lab
 
 - Im Cockpit öffnet ein Tipp auf den Tacho die GPS-Details, langes Drücken öffnet OBD. Die doppelten Anzeigen entfallen.
 - Unter „Gesamt“ oder „Einstellungen → Fahrzeugprofil und Kilometerstand“ stehen GPS-Zähler, OBD-Gesamtstand (PID 01 A6) und Differenz. „Sync · OBD → GPS“ passt nach Bestätigung nur die Kalibrierung des aktiven Profils an. Voraussetzung sind ein aktueller Kilometerstand und 0 km/h vom Adapter.

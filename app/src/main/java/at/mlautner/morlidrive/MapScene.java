@@ -19,6 +19,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private final SharedPreferences prefs;
     private final SensorManager sensors;
     private final Sensor light;
+    private final MountCompass compass;
     private final TileRendererLayer renderer;
     private final BuildingLayer buildings;
     private final VehicleArrow arrow;
@@ -293,6 +294,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                 dialog.dismiss();
             }));
         }
+        MountCompass.controls(context,ui,box,dialog::dismiss);
         ui.add(box,ui.text("Beleuchtung",14,DriveUi.TEXT));
         String[] names={"Automatisch · Lichtsensor","Tag","Nacht"};
         for (int i=0;i<names.length;i++) {
@@ -321,6 +323,9 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         map=vector;
         dark=initialNight(getContext());
         prefs=settings(getContext());
+        compass=new MountCompass(getContext(),()->{
+            if(tracking && !selecting && !touching && !Double.isFinite(override) && vehicle!=null)orient(true);
+        });
         sensors=getContext().getSystemService(SensorManager.class);
         light=sensors==null ? null : sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
         if (map.getLayerManager().getLayers().size()>0) {
@@ -349,6 +354,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     private void configure() {
         stopSensor();
+        if(isAttachedToWindow() && isShown() && !selecting)compass.start();
         tilted=!selecting && prefs.getBoolean("tilt",true);
         arrow.angle=prefs.getInt("angle",38);arrow.pitch(tilted);arrow.invalidate();
         if(buildings!=null)buildings.pitch=arrow.angle;
@@ -365,6 +371,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
 
     private void stopSensor() {
+        compass.stop();
         if (listening) sensors.unregisterListener(this);
         listening=false;
         pending=null;
@@ -479,7 +486,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if(!follow || !tracking || selecting)camera.clear();
         tracking=follow && !selecting;
         if(!tracking)stopPan();
-        double bearing=Double.isFinite(override)?override:DriveService.heading;
+        double bearing=Double.isFinite(override)?override:compass.heading(DriveService.heading);
         boolean north=prefs.getBoolean("northUp",false);
         // Keep the frame still while the user is exploring the map.
         float degrees=north || selecting ? 0 : tracking ? -MapMode.course(true,bearing) : rotation;
