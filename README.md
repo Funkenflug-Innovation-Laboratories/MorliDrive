@@ -1,4 +1,8 @@
-# Spurfalke 0.9.22 Lab
+# Spurfalke 0.9.23 Lab
+
+Die Karte folgt Kurven schneller, wenn die Verschiebung zwischen zwei GPS-Positionen die gemeldete Kursänderung bestätigt. Bei 8 bis 65 Grad Richtungsänderung übernimmt der Filter dann 95 Prozent des Winkelunterschieds. Voraussetzungen sind mindestens 10 km/h, höchstens zwei Sekunden Abstand und eine Bewegung, die mindestens vier Meter und mindestens die angegebene GPS-Genauigkeit erreicht. Bei unsicherem Empfang, kleinen Schwankungen und großen Richtungswechseln bleibt die bisherige Filterung erhalten. Die eingestellten Animationszeiten bleiben gleich.
+
+## Archiv · Spurfalke 0.9.22 Lab
 
 Die verschlüsselte Sicherung liest SQLite-REAL-Werte direkt als Double und übernimmt sie mit voller Genauigkeit. Bestehende Sicherungen bleiben lesbar. Bereits gerundete Werte lassen sich aus einem alten Archiv allein nicht rekonstruieren.
 

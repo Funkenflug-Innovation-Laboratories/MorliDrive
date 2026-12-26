@@ -8,6 +8,35 @@ public class MapModeTest {
         return new TripEngine.Fix(time,time,47,lon,speed,4);
     }
 
+    @Test public void confirmedBendsFollowWithoutOvershootingNorth(){
+        for(int direction:new int[]{1,-1}){
+            MapMode.Course c=new MapMode.Course();
+            double lat=48,lon=16,heading=350;
+            c.update(new TripEngine.Fix(0,0,lat,lon,18,4),heading,Double.NaN);
+            for(int i=1;i<=20;i++){
+                double raw=350+direction*i*18;
+                double mid=Math.toRadians(raw-direction*9);
+                lat+=5*Math.cos(mid)/111195;
+                lon+=5*Math.sin(mid)/(111195*Math.cos(Math.toRadians(lat)));
+                double next=c.update(new TripEngine.Fix(i*1000,i*1000,lat,lon,18,4),(raw+360)%360,heading);
+                assertTrue(direction*MapMode.delta(heading,next)>0);
+                assertTrue(Math.abs(MapMode.delta(next,raw))<1.1);
+                heading=next;
+            }
+        }
+    }
+
+    @Test public void noExtraGainForNoiseOrGaps(){
+        for(int t:new int[]{1000,3000}){
+            MapMode.Course c=new MapMode.Course();
+            c.update(point(0,15,36),90,Double.NaN);
+            assertEquals(102,c.update(point(t,15.00013,36),110,90),.001);
+        }
+        MapMode.Course c=new MapMode.Course();
+        c.update(point(0,15,36),90,Double.NaN);
+        assertEquals(90,c.update(point(1000,15.001,36),120,90),0);
+    }
+
     @Test public void stableWhenParked() {
         assertEquals(130,MapMode.bearing(null,point(1,15,0),30,130),0);
         assertTrue(Double.isNaN(MapMode.bearing(null,point(1,15,2),30,Double.NaN)));

@@ -20,6 +20,7 @@ final class MapMode {
         double update(TripEngine.Fix f,double gps,double last) {
             if(!f.valid() || previous!=null && f.mono<=previous.mono)return last;
             if(previous!=null && !steps.accept(previous,f))return last;
+            TripEngine.Fix from=previous;
             previous=f;
             if(f.kmh<5 || f.accuracy>25){
                 anchor=null;pending=Double.NaN;return last;
@@ -43,7 +44,24 @@ final class MapMode {
                 return (raw+360)%360;
             }
             pending=Double.NaN;
+            // The displacement across a bend points between the old and new courses.
+            // Trust the fresh course sooner only when the position confirms that turn.
+            if(raw==gps && confirmsTurn(from,f,last,gps))
+                return (last+delta(last,gps)*.95+360)%360;
             return bearing(null,f,raw,last);
+        }
+
+        private boolean confirmsTurn(TripEngine.Fix from,TripEngine.Fix to,double last,double gps){
+            if(from==null || !Double.isFinite(last) || to.mono-from.mono>2000 ||
+                    Math.min(from.kmh,to.kmh)<10 || Math.max(from.accuracy,to.accuracy)>10)return false;
+            double change=delta(last,gps);
+            if(Math.abs(change)<8 || Math.abs(change)>65)return false;
+            double meters=TripEngine.meters(from,to);
+            if(meters<Math.max(4,Math.max(from.accuracy,to.accuracy)))return false;
+            double east=(to.lon-from.lon)*Math.cos(Math.toRadians(to.lat));
+            double course=Math.toDegrees(Math.atan2(east,to.lat-from.lat));
+            double progress=delta(last,course)/change;
+            return progress>=.2 && progress<=1.2;
         }
     }
 
