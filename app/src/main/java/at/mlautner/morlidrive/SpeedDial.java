@@ -12,7 +12,7 @@ final class SpeedDial extends View {
     private float sweep;
 
     int accent=DriveUi.BLUE;
-    boolean dual;
+    boolean dual,stacked;
     private String ecu="–",accuracy="GPS –";
     private final int obdColor;
     private final DisplaySpeed gpsDisplay=new DisplaySpeed(),obdDisplay=new DisplaySpeed();
@@ -71,7 +71,43 @@ final class SpeedDial extends View {
         invalidate();
     }
 
+    private void drawRow(Canvas canvas,float center,String label,String number,int color){
+        canvas.save();
+        canvas.translate(getWidth()/2f,center);
+        float scale=Math.min(getWidth()/146f,getHeight()/148f);
+        canvas.scale(scale,scale);
+        ink.setStyle(Paint.Style.FILL);
+        ink.setTypeface(digits);
+        ink.setTextAlign(Paint.Align.CENTER);
+        ink.setTextSize(13);
+        ink.setColor(color);
+        canvas.drawText(label,0,-17,ink);
+        ink.setTextAlign(Paint.Align.LEFT);
+        ink.setTextSize(12);
+        float unit=ink.measureText("km/h");
+        ink.setTextSize(41);
+        float width=ink.measureText(number);
+        float start=-(width+5+unit)/2;
+        canvas.drawText(number,start,20,ink);
+        ink.setColor(DriveUi.MUTED);
+        ink.setTextSize(12);
+        canvas.drawText("km/h",start+width+5,18,ink);
+        ink.setTextAlign(Paint.Align.CENTER);
+        canvas.restore();
+    }
+
     @Override protected void onDraw(Canvas canvas) {
+        if(dual && stacked){
+            drawRow(canvas,getHeight()*.25f,accuracy,value,accent);
+            drawRow(canvas,getHeight()*.75f,"OBD",ecu,obdColor);
+            ink.setColor(DriveUi.BORDER);
+            ink.setStrokeWidth(getResources().getDisplayMetrics().density);
+            float left=getWidth()*.13f,right=getWidth()*.87f;
+            float mid=getHeight()*.5f,bottom=getHeight()-ink.getStrokeWidth();
+            canvas.drawLine(left,mid,right,mid,ink);
+            canvas.drawLine(left,bottom,right,bottom,ink);
+            return;
+        }
         if(dual){
             float scale=Math.min(getWidth()/200f,getHeight()/108f);
             canvas.save();

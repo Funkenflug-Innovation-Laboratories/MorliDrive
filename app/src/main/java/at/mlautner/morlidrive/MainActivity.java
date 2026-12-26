@@ -387,7 +387,7 @@ public final class MainActivity extends android.app.Activity {
                 new int[]{0xff17394b,0xff14263a,0xff111e30});
         surface.setCornerRadius(dp(20));
         panel.setBackground(surface);
-        LinearLayout metrics = ui.row();
+        LinearLayout metrics = portrait?ui.row():ui.column();
         panel.addView(metrics,-1,portrait ? dp(122) : -1);
         layout97=new Cockpit97(store);cockpitVehicle=store.activeVehicle();
         speed = new SpeedDial(this);
@@ -399,12 +399,20 @@ public final class MainActivity extends android.app.Activity {
         speed.setTooltipText("GPS-Details · für OBD gedrückt halten");
         speed.accent=Palette.color(this,"gps",layout97.accent);
         speed.dual=Palette.prefs(this).getBoolean("dual",true);
-        add(metrics,speed,0,-1,speed.dual?1.45f:1);
-        LinearLayout readings = ui.column();
-        readings.setGravity(Gravity.CENTER_VERTICAL);
-        readings.setPadding(dp(portrait?8:3),0,dp(portrait?8:5),0);
-        add(metrics,readings,0,-1,1);
-        if(layout97.reverse){metrics.removeView(speed);add(metrics,speed,0,-1,speed.dual?1.45f:1);}
+        speed.stacked=!portrait;
+        LinearLayout readings=ui.column();
+        if(portrait){
+            readings.setGravity(Gravity.CENTER_VERTICAL);
+            readings.setPadding(dp(8),0,dp(8),0);
+            if(!layout97.reverse)add(metrics,speed,0,-1,speed.dual?1.45f:1);
+            add(metrics,readings,0,-1,1);
+            if(layout97.reverse)add(metrics,speed,0,-1,speed.dual?1.45f:1);
+        }else{
+            add(metrics,speed,-1,96,1);
+            readings.setGravity(Gravity.CENTER_HORIZONTAL);
+            readings.setPadding(dp(6),0,dp(6),dp(4));
+            add(metrics,readings,-1,-2,0);
+        }
         trip=reading(readings,Cockpit97.labels[layout97.top].toUpperCase(java.util.Locale.GERMAN),Palette.color(this,"upper",layout97.accent));
         odo=reading(readings,Cockpit97.labels[layout97.bottom].toUpperCase(java.util.Locale.GERMAN),Palette.color(this,"lower",TEXT));
         warning = label("",15,DriveUi.AMBER);
@@ -446,13 +454,13 @@ public final class MainActivity extends android.app.Activity {
             add(body,panel,-1,-2,0);
             add(body,frame,-1,0,1);
         } else {
-            // Reserve a little extra instrument width in narrow split-screen windows.
             int widthDp=getResources().getConfiguration().screenWidthDp;
-            add(body,frame,0,-1,widthDp>=780?2f:1.75f);
+            int panelWidth=Math.max(152,Math.min(212,widthDp/5));
+            add(body,frame,0,-1,1);
             ScrollView scroll = new ScrollView(this);
             scroll.setFillViewport(true);
             scroll.addView(panel);
-            add(body,scroll,0,-1,1);
+            add(body,scroll,panelWidth,-1,0);
         }
         HorizontalScrollView strip = new HorizontalScrollView(this);
         strip.setFillViewport(true);
@@ -489,12 +497,18 @@ public final class MainActivity extends android.app.Activity {
 
     private TextView reading(LinearLayout parent,String name,int color) {
         TextView caption = ui.title(name,11,MUTED);
-        caption.setSingleLine();caption.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        if(speed.stacked){
+            caption.setMaxLines(1);
+            caption.setGravity(Gravity.CENTER);
+        }else caption.setSingleLine();
+        caption.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         caption.setLetterSpacing(0.07f);
-        parent.addView(caption);
+        if(speed.stacked)parent.addView(caption,-1,dp(15));
+        else parent.addView(caption);
         TextView value = ui.title("–",19,color);
         value.setMaxLines(1);
         value.setAutoSizeTextTypeUniformWithConfiguration(11,19,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        if(speed.stacked)value.setGravity(Gravity.CENTER_HORIZONTAL);
         parent.addView(value,-1,dp(31));
         return value;
     }

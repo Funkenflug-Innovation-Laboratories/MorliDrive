@@ -168,7 +168,21 @@ public class CockpitTest {
             Assert.assertEquals(w>h?17:22,nav.getCompoundDrawables()[1].getBounds().height());
             if(w>h){
                 int mapWidth=((View)target.getParent()).getWidth();
-                Assert.assertEquals((w-24)*2/3,mapWidth,1);
+                Assert.assertEquals(w-24-w/5,mapWidth,1);
+                View distance=find(content,"FAHRTSTRECKE"),time=find(content,"FAHRZEIT");
+                Rect d=new Rect(),f=new Rect(),dial=new Rect();
+                ViewGroup readings=(ViewGroup)distance.getParent();
+                SpeedDial speeds=(SpeedDial)((ViewGroup)readings.getParent()).getChildAt(0);
+                Assert.assertTrue(speeds.stacked && speeds.dual);
+                distance.getDrawingRect(d);
+                View duration=readings.getChildAt(readings.indexOfChild(time)+1);
+                duration.getDrawingRect(f);
+                speeds.getDrawingRect(dial);
+                ((ViewGroup)content).offsetDescendantRectToMyCoords(distance,d);
+                ((ViewGroup)content).offsetDescendantRectToMyCoords(duration,f);
+                ((ViewGroup)content).offsetDescendantRectToMyCoords(speeds,dial);
+                Assert.assertTrue(dial+" "+d+" "+f,dial.left>mapWidth && dial.height()>=96 &&
+                        dial.bottom<=d.top && d.bottom<f.top && f.bottom<=h-54);
                 int[] pos=new int[2];nav.getLocationInWindow(pos);
                 for(String label:new String[]{"Radar","Fahren","Tanken","Einstellungen"}){
                     Button tab=(Button)find(content,label);
