@@ -1,4 +1,10 @@
-# Spurfalke 0.9.24 Lab
+# Spurfalke 0.9.25 Lab
+
+Die Kartenverschiebung folgt dem Displaytakt ohne das bisherige Mindestintervall von 16 ms. Die Drehung nutzt die Zeitstempel von Androids Choreographer und klingt in kleineren Winkelschritten aus. GPS-Filter, Zoom und die konfigurierten Animationszeiten bleiben erhalten. Die tatsächlich erreichte Bildrate hängt von Gerät, Displaymodus und Systemlast ab.
+
+Unter **Einstellungen → Karte und Offline-Daten → Kartenansicht und Ausrichtung → Kompass & Gyroskop** kann die Fahrzeughalterung kalibriert werden. Im Stand das Handy montieren, die Kalibrierung wählen und bei offener Karte mindestens vier Sekunden geradeaus mit mindestens 15 km/h und gutem GPS-Empfang fahren. Nach dem Umsetzen löscht „Neu kalibrieren“ die bisherige Vorwärtsrichtung. Die neue Ausrichtung wird während der nächsten geeigneten Geradeausfahrt ermittelt.
+
+## Archiv · Spurfalke 0.9.24 Lab
 
 Das Cockpit aktualisiert Texte, Straßennamen und die Einstellung für das Wachhalten des Displays nur bei Änderungen. Hinweise zu Markierungen und Wartung werden vor der Anzeige zusammen ausgewertet. Das vermeidet wiederholte Layoutberechnungen während der Kartendrehung. Kartenfilter, Animationszeiten und Fahrterkennung bleiben unverändert.
 

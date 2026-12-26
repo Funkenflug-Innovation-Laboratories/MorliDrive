@@ -61,6 +61,27 @@ public class CockpitTest {
         Assert.assertTrue(axis.step(a,-40,.016f,650)<a);
         Assert.assertEquals(25,axis.step(a,25,.016f,0),0);
     }
+    @Test public void turnTimingUsesDisplayFrames(){
+        Assert.assertEquals(0,MapScene.frameSeconds(9000000L,8900000L),0);
+        Assert.assertEquals(.1,MapScene.frameSeconds(0,500000000L),.00001);
+        float[] result=new float[2];
+        for(int i=0;i<2;i++){
+            int hz=i==0?60:120;
+            MapScene.Axis axis=new MapScene.Axis();
+            float angle=355;
+            for(int frame=1;frame<=hz;frame++){
+                float dt=MapScene.frameSeconds((frame-1)*1000000000L/hz,frame*1000000000L/hz);
+                float next=axis.step(angle,15,dt,650);
+                float step=MapScene.arc(angle,next);
+                Assert.assertTrue(step>=-.001f && step<75f/hz);
+                Assert.assertTrue(MapScene.arc(next,15)>=-.001f);
+                angle=next;
+                if(frame==hz/4)result[i]=angle;
+            }
+            Assert.assertEquals(0,MapScene.arc(angle,15),.03);
+        }
+        Assert.assertEquals(0,MapScene.arc(result[0],result[1]),.01);
+    }
     @Test public void stableReadoutsSkipRedundantUpdates(){
         TextView value=new TextView(RuntimeEnvironment.getApplication());
         java.util.concurrent.atomic.AtomicInteger changes=new java.util.concurrent.atomic.AtomicInteger();

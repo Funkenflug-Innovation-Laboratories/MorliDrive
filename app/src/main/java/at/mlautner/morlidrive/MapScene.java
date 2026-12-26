@@ -78,7 +78,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
     }
     private long manualUntil,zoomAt,lastMono=-1,roadGeneration;
-    private long panFrame;
+    // ValueAnimator already samples once per display frame, including at 120 Hz.
     private android.animation.ValueAnimator pan;
     private int appliedWidth,appliedHeight;
     private float appliedAngle=Float.NaN;
@@ -95,9 +95,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         pan.addUpdateListener(v->{
             if(touching || !tracking || selecting)return;
             double t=(float)v.getAnimatedValue();
-            long now=android.os.SystemClock.uptimeMillis();
-            if(t<1 && now-panFrame<16)return;
-            panFrame=now;
+
             map.setCenter(new LatLong(from.latitude+t*(to.latitude-from.latitude),
                     from.longitude+t*(to.longitude-from.longitude)));
         });
@@ -114,7 +112,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         float speed;
         float step(float angle,float target,float seconds,int duration){
             float delta=arc(angle,target);
-            if(duration<=0 || Math.abs(delta)<.06f && Math.abs(speed)<1){speed=0;return target;}
+            if(duration<=0 || Math.abs(delta)<.015f && Math.abs(speed)<.25f){speed=0;return target;}
             float omega=6000f/duration;
             if(delta*speed<0)speed=0;
             float v=Math.copySign(Math.min(Math.abs(speed),omega*Math.abs(delta)),delta);
@@ -125,22 +123,26 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
     }
     private void stopSpin(){
-        removeCallbacks(turnFrame);spinning=false;
+        if(spinning)Choreographer.getInstance().removeFrameCallback(turnFrame);
+        spinning=false;
         mapAxis.speed=pointerAxis.speed=0;
     }
-    private final Runnable turnFrame=new Runnable(){
-        public void run(){
+    // Use the display timestamp instead of measuring how late the UI thread ran.
+    static float frameSeconds(long previous,long now){
+        return Math.min(.1f,Math.max(0L,now-previous)*1e-9f);
+    }
+    private final Choreographer.FrameCallback turnFrame=new Choreographer.FrameCallback(){
+        @Override public void doFrame(long now){
             if(!spinning)return;
-            long now=android.os.SystemClock.uptimeMillis();
-            float dt=Math.min(.1f,Math.max(1,now-spinFrame)/1000f);
-            spinFrame=now;
+            float dt=frameSeconds(spinFrame,now);
+            spinFrame=Math.max(spinFrame,now);
             float next=mapAxis.step(rotation,targetRotation,dt,turnMillis);
             float pointer=pointerAxis.step(arrowCourse,targetCourse,dt,turnMillis);
-            if(Math.abs(arc(next,targetRotation))+Math.abs(arc(pointer,targetCourse))<.08f){
+            if(Math.abs(arc(next,targetRotation))+Math.abs(arc(pointer,targetCourse))<.02f){
                 stopSpin();applyDirection(targetRotation,targetCourse);
             }else{
                 applyDirection(next,pointer);
-                postOnAnimation(this);
+                Choreographer.getInstance().postFrameCallback(this);
             }
         }
     };
@@ -243,9 +245,9 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if(!animate || !hasDirection || turnMillis==0 || !android.animation.ValueAnimator.areAnimatorsEnabled()){
             stopSpin();applyDirection(mapAngle,course);
         }else if(!spinning && Math.abs(arc(rotation,mapAngle))+Math.abs(arc(arrowCourse,course))>.05f){
-            spinFrame=android.os.SystemClock.uptimeMillis();
+            spinFrame=System.nanoTime();
             spinning=true;
-            postOnAnimation(turnFrame);
+            Choreographer.getInstance().postFrameCallback(turnFrame);
         }
         hasDirection=true;
     }
