@@ -402,7 +402,7 @@ public final class MainActivity extends android.app.Activity {
         add(metrics,speed,0,-1,speed.dual?1.45f:1);
         LinearLayout readings = ui.column();
         readings.setGravity(Gravity.CENTER_VERTICAL);
-        readings.setPadding(dp(8),0,dp(8),0);
+        readings.setPadding(dp(portrait?8:3),0,dp(portrait?8:5),0);
         add(metrics,readings,0,-1,1);
         if(layout97.reverse){metrics.removeView(speed);add(metrics,speed,0,-1,speed.dual?1.45f:1);}
         trip=reading(readings,Cockpit97.labels[layout97.top].toUpperCase(java.util.Locale.GERMAN),Palette.color(this,"upper",layout97.accent));
@@ -446,7 +446,9 @@ public final class MainActivity extends android.app.Activity {
             add(body,panel,-1,-2,0);
             add(body,frame,-1,0,1);
         } else {
-            add(body,frame,0,-1,1.5f);
+            // Reserve a little extra instrument width in narrow split-screen windows.
+            int widthDp=getResources().getConfiguration().screenWidthDp;
+            add(body,frame,0,-1,widthDp>=780?2f:1.75f);
             ScrollView scroll = new ScrollView(this);
             scroll.setFillViewport(true);
             scroll.addView(panel);

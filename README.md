@@ -1,4 +1,8 @@
-# Spurfalke 0.9.17 Lab
+# Spurfalke 0.9.18 Lab
+
+Im Querformat erhält die Karte ab 780 dp Fensterbreite zwei Drittel der verfügbaren Breite. In schmaleren Fenstern sind es rund 64 %. GPS, OBD und die beiden Fahrwerte bleiben nebeneinander sichtbar. Das Hochformat bleibt unverändert.
+
+## Archiv · Spurfalke 0.9.17 Lab
 
 Im Querformat teilen sich Schnellaktionen und Hauptnavigation eine Zeile. Die Symbole sind 17 dp groß, die Tasten bleiben mindestens 48 dp hoch. Die Schnellaktionen lassen sich bei geringer Bildschirmbreite seitlich verschieben. Fahren, Tanken und Einstellungen bleiben rechts erreichbar. Das Hochformat verwendet die bisherigen zwei Reihen.
 

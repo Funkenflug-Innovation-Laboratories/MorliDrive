@@ -167,6 +167,8 @@ public class CockpitTest {
             Assert.assertEquals(w>h?48:62,nav.getHeight());
             Assert.assertEquals(w>h?17:22,nav.getCompoundDrawables()[1].getBounds().height());
             if(w>h){
+                int mapWidth=((View)target.getParent()).getWidth();
+                Assert.assertEquals((w-24)*2/3,mapWidth,1);
                 int[] pos=new int[2];nav.getLocationInWindow(pos);
                 for(String label:new String[]{"Radar","Fahren","Tanken","Einstellungen"}){
                     Button tab=(Button)find(content,label);
