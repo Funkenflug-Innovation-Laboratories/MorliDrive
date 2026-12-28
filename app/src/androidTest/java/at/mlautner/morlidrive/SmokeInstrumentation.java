@@ -193,12 +193,13 @@ public final class SmokeInstrumentation extends Instrumentation {
         require(orientation == expected, "Unexpected orientation " + orientation);
         require(visibleText(activity, "Testfahrzeug · VO 123 AB"), "Vehicle profile missing after restart");
         click(activity, "Einstellungen");
+        click(activity, "Verbindungen");
         click(activity, "Dawarich");
         require(visibleText(activity, "API-Schlüssel"), "Dawarich settings missing");
         String dawUrl = "https://dawarich.example.invalid";
         if (portrait) {
             setText(activity, "https://dawarich.example.at", dawUrl);
-            setText(activity, "Leer lassen, um den gespeicherten Schlüssel zu behalten", "instrumentation-only");
+            setText(activity, "Noch kein Schlüssel gespeichert", "instrumentation-only");
             click(activity, "Dawarich speichern");
         }
         try (Store db = new Store(context)) {

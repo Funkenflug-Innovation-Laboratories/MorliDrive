@@ -112,6 +112,9 @@ final class LocalRoute {
             RoutingContext.prepareNogoPoints(ctx.nogopoints);
         }
         RoutingEngine e=new RoutingEngine(null,null,dir,waypoints,ctx);
+        // Keep both passes. Order the refinement queue towards the destination
+        // using the same straight-line lower bound BRouter already uses for pruning.
+        ctx.pass2coefficient=1.0;
         e.quite=true;
         File cache=null;
         if(prior!=null && prior.reference!=null && prior.shortMode==shortMode && stops.isEmpty()){

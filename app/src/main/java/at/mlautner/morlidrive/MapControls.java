@@ -10,7 +10,7 @@ import android.view.accessibility.AccessibilityManager;
 final class MapControls {
     private final Handler timer = new Handler(Looper.getMainLooper());
     private View[] views = {};
-    private boolean paused,hidden;
+    private boolean paused,hidden,multi;
     private static void reset(View v){
         v.animate().cancel();
         v.setAlpha(1f);v.setTranslationY(0);
@@ -74,18 +74,21 @@ final class MapControls {
         if (views.length==0) return;
         switch(event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                multi=false;
                 timer.removeCallbacks(hide);
                 if(hidden)for(View v:views)if(v.getVisibility()==View.VISIBLE)reset(v);
                 break;
+            case MotionEvent.ACTION_POINTER_DOWN: multi=true; break;
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL: reveal(); break;
+            case MotionEvent.ACTION_CANCEL:
+                if(!multi || !hidden)reveal();
+                break;
         }
     }
 
     static final class Drag {
         private float startX, startY;
         private boolean dragging, pinch, startedFollowing;
-        private Runnable pending;
 
         boolean moved(View view,MotionEvent event){
             touch(view,event,true,()->{},()->{});
@@ -95,7 +98,6 @@ final class MapControls {
         void touch(View view, MotionEvent event, boolean following, Runnable detach, Runnable restore) {
             int action=event.getActionMasked();
             if(action==MotionEvent.ACTION_DOWN){
-                if(pending!=null)view.removeCallbacks(pending);
                 startX=event.getX();
                 startY=event.getY();
                 dragging=pinch=false;
@@ -105,12 +107,6 @@ final class MapControls {
                 pinch=true;
             }
             if(pinch){
-                // Mapsforge can move the pivot until the zoom animation finishes.
-                if(startedFollowing && (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL)){
-                    restore.run();
-                    pending=restore;
-                    view.postDelayed(restore,350);
-                }
                 return;
             }
             if(action==MotionEvent.ACTION_MOVE && !dragging && startedFollowing){

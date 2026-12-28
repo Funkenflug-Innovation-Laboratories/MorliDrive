@@ -39,15 +39,29 @@ final class Telemetry {
         return speed>=5?Garage.fmt("%.1f l/100 km",100*flow/speed):Garage.fmt("%.1f l/h",flow);
     }
 
-    // Only accept one complete Mode 09 PID 02 answer, including indexed ELM lines.
+    // ELM with headers off, indexed ISO-TP lines, or the five padded legacy frames.
     static String vin(String input){
+        if(input==null)return "";
         String hex=input.toUpperCase(Locale.ROOT).replaceAll("(?m)^\\s*[0-9A-F]+:","").replaceAll("\\s+","");
         int start=hex.indexOf("490201");
-        if(start<0 || hex.length()<start+40 || start!=hex.lastIndexOf("490201"))return "";
+        if(start<0 || start!=hex.lastIndexOf("490201"))return "";
+        String body=hex.substring(start+6);
+        if(body.startsWith("000000") && body.length()>=64){
+            StringBuilder legacy=new StringBuilder(body.substring(6,8));
+            for(int i=2;i<=5;i++){
+                int pos=8+(i-2)*14;
+                if(!body.startsWith("49020"+i,pos))return "";
+                legacy.append(body,pos+6,pos+14);
+            }
+            body=legacy.toString();
+        }
+        if(body.length()<34 || !body.substring(0,34).matches("[0-9A-F]{34}"))return "";
         StringBuilder text=new StringBuilder();
-        try{for(int i=start+6;i<start+40;i+=2)text.append((char)Integer.parseInt(hex.substring(i,i+2),16));}
-        catch(NumberFormatException e){return "";}
-        return text.toString().matches("[A-HJ-NPR-Z0-9]{17}")?text.toString():"";
+        for(int i=0;i<34;i+=2)text.append((char)Integer.parseInt(body.substring(i,i+2),16));
+        return validVin(text.toString())?text.toString():"";
+    }
+    static boolean validVin(String value){
+        return value!=null && value.matches("[A-HJ-NPR-Z0-9]{17}") && !value.matches("(.)\\1{16}");
     }
     static String fingerprint(String vin){
         if(vin.isEmpty())return "";
@@ -82,28 +96,13 @@ final class Telemetry {
         String v=db.vehicleArg();
         DriveUi ui=new DriveUi(a);
         LinearLayout box=ui.column();
-        android.app.AlertDialog dialog=new DriveDialog(a).setTitle("Sensoren und Fahrzeug").setView(ui.scroll(box)).setNegativeButton("Zurück",null).create();
+        android.app.AlertDialog dialog=new DriveDialog(a).setTitle("Sensoren und Warnungen").setView(ui.scroll(box)).setNegativeButton("Zurück",null).create();
         CheckBox record=check(a,box,"OBD-Werte mit GPS-Punkten speichern",enabled(db));
         ui.add(box,ui.text("OBD-Werte bleiben auf diesem Handy und in der verschlüsselten Sicherung. Pro Fahrzeug im Fahrtenbuch auswerten oder als CSV speichern. Dawarich erhält keine OBD-Werte.",14,DriveUi.MUTED));
         long t=number(db,"temp_"+v,0),b=number(db,"volt_"+v,0);
         EditText high=ui.field(box,"Kühlmittel ab °C","Leer = aus",t==0?"":""+t,2);
         EditText low=ui.field(box,"Bordnetz unter V","Leer = aus",b==0?"":""+b/10d,8194);
-        CheckBox auto=check(a,box,"Bekannte FIN automatisch zuordnen","1".equals(db.get("vin_auto","0")));
-        ui.add(box,ui.text("Beim Verbinden im Stand. Nur für Profile mit demselben OBD-Adapter. Gespeichert wird ein lokaler Prüfwert der FIN.",14,DriveUi.MUTED));
-        CheckBox read=check(a,box,"FIN beim Verbindungsaufbau lesen",a.getSharedPreferences("obd99",0).getBoolean("read_vin",false));
         CheckBox extra=check(a,box,"Weitere OBD-Werte auch im Hintergrund abfragen", "1".equals(db.get("record_extra","1")));
-        String hash=ObdClient.identity;
-        if(!hash.isEmpty())ui.action(box,"Erkannte FIN mit diesem Profil verknüpfen",DriveUi.BLUE,()->{
-            if(NavTools.locked(a) || !hash.equals(ObdClient.identity) || !v.equals(db.vehicleArg()))return;
-            String key="vin_"+hash;
-            if(!db.get(key,v).equals(v)){a.toast("FIN gehört zu einem anderen Profil");return;}
-            db.set(key,v);auto.setChecked(true);a.toast("FIN zugeordnet · Einstellungen speichern");
-        });
-        else ui.add(box,ui.text("Noch keine FIN erkannt. Bei unterstütztem Adapter nach dem Verbinden erneut öffnen.",14,DriveUi.MUTED));
-        ui.action(box,"FIN-Zuordnung entfernen",DriveUi.MUTED,()->{
-            db.getWritableDatabase().delete("config","k GLOB 'vin_*' AND k<>'vin_auto' AND v=?",new String[]{v});
-            a.toast("Zuordnung entfernt");
-        });
         ui.action(box,"Speichern",DriveUi.GREEN,()->{
             if(!a.settingsAllowed() || !v.equals(db.vehicleArg()))return;
             try{
@@ -113,8 +112,6 @@ final class Telemetry {
                 db.set("temp_"+v,""+h);db.set("volt_"+v,""+Math.round(l*10));
                 db.set("record_extra",extra.isChecked()?"1":"0");
                 db.set("record_sensors",record.isChecked()?"1":"0");
-                a.getSharedPreferences("obd99",0).edit().putBoolean("read_vin",read.isChecked()).apply();
-                db.set("vin_auto",read.isChecked() && auto.isChecked()?"1":"0");
                 dialog.dismiss();
             }catch(NumberFormatException bad){a.toast("Grenzwerte prüfen");}
         });

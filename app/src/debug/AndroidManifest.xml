@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <application android:label="${labName}" android:icon="${labIcon}" tools:replace="android:label,android:icon" />
+    <queries><package android:name="at.mlautner.spurfalke.car"/></queries>
+    <application android:label="${labName}" android:icon="${labIcon}" tools:replace="android:label,android:icon">
+        <provider android:name=".TransferProvider" android:authorities="${applicationId}.transfer"
+            android:exported="true" tools:ignore="ExportedContentProvider" />
+    </application>
 </manifest>

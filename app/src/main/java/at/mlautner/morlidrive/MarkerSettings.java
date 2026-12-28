@@ -115,7 +115,12 @@ final class MarkerSettings {
         final android.widget.EditText editTextField = this.ui.field(linearLayoutCard, "Dateiadresse", "https://server.example.at/dav/morli-markierungen.json", this.store.get("marks_url", ""), 17);
         final android.widget.EditText editTextField2 = this.ui.field(linearLayoutCard, "Benutzer", "Optional", this.store.get("marks_user", ""), 1);
         final android.widget.EditText editTextField3 = this.ui.field(linearLayoutCard, "App-Passwort", "Leer lassen für gespeicherten Zugang", "", 129);
-        editTextField3.setSaveEnabled(false);
+        editTextField3.setHint(secrets.status(store.get("marks_url","")));
+        SecretField.attach(ui,editTextField3,activity.getWindow(),()->{
+            String auth=secrets.load(HomeLabApi.base(editTextField.getText().toString()));
+            String user=editTextField2.getText().toString().trim()+":";
+            return auth.startsWith(user)?auth.substring(user.length()):"";
+        },editTextField,editTextField2);
         final android.widget.TextView textViewText = this.ui.text("", 15, -1051140);
         this.ui.add(linearLayoutCard, textViewText);
         this.ui.action(linearLayoutCard, "Speichern und synchronisieren", -3688961, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda4
@@ -158,6 +163,7 @@ final class MarkerSettings {
                 this.store.set("marks_url", strBase);
                 this.store.set("marks_user", strTrim);
                 editText3.setText("");
+                editText3.setHint(secrets.status(strBase));
                 sync(strBase, str, textView);
             } catch (Exception unused) {
                 textView.setText("Bitte HTTPS-Adresse einer .json-Datei und bei Anmeldung gültige Zugangsdaten eingeben.");

@@ -56,6 +56,7 @@ final class DriveMap extends FrameLayout {
         vector.setContentDescription("Offline-Karte · Mapsforge");
         scene=new MapScene(vector);
         addView(scene,-1,-1);
+        scene.onRestoreFollow(()->{userZoom=true;setFollow(true);});
         DriveUi ui = new DriveUi(activity);
         TextView credit = ui.text("© OpenStreetMap-Mitwirkende · ODbL · Mapsforge",10,DriveUi.TEXT);
         credit.setBackgroundColor(0xdd09121e);
@@ -185,10 +186,8 @@ final class DriveMap extends FrameLayout {
 
     void zoom(int step) {
         if (raster!=null) { raster.zoom(step); return; }
-        scene.manualZoom();
         userZoom=true;
-        int level=vector.getModel().mapViewPosition.getZoomLevel()+step;
-        vector.setZoomLevel((byte)Math.max(0,Math.min(20,level)));
+        scene.zoomBy(step);
     }
 
     void release() {

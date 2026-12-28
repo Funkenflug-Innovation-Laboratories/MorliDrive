@@ -151,6 +151,10 @@ public final class NavigationActivity extends Activity {
             detail.setText("Ziel suchen oder Karte verschieben und Mitte wählen");
         }else detail.setText("Unter Karten zuerst die Region herunterladen");
         scene=new MapScene(map);
+        scene.onRestoreFollow(()->{
+            if(overview || choice!=null || picking)return;
+            follow=true;centerButton.setSelected(true);scene.orient(true);
+        });
         mapPanel.addView(scene,new FrameLayout.LayoutParams(-1,-1));
         cross=new TargetCross(this);
         mapPanel.addView(cross,new FrameLayout.LayoutParams(-1,-1));

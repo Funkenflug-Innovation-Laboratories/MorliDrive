@@ -2,7 +2,6 @@ package at.mlautner.morlidrive;
 import android.bluetooth.*;import android.content.*;import android.os.*;import java.io.*;import java.util.*;import java.util.concurrent.*;
 /** Bluetooth Classic SPP; only paired adapters and fixed read-only commands. */
 final class ObdClient implements AutoCloseable {
-    static volatile String identity="";
     volatile boolean recordExtra;
     static volatile long exploreUntil,scanUntil,scannedAt;
     static volatile String diagnostic="";
@@ -71,7 +70,9 @@ final class ObdClient implements AutoCloseable {
     ObdClient(Context c,String m,java.util.function.BiConsumer<Long,Double> listener){speedListener=listener;ctx=c.getApplicationContext();mac=m;thread=new Thread(this::run,"OBD-SPP");thread.start();}
     private static volatile long manualUntil;
     static void testForFiveMinutes(){ manualUntil=SystemClock.elapsedRealtime()+300000L; }
-    private boolean vinFailed, plugged;
+    private boolean plugged;
+    private long vinCooldown;
+    private int vinRequest;
     private long nextBatteryCheck;
     private boolean powered(){
         Snapshot live=latest;
@@ -90,13 +91,6 @@ final class ObdClient implements AutoCloseable {
         InputStream in=s.getInputStream();OutputStream out=s.getOutputStream();for(String cmd:new String[]{"ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0"})exchange(s,in,out,cmd,12000);
         status="Adapter antwortet – prüfe Fahrzeug";
         failure="OBD: Fahrzeugabfrage fehlgeschlagen";
-        if(!vinFailed && !DriveService.driving && ctx.getSharedPreferences("obd99",0).getBoolean("read_vin",false)){
-                // A timeout must not block normal sensor polling on reconnect.
-                vinFailed=true;
-                String detectedVin=Telemetry.vin(exchange(s,in,out,"0902",6000));
-                vinFailed=false;
-                if(!closed)identity=Telemetry.fingerprint(detectedVin);
-            }
             Set<Integer> detected=new HashSet<>();
             for(int base=0;base<=0xE0&&!closed&&powered();base+=32){
                 String command=String.format(Locale.US,"01%02X",base);
@@ -110,8 +104,24 @@ final class ObdClient implements AutoCloseable {
             Map<Integer,Long> times=new HashMap<>();
             Map<Integer,String> raw=new HashMap<>();
             Map<Integer,Long> retryAfter=new HashMap<>();
-            int noData=0, cursor=0;
+            int noData=0, cursor=0, vinAttempts=0;
             while(!closed&&powered()){
+            int request=VehicleIdentity.request;
+            if(vinRequest!=request){vinRequest=request;vinAttempts=0;vinCooldown=0;}
+            if(VehicleIdentity.enabled(ctx) && vinAttempts<2 && SystemClock.elapsedRealtime()>=vinCooldown){
+                // Even if the socket times out, leave room for normal polling after reconnect.
+                vinCooldown=SystemClock.elapsedRealtime()+60000;
+                vinAttempts++;
+                VehicleIdentity.status="FIN wird abgefragt …";
+                String vin=Telemetry.vin(exchange(s,in,out,"0902",6000));
+                if(!closed && request==VehicleIdentity.request && VehicleIdentity.enabled(ctx)){
+                    if(vin.isEmpty())VehicleIdentity.status="Keine gültige FIN vom Fahrzeug";
+                    else{
+                        vinAttempts=2;vinCooldown=0;
+                        VehicleIdentity.pending=new VehicleIdentity(vin,mac);
+                    }
+                }
+            }
             if(scanUntil>SystemClock.elapsedRealtime()){
                 scanUntil=0;
                 diagnostic=Faults.decode(exchange(s,in,out,"03",8000));
@@ -162,7 +172,7 @@ final class ObdClient implements AutoCloseable {
                     latest=new Snapshot(values,times,mac,raw);
                 }
             }
-            if(!got){status="OBD: keine ECU-Daten";if(++noData>=2)break;}else noData=0;Thread.sleep(150);}}catch(SecurityException denied){if (!closed) status = "OBD: Bluetooth-Berechtigung fehlt"; break;}catch(Exception e){if(!closed)status=failure;}finally{quietClose(socket);socket=null;if(!closed){identity="";latest=null;supported=null;}}if(!closed)try{int delay=retrySeconds(failures++);status+=" · Neuer Versuch in "+delay+" s";Thread.sleep(delay*1000L);}catch(InterruptedException ignored){}}}
+            if(!got){status="OBD: keine ECU-Daten";if(++noData>=2)break;}else noData=0;Thread.sleep(150);}}catch(SecurityException denied){if (!closed) status = "OBD: Bluetooth-Berechtigung fehlt"; break;}catch(Exception e){if(!closed)status=failure;}finally{quietClose(socket);socket=null;if(!closed){VehicleIdentity.pending=null;VehicleIdentity.status="";latest=null;supported=null;}}if(!closed)try{int delay=retrySeconds(failures++);status+=" · Neuer Versuch in "+delay+" s";Thread.sleep(delay*1000L);}catch(InterruptedException ignored){}}}
     private static boolean nowDue(Long last,long delay){
         return last==null || SystemClock.elapsedRealtime()-last>=delay;
     }
@@ -170,5 +180,5 @@ final class ObdClient implements AutoCloseable {
     private static void quietClose(BluetoothSocket s){if(s!=null)try{s.close();}catch(IOException ignored){}}
     static int retrySeconds(int failures){return 2<<Math.min(3,failures);}
     boolean isRunning(){return !closed && thread.isAlive();}
-    public void close(){closed=true;identity="";scanUntil=0;quietClose(socket);thread.interrupt();timer.shutdownNow();latest=null;supported=null;status="OBD aus";}
+    public void close(){closed=true;VehicleIdentity.pending=null;VehicleIdentity.status="";scanUntil=0;quietClose(socket);thread.interrupt();timer.shutdownNow();latest=null;supported=null;status="OBD aus";}
 }

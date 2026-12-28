@@ -132,7 +132,9 @@ final class FuelModule {
         final String str = this.db.get("paperless_url", "");
         final android.widget.EditText editTextField = this.ui.field(linearLayoutCard, "Serveradresse", "https://paperless.example.at", str, 17);
         final android.widget.EditText editTextField2 = this.ui.field(linearLayoutCard, "API-Token", "Leer lassen, um den gespeicherten Token zu behalten", "", 129);
-        editTextField2.setSaveEnabled(false);
+        SecretField.attach(ui,editTextField2,activity.getWindow(),
+                ()->secrets.load(HomeLabApi.base(editTextField.getText().toString())),editTextField);
+        ui.add(linearLayoutCard,ui.text("Leer lassen zum Behalten. Mit dem Auge 20 Sekunden anzeigen.",13,DriveUi.MUTED));
         editTextField2.setHint(secrets.status(str));
         final android.widget.EditText editTextField3 = this.ui.field(linearLayoutCard, "Suchfilter", "tag:Tankbeleg", this.db.get("fuel_query", "tag:Tankbeleg"), TEXT);
         tagHint(linearLayoutCard,false);

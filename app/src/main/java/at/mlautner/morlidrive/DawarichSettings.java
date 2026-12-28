@@ -25,7 +25,9 @@ final class DawarichSettings {
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Verbindung", -3688961);
         final android.widget.EditText editTextField = this.ui.field(linearLayoutCard, "Serveradresse", "https://dawarich.example.at", this.store.get("dawarich_url", ""), 17);
         final android.widget.EditText editTextField2 = this.ui.field(linearLayoutCard, "API-Schlüssel", "Leer lassen, um den gespeicherten Schlüssel zu behalten", "", 129);
-        editTextField2.setSaveEnabled(false);
+        SecretField.attach(ui,editTextField2,activity.getWindow(),
+                ()->secrets.load(HomeLabApi.base(editTextField.getText().toString())),editTextField);
+        ui.add(linearLayoutCard,ui.text("Leer lassen zum Behalten. Mit dem Auge 20 Sekunden anzeigen.",13,DriveUi.MUTED));
         editTextField2.setHint(secrets.status(this.store.get("dawarich_url", "")));
         boolean firstSetup=store.get("dawarich_url","").isEmpty();
         android.widget.CheckBox initial=new android.widget.CheckBox(activity);

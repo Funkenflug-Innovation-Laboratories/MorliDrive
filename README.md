@@ -1,4 +1,12 @@
-# Spurfalke 0.9.29 · CAR, Motorcycle und LKW
+# Spurfalke 0.9.30 · Übergang zur eigenständigen App
+
+Der letzte Android-Testbuild heißt Spurfalke CAR Test. Er aktualisiert das Paket mit der Endung .obdlab und übernimmt dessen Schlüssel im Android Keystore. Die eigenständige App beginnt bei [Spurfalke 1.0.0](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke). Sie hat eine eigene Paketkennung und Signatur.
+
+Zum Umziehen im Stand die Test-App öffnen und unter **Einstellungen → Daten und Hilfe → Wechsel zu Spurfalke 1.0** die Freigabe bestätigen. Innerhalb von zehn Minuten im Einrichtungsbildschirm der neuen CAR-App **Testdaten übernehmen** wählen. Die Übertragung benötigt Android 9 oder neuer und die beiden passenden Signaturen. Das Original bleibt erhalten. Der Import ist nur in eine leere CAR-App möglich. Die alte Aufzeichnung bleibt danach gestoppt.
+
+Neu sind die durchsuchbaren Einstellungsgruppen, die Anzeige verschlüsselter Zugänge über das Auge, die automatische FIN-Abfrage bei OBD-Verbindung, der kleine VW-Modellkatalog und der zentrierte Kartenzoom. Die zweite BRouter-Suche berücksichtigt die Entfernung zum Ziel bei der Sortierung. Die Referenzmessungen stehen im neuen Projekt.
+
+## Vorheriger Stand 0.9.29
 
 ## Bedienung und Navigation
 

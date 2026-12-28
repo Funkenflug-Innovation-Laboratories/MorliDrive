@@ -16,7 +16,7 @@ public final class DriveService extends android.app.Service implements android.l
     private android.location.LocationManager lm;
     private ObdClient obd;
     private long observedVehicle;
-    private String checkedVin="";
+    private VehicleIdentity checkedVin;
     private Store store;
     private String obdMac = "";
     private TripEngine engine = new TripEngine();
@@ -27,6 +27,11 @@ public final class DriveService extends android.app.Service implements android.l
     private final Runnable collect=new Runnable(){
         @Override public void run(){
             long now=android.os.SystemClock.elapsedRealtime();
+            VehicleIdentity found=VehicleIdentity.pending;
+            if(found!=checkedVin){
+                checkedVin=found;
+                if(found!=null)VehicleIdentity.status=found.accept(DriveService.this,store,false);
+            }
             ensureVehicle();
             Navigator.tick(DriveService.this,latest);
             SpeedLimits.request(DriveService.this,latest,now);
@@ -168,12 +173,6 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override // android.location.LocationListener
     public void onLocationChanged(android.location.Location location) {
-        String vin=ObdClient.identity;
-        if(!checkedVin.equals(vin) && !engine.active && location.hasSpeed() && location.getSpeed()<0.8f &&
-                location.hasAccuracy() && location.getAccuracy()<=25 && android.os.SystemClock.elapsedRealtime()-location.getElapsedRealtimeNanos()/1000000<3000){
-            checkedVin=vin;
-            Telemetry.recognize(store,vin,obdMac);
-        }
         ensureVehicle();
         engine.navigating=RouteOverlay.active!=null;
         long elapsedRealtimeNanos = location.getElapsedRealtimeNanos() / 1000000;

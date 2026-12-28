@@ -29,6 +29,12 @@ public final class NasJob extends JobService {
             return s==null || s.equals(WifiManager.UNKNOWN_SSID)?"":s;
         }catch(RuntimeException e){return "";}
     }
+    private static String password(ApiCredentials keys,EditText dest,EditText user,SharedPreferences p,int index)throws Exception{
+        String raw=keys.load(dest.getText().toString().trim()+"|"+p.getString("wifi",""));
+        if(raw.isEmpty())return "";
+        JSONArray auth=new JSONArray(raw);
+        return auth.getString(0).equals(user.getText().toString().trim())?auth.getString(index):"";
+    }
     static boolean valid(String path){
         if(!path.matches("[0-9.]+(/[A-Za-z0-9_-]+)+"))return false;
         String[] parts=path.split("/")[0].split("[.]",-1);
@@ -53,14 +59,33 @@ public final class NasJob extends JobService {
         EditText backup=ui.field(box,"Eigenes Sicherungspasswort","Mindestens 12 Zeichen","",129);
         EditText confirm=ui.field(box,"Sicherungspasswort wiederholen","","",129);
         for(EditText field:new EditText[]{user,pass,backup,confirm})field.setSaveEnabled(false);
+        String saved=p.getString("dest","")+"|"+p.getString("wifi","");
+        try{
+            String auth=keys.load(saved);
+            if(!auth.isEmpty()){
+                user.setText(new JSONArray(auth).getString(0));
+                pass.setHint("••••••••   Gespeichert");
+                backup.setHint("••••••••   Gespeichert");
+                ui.add(box,ui.text("Passwortfelder leer lassen, um die gespeicherten Werte für diesen Ordner im selben WLAN zu behalten.",14,DriveUi.MUTED));
+            }
+        }catch(Exception e){pass.setError("Gespeicherter Zugang nicht lesbar");}
+        SecretField.attach(ui,pass,dialog.getWindow(),()->password(keys,dest,user,p,1),dest,user);
+        SecretField.attach(ui,backup,dialog.getWindow(),()->password(keys,dest,user,p,2),dest,user);
         ui.action(box,"Aktuelles WLAN merken und sichern",DriveUi.GREEN,()->{
             String network=wifi(a),path=dest.getText().toString().trim();
             if(network.isEmpty()){dest.setError("Heim-WLAN, Standortzugriff und GPS prüfen");return;}
             if(!valid(path)){dest.setError("Private IPv4-Adresse/Freigabe/Ordner prüfen");return;}
             String name=user.getText().toString().trim(),pw=pass.getText().toString(),secret=backup.getText().toString();
+            boolean reuse=secret.isEmpty() && confirm.length()==0;
+            if((path+"|"+network).equals(saved)){
+                try{
+                    if(pw.isEmpty())pw=password(keys,dest,user,p,1);
+                    if(reuse)secret=password(keys,dest,user,p,2);
+                }catch(Exception e){pass.setError("Zugang bitte neu eingeben");return;}
+            }
             if(name.isEmpty() || pw.isEmpty()){pass.setError("NAS-Zugang fehlt");return;}
             if(secret.length()<12 || pw.equals(secret)){backup.setError("Anderes Passwort mit mindestens 12 Zeichen wählen");return;}
-            if(!secret.equals(confirm.getText().toString())){confirm.setError("Passwörter stimmen nicht überein");return;}
+            if(!reuse && !secret.equals(confirm.getText().toString())){confirm.setError("Passwörter stimmen nicht überein");return;}
             try{
                 keys.save(path+"|"+network,new JSONArray().put(name).put(pw).put(secret).toString());
                 p.edit().putBoolean("on",true).putString("dest",path).putString("wifi",network).apply();

@@ -8,6 +8,7 @@ def variants = [CAR:'.obdlab', Motorcycle:'.motorcycle', LKW:'.lkw', Lab:project
 if (!variants.containsKey(edition)) throw new GradleException('Edition muss CAR, Motorcycle, LKW oder Lab sein')
 android {
     if (edition == 'Motorcycle') sourceSets.debug.manifest.srcFile 'src/motorcycle/AndroidManifest.xml'
+    sourceSets.main.assets.srcDir '../vehicles'
     buildFeatures { buildConfig true }
     namespace 'at.mlautner.morlidrive'
     testOptions.unitTests.includeAndroidResources = true
@@ -18,8 +19,8 @@ android {
         buildConfigField 'String', 'EDITION', '"' + edition + '"'
         minSdk 26
         targetSdk 35
-        versionCode 43
-        versionName '0.9.29'
+        versionCode 44
+        versionName '0.9.30'
         testInstrumentationRunner 'at.mlautner.morlidrive.SmokeInstrumentation'
     }
     androidResources { noCompress += ['addr','limits'] }
@@ -39,7 +40,7 @@ android {
             applicationIdSuffix variants[edition]
             versionNameSuffix '-lab'
             manifestPlaceholders = [
-                labName: edition=='Lab' ? 'Spurfalke ' + android.defaultConfig.versionName + (project.hasProperty('parallelLab') ? ' Test Lab' : ' Lab') : 'Spurfalke ' + edition,
+                labName: edition=='Lab' ? 'Spurfalke ' + android.defaultConfig.versionName + (project.hasProperty('parallelLab') ? ' Test Lab' : ' Lab') : 'Spurfalke ' + edition + ' Test',
                 labIcon: edition=='Motorcycle' ? '@drawable/ic_motorcycle' : edition=='LKW' ? '@drawable/ic_lkw' : '@drawable/ic_drive'
             ]
         }

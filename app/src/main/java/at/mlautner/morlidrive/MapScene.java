@@ -150,6 +150,65 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private boolean hasDirection,hasBearing;
     private final MapMode.Camera camera=new MapMode.Camera();
     private Runnable returnToGps;
+    // A follow-mode pinch has exactly one pivot: the accepted camera center.
+    // Keep Mapsforge from dragging it to the fingers and snapping it back later.
+    private boolean beganFollowing,pinching;
+    private Runnable resumeFollow;
+    private LatLong pinchCenter;
+    private double initialSpan;
+    private int initialLevel;
+    private double pinchZoom;
+    void onRestoreFollow(Runnable restore){resumeFollow=restore;}
+    static double scaleZoom(int initial,double span,double base){
+        if(base<1 || span<1)return initial;
+        return Math.max(0,Math.min(20,initial+Math.log(span/base)/Math.log(2)));
+    }
+    private static double span(MotionEvent e){
+        return Math.hypot(e.getX(1)-e.getX(0),e.getY(1)-e.getY(0));
+    }
+    void zoomBy(int steps){
+        manualZoom();
+        org.mapsforge.map.model.MapViewPosition pos=map.getModel().mapViewPosition;
+        pos.setPivot(null);
+        pos.setZoomLevel((byte)Math.max(0,Math.min(20,pos.getZoomLevel()+steps)),false);
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        int action=event.getActionMasked();
+        org.mapsforge.map.model.MapViewPosition pos=map.getModel().mapViewPosition;
+        if(action==MotionEvent.ACTION_DOWN){
+            beganFollowing=tracking && !selecting;
+            pinchCenter=pos.getCenter();
+        }
+        if(!pinching && beganFollowing && !selecting && action==MotionEvent.ACTION_POINTER_DOWN && event.getPointerCount()==2){
+            MotionEvent cancel=MotionEvent.obtain(event);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            if(returnToGps!=null)removeCallbacks(returnToGps);
+            if(!tracking && resumeFollow!=null)resumeFollow.run();
+            manualZoom();stopSpin();
+            touching=pinching=true;
+            initialSpan=Math.max(1,span(event));
+            initialLevel=pos.getZoomLevel();
+            pinchZoom=initialLevel;
+            pos.setPivot(null);
+            pos.setMapPosition(new org.mapsforge.core.model.MapPosition(pinchCenter,(double)initialLevel,map.getMapRotation()),false);
+        }
+        if(!pinching)return super.dispatchTouchEvent(event);
+        if(action==MotionEvent.ACTION_MOVE && event.getPointerCount()==2){
+            pinchZoom=scaleZoom(initialLevel,span(event),initialSpan);
+            pos.setScaleFactorAdjustment(Math.pow(2,pinchZoom-initialLevel));
+        }
+        if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){
+            pinching=touching=beganFollowing=false;
+            manualZoom();
+            pos.setPivot(null);
+            pos.setMapPosition(new org.mapsforge.core.model.MapPosition(pinchCenter,(double)Math.round(pinchZoom),map.getMapRotation()),false);
+            map.getLayerManager().redrawLayers();
+            orient(tracking);
+        }
+        return true;
+    }
     void manualZoom(){stopPan();manualUntil=android.os.SystemClock.elapsedRealtime()+30000;}
     void gesture(MotionEvent event,boolean follow,Runnable center){
         int action=event.getActionMasked();

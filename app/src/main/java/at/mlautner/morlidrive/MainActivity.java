@@ -1156,75 +1156,51 @@ public final class MainActivity extends android.app.Activity {
             }
             return;
         }
-        android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeug und Cockpit", BLUE);
-        NavTools.addLock(this,linearLayoutCard);
-        ui.action(linearLayoutCard,"Navigation und Sprachansagen",DriveUi.BLUE,()->NavTools.options(this));
-        ui.action(linearLayoutCard,"Fahrkomfort und virtueller Tank",DriveUi.GREEN,()->Comfort.show(this,store));
-        ui.action(linearLayoutCard,"Automatische NAS-Sicherung",DriveUi.BLUE,()->NasJob.settings(this));
-        if(Edition.OBD)ui.action(linearLayoutCard,"Fahrzeugstatus und Fehlercodes",DriveUi.AMBER,()->Faults.show(this));
-        ui.action(linearLayoutCard,"Garage · Wartung und Kosten",DriveUi.GREEN,this::garage);
-        ui.action(linearLayoutCard,"Datenschutz, Berechtigungen und Lizenzen",DriveUi.VIOLET,()->Privacy99.show(this));
-        ui.action(linearLayoutCard,"Belegabgleich und Synchronisierung",DriveUi.BLUE,()->PaperJob.menu(this,store,tankBook));
-        ui.action(linearLayoutCard,"Sicherung, PDF und Excel",DriveUi.VIOLET,this::backupTools);
-        if(Edition.OBD)ui.action(linearLayoutCard,"Sensoraufzeichnung, FIN und Warnungen",DriveUi.AMBER,()->Telemetry.settings(this,store));
-        ui.action(linearLayoutCard,"Kartenbewegung und Leisten",DriveUi.BLUE,()->MotionOptions.show(this));
-        ui.action(linearLayoutCard,"Farben und Tempoanzeige",DriveUi.BLUE,()->Palette.options(this));
-        ui.action(linearLayoutCard,"Cockpit gestalten",DriveUi.BLUE,()->Cockpit97.options(this,store));
-        DriveUi driveUi = this.ui;
-        driveUi.add(linearLayoutCard, driveUi.text(vehicleCaption(), 16, MUTED));
-        this.ui.action(linearLayoutCard, "Fahrzeugprofil und Kilometerstand", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda14
-            @Override // Runnable
-            public final void run() {
-                vehicleSettings();
-            }
-        });
-        this.ui.action(linearLayoutCard, "Fahrzeuge wechseln oder hinzufügen", BLUE, new MainActivity$$ExternalSyntheticLambda16(this));
-        this.ui.action(linearLayoutCard, "Karte und Offline-Daten", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda17
-            @Override // Runnable
-            public final void run() {
-                mapSettings();
-            }
-        });
-        this.ui.action(linearLayoutCard, "Cockpit-Schnellaktionen sortieren", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda18
-            @Override // Runnable
-            public final void run() {
-                editShortcuts();
-            }
-        });
-        this.ui.action(linearLayoutCard, Edition.OBD?"GPS, Anzeige und Bluetooth":"GPS und Anzeige", BLUE, new MainActivity$$ExternalSyntheticLambda19(this));
-        android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Verbindungen", -3688961);
-        DriveUi driveUi2 = this.ui;
-        final DawarichSettings dawarichSettings = this.dawarich;
-        java.util.Objects.requireNonNull(dawarichSettings);
-        driveUi2.action(linearLayoutCard2, "Dawarich", -3688961, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda20
-            @Override // Runnable
-            public final void run() {
-                dawarichSettings.show();
-            }
-        });
-        this.ui.action(linearLayoutCard2, "Paperless", -7872586, new FuelModule$$ExternalSyntheticLambda9(this));
-        this.ui.action(linearLayoutCard2, "Radar, Gefahr und Parken verwalten", -13181, new MainActivity$$ExternalSyntheticLambda55(this));
-        android.widget.LinearLayout linearLayoutCard3 = this.ui.card(linearLayoutColumn, "Daten und Hilfe", TEXT);
-        this.ui.action(linearLayoutCard3, "Fahrzeugstatistik", TEXT, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda22
-            @Override // Runnable
-            public final void run() {
-                stats();
-            }
-        });
-        this.ui.action(linearLayoutCard3, "Daten als JSON exportieren", TEXT, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda23
-            @Override // Runnable
-            public final void run() {
-                m47lambda$setup$24$atmlautnermorlidriveMainActivity();
-            }
-        });
-        this.ui.action(linearLayoutCard3, "Einführung öffnen", -3688961, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda15
-            @Override // Runnable
-            public final void run() {
-                m48lambda$setup$25$atmlautnermorlidriveMainActivity();
-            }
-        });
-        show(MainActivity.Area.SETTINGS, page("Einstellungen", -3688961, linearLayoutColumn, null), null);
+        SettingsPanel panel=new SettingsPanel(this,store);
+        panel.group("Fahrzeug und Tank",Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car,DriveUi.GREEN);
+        panel.action("Profil und Kilometerstand","kennzeichen tacho",this::vehicleSettings);
+        panel.action("Fahrzeuge wechseln oder hinzufügen","profil",new MainActivity$$ExternalSyntheticLambda16(this));
+        if(Edition.OBD)panel.action("Modell und Tankvolumen","fin vin erkennung datenbank",()->VehicleCatalog.show(this,store));
+        panel.action("Fahrkomfort und virtueller Tank","verbrauch tankstand tageszähler",()->Comfort.show(this,store));
+        panel.action("Garage · Wartung und Kosten","service",this::garage);
+
+        panel.group("Karte und Navigation",R.drawable.ic_nav,DriveUi.BLUE);
+        panel.action("Navigation und Sprachansagen","route stimme tunnel gps",()->NavTools.options(this));
+        panel.action("Karte und Offline-Daten","download regionen",this::mapSettings);
+        panel.action("Kartenbewegung und Leisten","zoom",()->MotionOptions.show(this));
+        panel.action("Radar, Gefahr und Parken verwalten","markierungen sync api",new MainActivity$$ExternalSyntheticLambda55(this));
+
+        if(Edition.OBD){
+            panel.group("OBD und Sensoren",R.drawable.ic_sliders,DriveUi.AMBER);
+            panel.action("OBD-Adapter wählen","bluetooth koppeln",this::obdSetup);
+            panel.action("Verbindung testen","obd diagnose",this::obdCheck);
+            panel.action("Live-Sensoren","öl temperatur verbrauch",this::openSensors);
+            panel.action("Sensoraufzeichnung und Warnungen","obd grenzwerte",()->Telemetry.settings(this,store));
+            panel.action("Fahrzeugstatus und Fehlercodes","diagnose",()->Faults.show(this));
+        }
+        panel.group("Cockpit und Bedienung",R.drawable.ic_drive,DriveUi.VIOLET);
+        panel.lock();
+        panel.action(Edition.OBD?"GPS, Anzeige und Bluetooth":"GPS und Anzeige","aufzeichnung",this::displaySettings);
+        panel.action("Farben und Tempoanzeige","geschwindigkeit",()->Palette.options(this));
+        panel.action("Cockpit gestalten","layout",()->Cockpit97.options(this,store));
+        panel.action("Schnellaktionen sortieren","cockpit",this::editShortcuts);
+
+        panel.group("Verbindungen",R.drawable.ic_maps,DriveUi.BLUE);
+        panel.action("Dawarich","api schlüssel server sync",dawarich::show);
+        panel.action("Paperless","api token server belege",new FuelModule$$ExternalSyntheticLambda9(this));
+        panel.action("Belegabgleich und Synchronisierung","paperless",()->PaperJob.menu(this,store,tankBook));
+        panel.action("Automatische NAS-Sicherung","smb wlan passwort",()->NasJob.settings(this));
+
+        panel.group("Daten und Hilfe",R.drawable.ic_history,DriveUi.GREEN);
+        if(BuildConfig.DEBUG && TransferProvider.OLD.equals(getPackageName()))
+            panel.action("Wechsel zu Spurfalke 1.0","übernahme",()->TransferProvider.enable(this));
+        panel.action("Sicherung, PDF und Excel","backup wiederherstellen",this::backupTools);
+        panel.action("Fahrzeugstatistik","fahrten",this::stats);
+        panel.action("Daten als JSON exportieren","export",this::m47lambda$setup$24$atmlautnermorlidriveMainActivity);
+        panel.action("Datenschutz, Berechtigungen und Lizenzen","rechte",()->Privacy99.show(this));
+        panel.action("Einführung öffnen","hilfe",this::m48lambda$setup$25$atmlautnermorlidriveMainActivity);
+        panel.filter();
+        show(Area.SETTINGS,page("Einstellungen",DriveUi.BLUE,panel.root,null),null);
     }
 
     /* JADX INFO: renamed from: lambda$setup$24$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
