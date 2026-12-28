@@ -1,6 +1,7 @@
 name: Android tests and debug APK
 on:
   push:
+    branches-ignore: [develop/ios]
   pull_request:
   workflow_dispatch:
     inputs:

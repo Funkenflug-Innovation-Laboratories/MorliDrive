@@ -1,0 +1,30 @@
+[
+  {
+    "id": "golf7-variant",
+    "model": "VW Golf VII Variant",
+    "variant": "TSI / TDI · ab 2013",
+    "litres": 50,
+    "source": "https://www.volkswagen-newsroom.com/de/der-neue-golf-variant-internationale-pressevorstellung-2977/ueberblick-fakten-in-stichpunkten-3002"
+  },
+  {
+    "id": "golf7",
+    "model": "VW Golf VII",
+    "variant": "TSI / TDI · ab 2012",
+    "litres": 50,
+    "source": "https://www.volkswagen-newsroom.com/de/der-neue-golf-das-auto-internationale-fahrvorstellung-2797/der-neue-golf-ueberblick-fakten-in-stichpunkten-2854"
+  },
+  {
+    "id": "golf7-gtd",
+    "model": "VW Golf VII GTD",
+    "variant": "2.0 TDI · ab 2013",
+    "litres": 50,
+    "source": "https://www.volkswagen-newsroom.com/de/der-neue-golf-gtd-internationale-pressevorstellung-2807/der-neue-golf-gtd-ueberblick-fakten-in-stichpunkten-2851"
+  },
+  {
+    "id": "up-mpi",
+    "model": "VW up!",
+    "variant": "Viertürer 1.0 MPI · 2012",
+    "litres": 35,
+    "source": "https://www.volkswagen-newsroom.com/de/up-viertuerer-die-fahrvorstellung-3073/up-viertuerer-die-fakten-im-ueberblick-3116"
+  }
+]
