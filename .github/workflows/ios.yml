@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7.0.1
@@ -21,7 +21,6 @@ jobs:
       - name: App auf simuliertem iPhone starten
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS-" in r for d in ds if "iPhone" in d["name"]))')
-          xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$RUNNER_TEMP/SF/Spurfalke.app"
           xcrun simctl launch "$UDID" at.mlautner.spurfalke.ios
