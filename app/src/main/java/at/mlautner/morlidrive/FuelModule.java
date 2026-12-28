@@ -84,12 +84,16 @@ final class FuelModule {
         deactivate();
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Tankbuch", -7872586);
+        if(VehicleDashboard.moving())
+            ui.add(linearLayoutCard,ui.text("Während der Fahrt nur vom Beifahrersitz aus bedienen.",14,DriveUi.AMBER));
         this.ui.action(linearLayoutCard, "Tankvorgang erfassen", -7872586, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda8
             @Override // Runnable
             public final void run() {
                 m12lambda$open$0$atmlautnermorlidriveFuelModule();
             }
         });
+        ui.action(linearLayoutCard,"Tankstand · "+new Cockpit97(db).fuel(ObdClient.latest)+"  ›",DriveUi.GREEN,
+            ()->Comfort.tank(activity,db,this::open));
         this.ui.action(linearLayoutCard, "Paperless-Belege öffnen", -7872586, new FuelModule$$ExternalSyntheticLambda0(this));
         tagHint(linearLayoutCard,true);
         ui.action(linearLayoutCard,"Wartung und Abgleich",DriveUi.GREEN,()->PaperJob.menu(activity,db,this));

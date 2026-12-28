@@ -24,37 +24,51 @@ final class RouteMotion {
     static final class Tunnel {
         private LocalRoute route;
         private TripEngine.Fix anchor;
-        private double distance,end;
+        private double distance,end,tunnelEnd;
         private long tick;
-        private boolean valid;
+        private boolean valid,obd;
+        private double lastSpeed;
+        private int limit;
 
+        String label(){return obd?"Geschätzt · OBD":"Geschätzt · letztes Tempo";}
         RouteMotion update(LocalRoute r,TripEngine.Fix fix){
-            ObdClient.Snapshot obd=ObdClient.latest;
-            long time=SystemClock.elapsedRealtime();
-            double speed=obd==null || time-obd.times.getOrDefault(13,-5000L)>3500?Double.NaN:obd.get(13);
-            return advance(r,fix,time,speed);
+            long now=SystemClock.elapsedRealtime();
+            return advance(r,fix,now,Edition.OBD?SpeedDial.liveObd(ObdClient.latest,now):Double.NaN);
         }
         RouteMotion advance(LocalRoute r,TripEngine.Fix f,long now,double speed){
             if(r==null || f==null){anchor=null;valid=false;return null;}
             if(anchor!=f || r!=route){
                 anchor=f;route=r;valid=false;
-                if(now<f.mono || now-f.mono>3000 || f.accuracy>15)return null;
+                if(now<f.mono || now-f.mono>3000 || f.accuracy>20 || !f.valid())return null;
                 Guidance g=Guidance.at(r,f);
-                if(g.gap>12 || g.arrived)return null;
+                if(g.gap>18 || g.arrived)return null;
+                distance=g.traveled;
+                // Don't assume a turn, arrival, or a stop has been passed without a real fix.
+                end=Math.max(distance,r.meters[g.next]-(g.end?30:8));
+                tunnelEnd=distance;
+                // The A9 includes long tunnels. Only extend the time window along a
+                // contiguous mapped tunnel, and never cross an unconfirmed turn.
                 int i=g.segment;
-                while(i<r.lat.length && !r.tunnels[i] && r.meters[i]-g.traveled<55)i++;
-                if(i==r.lat.length || !r.tunnels[i])return null;
-                while(i+1<r.lat.length && r.tunnels[i+1])i++;
-                end=Math.min(r.meters[i],r.meters[g.next]-5);
-                distance=g.traveled;tick=f.mono;valid=true;
+                while(i<r.lat.length && !r.tunnels[i] && r.meters[i]-distance<150)i++;
+                if(i<r.lat.length && r.tunnels[i] && r.meters[i-1]-distance<150){
+                    while(i+1<r.lat.length && r.tunnels[i+1])i++;
+                    tunnelEnd=Math.min(end,r.meters[i]+20);
+                }
+                tick=f.mono;lastSpeed=f.kmh;limit=g.limit;valid=true;
             }
-            if(!valid || now-anchor.mono>90000 || now-tick>4000 || !Double.isFinite(speed) || speed<0 || speed>180){
-                valid=false;return null;
-            }
-            distance+=speed*(now-tick)/3600d;
+            if(!valid || now<tick || now-tick>5000 || now-anchor.mono>900000){valid=false;return null;}
+            obd=Double.isFinite(speed) && speed>=0 && speed<=250;
+            if(obd)lastSpeed=speed;
+            boolean extended=now-anchor.mono>(obd?90000:45000);
+            if(extended && (tunnelEnd<=distance || !obd && now-anchor.mono>600000))return null;
+            double kmh=lastSpeed<2?0:lastSpeed;
+            if(!obd && limit>0)kmh=Math.min(kmh,limit);
+            distance=Math.min(extended?tunnelEnd:end,distance+kmh*(now-tick)/3600d);
             tick=now;
-            if(distance>end){valid=false;return null;}
-            return now-anchor.mono>=3000?new RouteMotion(r,distance,speed,now):null;
+            if(now-anchor.mono<3000)return null;
+            RouteMotion m=new RouteMotion(r,distance,distance>=end?0:kmh,now);
+            if(r.limits[m.segment]>0)limit=r.limits[m.segment];
+            return m;
         }
     }
 }

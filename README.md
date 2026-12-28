@@ -1,4 +1,50 @@
-# Spurfalke 0.9.28 Lab
+# Spurfalke 0.9.29 · CAR, Motorcycle und LKW
+
+## Bedienung und Navigation
+
+- **Einstellungen → Bedienung nur im Stand** ist ab Werk aus. Mit dem Schalter begrenzt eine erkannte Bewegung die Bedienung. Frisches OBD-Tempo hat Vorrang vor GPS. Eine laufende Aufzeichnung allein sperrt die Menüs auch bei aktivierter Option nicht. Beim Fahrzeugwechsel wird die alte Fahrt geschlossen. Eingaben unterwegs einer mitfahrenden Person überlassen.
+- Das Tempolimit steht in der Kartenansicht, im Cockpit und in den Live-Sensoren. Ohne aktive Route nutzt die App einen österreichischen Offline-Index der ausdrücklich eingetragenen Geschwindigkeiten. Ein Strich bedeutet, dass die Zuordnung fehlt oder unsicher ist. Das Schild zeigt eine Kartenangabe. Beschilderung, zeitabhängige Limits, Fahrzeugklasse und aktuelle Sperren vor Ort beachten.
+- Die Hauptroute lässt sich starten, während die App die kürzere Alternative berechnet. Blau mit dunkelblauem Rand kennzeichnet die Hauptroute, Violett die Alternative. Die gefahrene Strecke verschwindet. Die GPS-Spur ohne Zielführung kann unter **Navigation und Sprachansagen** separat eingeschaltet werden.
+- Nach zwei abweichenden GPS-Messungen versucht Spurfalke eine neue Route. Die Schwelle berücksichtigt die GPS-Genauigkeit. Für dasselbe Ziel ohne offene Stopps kann BRouter den Rest der Strecke wiederverwenden. Ziel, Meidepunkte und Profil müssen dazu passen. Der Fahrdienst betreut die aktive Route auch auf anderen Seiten.
+- Für die B70 bei **Am Vorum in Voitsberg** prüft die App lokal, ob die kurze Rampe in die östliche Fahrtrichtung führt. In diesem Fall berechnet sie die Route mit gesperrtem Rampenzugang erneut. Der Test für den westlichen Anfahrtsweg verlangt die zweite Ausfahrt am Kreisverkehr und die Brücke. Die Korrektur betrifft diese Anschlussstelle. Weitere fehlerhafte oder fehlende Abbiegeverbote in den Kartendaten bleiben möglich.
+- Bei GPS-Ausfall erscheint nach drei Sekunden eine als geschätzt gekennzeichnete Position entlang der Route. Frisches OBD-Tempo einschließlich 0 hat Vorrang. Andernfalls gilt das letzte Tempo, begrenzt durch ein bekanntes Kartenlimit. Außerhalb kartierter Tunnel endet die Schätzung spätestens nach 90 Sekunden mit OBD oder 45 Sekunden ohne OBD. Bei einem erkannten Tunnel reicht das Zeitfenster bis zum Ausgang, maximal 15 Minuten mit OBD oder 10 Minuten ohne OBD. Die Anzeige hält vor dem nächsten Manöver, Zwischenziel oder Ziel. Erst nach GPS-Rückkehr werden Abbiegungen bestätigt. Das Fahrtenbuch und die Synchronisierung erhalten nur echte GPS-Punkte.
+- Unter **Einstellungen → Navigation und Sprachansagen → Testansage abspielen** lässt sich die deutsche Offline-Stimme prüfen. Bei fehlender Stimme in den Android-Einstellungen ein deutsches Sprachpaket installieren. Abbiegungen und Ausfahrten bleiben bei ausgeblendeten Bedienelementen sichtbar. Bei schnellen Fahrten oder zugeordneten Ausfahrten gibt es eine Vorankündigung bis zu 1,5 km vorher.
+- Mit aktiver Zielführung startet die Aufzeichnung beim nächsten gültigen GPS-Punkt und übersteht längeren Stillstand. Ankunft oder Abbruch geben die automatische Fahrterkennung wieder frei. Das manuelle Stoppen des GPS-Dienstes beendet die Aufzeichnung.
+
+## Drei getrennte Test-Apps
+
+| App | Build-Parameter | Paketkennung | Umfang |
+| --- | --- | --- | --- |
+| Spurfalke CAR | `-Pedition=CAR` | `at.mlautner.morlidrive.obdlab` | GPS, Fahrzeugprofile und OBD |
+| Spurfalke Motorcycle | `-Pedition=Motorcycle` | `at.mlautner.morlidrive.motorcycle` | GPS, Tankbuch, keine OBD-Menüs und keine Bluetooth-Berechtigung |
+| Spurfalke LKW | `-Pedition=LKW` | `at.mlautner.morlidrive.lkw` | Testversion mit GPS und Standard-OBD |
+
+Alle Varianten nutzen derzeit das Pkw-Straßenprofil. **LKW prüft keine Lkw-Verbote, Höhen, Breiten, Achslasten, Gewichtsgrenzen oder fahrzeugspezifischen Tempolimits.** Für Motorcycle gibt es ebenfalls noch kein eigenes Routingprofil. Jede Installation hat eigene Daten und Offline-Karten. Nur eine Variante gleichzeitig mit dem OBD-Adapter verbinden.
+
+Die österreichischen Zusatzdaten stammen aus [OpenStreetMap](https://www.openstreetmap.org/copyright) über [Geofabrik](https://download.geofabrik.de/europe/austria.html) unter ODbL. Mit Installationen von Python und osmium erzeugt `python tools/limits.py austria.osm.pbf app/src/main/assets/austria.limits` den separaten Tempoindex. Stand des enthaltenen Index ist der 22. Dezember 2026. Nur benachbarte Kacheln werden im Hintergrund entpackt.
+
+## Tanken und Live-Sensoren
+
+- **Tanken** öffnet das Tankbuch direkt. Eine laufende Aufzeichnung, GPS-Drift oder fehlender Empfang verhindern den Eintrag nicht. Während der Fahrt die Eingabe einer mitfahrenden Person überlassen. Die Fahrterkennung läuft weiter.
+- **Tank % einstellen** im Cockpit oder die Tankkachel unter **Fahrzeug → Live-Sensoren** öffnet den Füllstand. Ein aktueller OBD-Prozentwert hat Vorrang. Ein eigener Prozentwert ohne Verbrauch oder Tankgröße erscheint als „manuell“. Er ändert sich während der Fahrt nicht. Mit Tankgröße und Durchschnittsverbrauch oder einem passenden Tankbuchschnitt berechnet die App einen Schätzwert (≈). Bei fehlenden Daten bleibt der Wert offen.
+- Eine Volltankung ohne Kilometerstand kann zwischen zwei Fahrten als Startwert dienen. Wenn der Eintrag erst später erfolgt, unter **Tanken → Tankstand → Tageszähler seit Volltanken** die bereits gefahrenen Kilometer eintragen. Dazu sind Tankgröße und Durchschnittsverbrauch für die Restberechnung nötig. Die App rechnet nur ab dem letzten Startwert. Nachträglich eingetragene Teilbetankungen vor diesem Startwert sind im Tageszähler nicht berücksichtigt. Das Fahrtenbuch und der kalibrierte Gesamtzähler bleiben unverändert.
+- **Fahrzeug → Live-Sensoren** zeigt zuerst Tank, Motoröltemperatur, Verbrauch in l/h und l/min. Die drei Standardabfragen 01 2F, 01 5C und 01 5E laufen auch bei unvollständiger Sensorliste. Nach einer fehlenden Antwort versucht es die App nach 30 Sekunden erneut. Ein hängender optionaler Befehl wird beim Wiederverbinden übersprungen.
+- Wenn der Motor keine l/h liefert, kann die App für erkanntes Benzin oder Diesel den Kraftstoffmassenstrom oder zeitlich passende Messwerte für Luftmasse und Breitband-Lambda nutzen. Solche Werte tragen ein ≈. Die App rechnet l/h durch 60 in l/min um. Ohne geeignete Quelle bleibt die Anzeige leer. Weder Kühlmitteltemperatur noch Motorlast ersetzen fehlende Sensoren.
+- Der Katalog enthält 88 auswertbare Standardwerte. Die Liste richtet sich nach dem Fahrzeug. Die Rohdaten der gemeldeten Modus-01-Abfragen stehen darunter in Hexadezimalform. Die Funktion sendet keine Schreibbefehle und fragt keine herstellerspezifischen Steuergeräte ab.
+- Die Kurven für die letzten 60 Sekunden laufen im Fahrdienst auch bei geschlossener Sensoransicht und im Stand. Unter **Sensoren und Fahrzeug** lassen sich die zusätzlichen Abfragen und die Speicherung zu GPS-Punkten getrennt steuern. Die dauerhafte Fahrtenbuchaufzeichnung bleibt an aufgezeichnete Fahrten mit gültigen GPS-Punkten gebunden. Die Messwertspalten enthalten empfangene Werte, keine geschätzten Verbräuche oder manuellen Prozentwerte.
+- Beide Kartendarstellungen folgen der Spur aus dem Fahrdienst. Sie berücksichtigen beim Wiederöffnen die zuletzt aufgezeichneten Punkte der aktuellen Fahrt (bis zu 3.000). Bei GPS-Lücken über fünf Sekunden oder unplausiblen Sprüngen beginnt ein neuer Linienabschnitt.
+
+## Testinstallation
+
+Mit `gradle --offline -Pedition=CAR :app:hostTests :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` entsteht die CAR-Testversion. Für die beiden anderen Apps den Parameter aus der Tabelle verwenden und jeweils `:app:assembleDebug` aufrufen. Vor dem nächsten Build die Datei `app/build/outputs/apk/debug/app-debug.apk` unter dem jeweiligen App-Namen sichern. Der ältere Parameter `-PobdLab` wählt ebenfalls CAR. Ein direktes Update der bisherigen Test-Lab-App benötigt `-PparallelLab` und den ursprünglichen Signaturschlüssel.
+
+Die Apps werden getrennt installiert. Fahrten, Fahrzeugdaten, Verbindungen und persönliche Zugangsdaten sind in den APKs nicht enthalten. Die Tests für die Offline-Route verwenden `MORLI_TEST_ROUTER` mit dem Verzeichnis der RD5-Daten und den beiden Profil-Dateien aus den Assets. `MORLI_TEST_AUSTRIA` und `MORLI_TEST_POI` verweisen auf die Mapsforge-Karte und die POI-Datei.
+
+Die Testklasse `LiveSensorsTest` prüft auch den Ansichtswechsel. Ohne Umgebungsvariable nutzt der Test eine synthetische Kurve. Über `SPURFALKE_OBD_REPLAY` lässt sich eine lokale Textdatei mit 61 Messungen im Sekundentakt auswählen. Pro Zeile stehen Millisekunden ab Start, relative Breite und Länge in Grad, GPS-Tempo, Drehzahl, Kühlmitteltemperatur, OBD-Tempo und Luftmasse, durch Leerzeichen getrennt.
+
+Die Berechnungen verwenden die [Standard-PIDs für Modus 01](https://floatingecu.com/reference/obd-pids) und die [Verbrauchsformel von enviroCar](https://blog.52north.org/2020/07/02/fuel-consumption-models-in-envirocar/) mit 745 g/l und 14,7 für Benzin sowie 832 g/l und 14,5 für Diesel. Kraftstoffgemisch und tatsächliche Dichte können abweichen.
+
+## Archiv · Spurfalke 0.9.28 Lab
 
 ## Pausen in die Ankunftszeit einplanen
 

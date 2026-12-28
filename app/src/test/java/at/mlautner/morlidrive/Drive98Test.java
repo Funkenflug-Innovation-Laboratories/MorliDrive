@@ -96,8 +96,9 @@ public class Drive98Test {
         RouteMotion estimate=tunnel.advance(r,pos.fix,4000,36);
         assertNotNull(estimate);
         assertEquals(40,estimate.meters,.1);
-        assertNull(tunnel.advance(r,pos.fix,5000,Double.NaN));
-        assertNull(tunnel.advance(r,pos.fix,6000,36));
+        double capped=g.limit>0?Math.min(g.limit,36):36;
+        assertEquals(40+capped/3.6,tunnel.advance(r,pos.fix,5000,Double.NaN).meters,.1);
+        assertEquals(50+capped/3.6,tunnel.advance(r,pos.fix,6000,36).meters,.1);
         assertEquals(0,r.passed);
     }
     @Test public void doubleTurnAndProgress()throws Exception{

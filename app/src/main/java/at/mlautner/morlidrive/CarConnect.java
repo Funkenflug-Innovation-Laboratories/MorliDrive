@@ -8,6 +8,7 @@ import android.os.Build;
 public final class CarConnect extends BroadcastReceiver {
     static java.lang.ref.WeakReference<MainActivity> foreground=new java.lang.ref.WeakReference<>(null);
     @Override public void onReceive(Context c,Intent intent){
+        if(Edition.BIKE)return;
         if(!BluetoothDevice.ACTION_ACL_CONNECTED.equals(intent.getAction()))return;
         if(Build.VERSION.SDK_INT>=31 && c.checkSelfPermission("android.permission.BLUETOOTH_CONNECT")!=PackageManager.PERMISSION_GRANTED)return;
         BluetoothDevice device=intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);

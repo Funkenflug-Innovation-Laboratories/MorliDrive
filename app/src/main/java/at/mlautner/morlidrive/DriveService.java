@@ -2,6 +2,7 @@ package at.mlautner.morlidrive;
 
 /* JADX INFO: loaded from: classes.dex */
 public final class DriveService extends android.app.Service implements android.location.LocationListener {
+    static final TripTrail trail=new TripTrail();
     private final MapMode.Course course = new MapMode.Course();
     static volatile double heading = Double.NaN;
     public static volatile boolean driving = false;
@@ -22,6 +23,21 @@ public final class DriveService extends android.app.Service implements android.l
     private long trip = -1;
     private final java.util.ArrayList<TripEngine.Fix> pre = new java.util.ArrayList<>();
     private long lastValid = -1, nextUpload;
+    static final SensorHistory history=new SensorHistory();
+    private final Runnable collect=new Runnable(){
+        @Override public void run(){
+            long now=android.os.SystemClock.elapsedRealtime();
+            ensureVehicle();
+            Navigator.tick(DriveService.this,latest);
+            SpeedLimits.request(DriveService.this,latest,now);
+            long vehicle=store.activeVehicle();
+            if(obd!=null)obd.recordExtra="1".equals(store.get("record_extra","1"));
+            ObdClient.Snapshot data=ObdClient.latest;
+            if(data!=null && !data.adapter.equals(store.obdMac()))data=null;
+            if(Edition.OBD)history.collect(vehicle,now,data,latest,tripMeters);
+            handler.postDelayed(this,1000-now%1000);
+        }
+    };
     private final Runnable watchdog = new Runnable() { // from class: DriveService.1
         @Override // Runnable
         public void run() {
@@ -46,6 +62,7 @@ public final class DriveService extends android.app.Service implements android.l
         super.onCreate();
         Store store = new Store(this);
         this.store = store;
+        trail.clear();
         trip=store.resumeRecent(engine,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime());
         SyncJob.schedule(this,store);
         this.observedVehicle = this.store.activeVehicle();
@@ -59,16 +76,18 @@ public final class DriveService extends android.app.Service implements android.l
         android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
         this.handler = handler;
         handler.post(this.watchdog);
+        handler.post(collect);
     }
 
     @Override // android.app.Service
     public int onStartCommand(android.content.Intent intent, int i, int i2) {
         if (intent != null && "stop".equals(intent.getAction())) {
+            Navigator.cancel(RouteOverlay.active);
             stopSelf();
             return START_NOT_STICKY;
         }
         ((android.app.NotificationManager) getSystemService(android.app.NotificationManager.class)).createNotificationChannel(new android.app.NotificationChannel("drive", "GPS-Fahrtenbuch", android.app.NotificationManager.IMPORTANCE_LOW));
-        android.app.Notification notificationBuild = new android.app.Notification.Builder(this, "drive").setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Spurfalke – GPS aktiv").setContentText("Automatische Fahrterkennung läuft").setContentIntent(android.app.PendingIntent.getActivity(this, 0, new android.content.Intent(this, (Class<?>) MainActivity.class), android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT)).setOngoing(true).addAction(new android.app.Notification.Action.Builder((android.graphics.drawable.Icon) null, "GPS stoppen", android.app.PendingIntent.getService(this, 1, new android.content.Intent(this, (Class<?>) DriveService.class).setAction("stop"), android.app.PendingIntent.FLAG_IMMUTABLE)).build()).build();
+        android.app.Notification notificationBuild = new android.app.Notification.Builder(this, "drive").setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle(Edition.TITLE+" – GPS aktiv").setContentText("Automatische Fahrterkennung läuft").setContentIntent(android.app.PendingIntent.getActivity(this, 0, new android.content.Intent(this, (Class<?>) MainActivity.class), android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT)).setOngoing(true).addAction(new android.app.Notification.Action.Builder((android.graphics.drawable.Icon) null, "GPS stoppen", android.app.PendingIntent.getService(this, 1, new android.content.Intent(this, (Class<?>) DriveService.class).setAction("stop"), android.app.PendingIntent.FLAG_IMMUTABLE)).build()).build();
         String strObdMac = this.store.obdMac();
         boolean z = android.os.Build.VERSION.SDK_INT < 31 || checkSelfPermission("android.permission.BLUETOOTH_CONNECT") == android.content.pm.PackageManager.PERMISSION_GRANTED;
         try {
@@ -111,26 +130,33 @@ public final class DriveService extends android.app.Service implements android.l
     }
 
     private int obdGeneration;
+    private void ensureVehicle(){
+        long vehicle=store.activeVehicle();
+        if(vehicle==observedVehicle)return;
+        if(trip>=0)store.end(trip,Math.max(tripStarted,System.currentTimeMillis()));
+        observedVehicle=vehicle;
+        trip=-1;driving=false;tripMeters=0;
+        engine=new TripEngine();
+        pre.clear();trail.clear();history.clear();
+    }
     void onSpeed(long at,double speed){
         long age=android.os.SystemClock.elapsedRealtime()-at;
         if(age<0 || age>3000)return;
-        long vehicle=store.activeVehicle();
-        if(vehicle!=observedVehicle){
-            if(engine.active)return;
-            observedVehicle=vehicle;
-            engine=new TripEngine();
-            pre.clear();
-        }
+        ensureVehicle();
+        engine.navigating=RouteOverlay.active!=null;
         long wall=System.currentTimeMillis()-age;
         TripEngine.Event event=engine.obdSpeed(at,speed);
         if(event==TripEngine.Event.START){
             boolean buffered=engine.candidateFirst!=null && !pre.isEmpty();
             tripStarted=buffered?engine.candidateFirst.wall:wall;
             trip=buffered?store.startBuffered(pre,engine.distanceM):store.start(wall);
+            trail.clear();
+            if(buffered)for(TripEngine.Fix point:pre)trail.add(point);
             pre.clear();
             tripMeters=engine.distanceM;
             driving=true;
         }else if(event==TripEngine.Event.STOP && trip>=0){
+            trail.clear();
             store.end(trip,wall);NasJob.schedule(this);
             Garage.commute(this,store,trip);
             SyncJob.schedule(this,store);
@@ -148,12 +174,8 @@ public final class DriveService extends android.app.Service implements android.l
             checkedVin=vin;
             Telemetry.recognize(store,vin,obdMac);
         }
-        long jActiveVehicle = this.store.activeVehicle();
-        if (this.observedVehicle != jActiveVehicle && !this.engine.active) {
-            this.observedVehicle = jActiveVehicle;
-            this.engine = new TripEngine();
-            this.pre.clear();
-        }
+        ensureVehicle();
+        engine.navigating=RouteOverlay.active!=null;
         long elapsedRealtimeNanos = location.getElapsedRealtimeNanos() / 1000000;
         if (android.os.SystemClock.elapsedRealtime() - elapsedRealtimeNanos > TripEngine.MAX_GAP_MS) {
             return;
@@ -173,8 +195,7 @@ public final class DriveService extends android.app.Service implements android.l
             latest = fix;
             this.lastValid = android.os.SystemClock.elapsedRealtime();
             status = "GPS ±" + Math.round(fix.accuracy) + " m";
-            boolean recording=(engine.active || fix.kmh>=8) && Telemetry.enabled(store);
-            if(obd!=null)obd.recordExtra=recording && "1".equals(store.get("record_extra","0"));
+            boolean recording=Edition.OBD && (engine.navigating || engine.active || fix.kmh>=8) && Telemetry.enabled(store);
             if(recording)fix.sensors=Telemetry.sample(ObdClient.latest,fix.mono);
             boolean z = this.engine.active;
             ObdClient.Snapshot data=ObdClient.latest;
@@ -195,12 +216,15 @@ public final class DriveService extends android.app.Service implements android.l
             }
             if (eventAccept == TripEngine.Event.START) {
                 this.trip = store.startBuffered(pre,engine.distanceM);
+                trail.clear();
+                for(TripEngine.Fix point:pre)trail.add(point);
                 tripStarted = engine.candidateFirst.wall;
                 pre.clear();
             } else if (z) {
                 long j = this.trip;
                 if (j >= 0) {
                     this.store.point(j, fix, this.engine.distanceM);
+                    if(engine.active)trail.add(fix);else trail.clear();
                     if (eventAccept == TripEngine.Event.STOP) {
                         this.store.end(this.trip, fix.wall);NasJob.schedule(this);Garage.commute(this,store,this.trip);SyncJob.schedule(this,store);
                         this.trip = -1L;
@@ -208,6 +232,8 @@ public final class DriveService extends android.app.Service implements android.l
                 }
             }
             driving = this.engine.active;
+            Navigator.tick(this,fix);
+            SpeedLimits.request(this,fix,lastValid);
             if(driving && fix.mono>=nextUpload){
                 nextUpload=fix.mono+10000;
                 SyncJob.schedule(this,store);
@@ -229,6 +255,16 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
         out.println("MorliDrive: gps="+running+" configured="+!store.obdMac().isEmpty()+" obdWorker="+(obd!=null && obd.isRunning())+" status="+ObdClient.status);
+        if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
+            ObdClient.Snapshot data=ObdClient.latest;
+            out.println("Voice: "+NavTools.voiceState+" limit="+SpeedLimits.current(latest,android.os.SystemClock.elapsedRealtime()));
+            out.println("Drive: recording="+driving+" trail="+trail.size()+" gpsStopped="+
+                    (latest!=null && android.os.SystemClock.elapsedRealtime()-latest.mono<5000 && latest.kmh<3));
+            if(data!=null)out.println("OBD: pids="+ObdClient.supported+" active="+data.values.keySet()
+                    +" speed="+SpeedDial.liveObd(data,android.os.SystemClock.elapsedRealtime())+" rpm="+data.get(12)
+                    +" tank="+data.get(47)+" oil="+data.get(92)+" flow="+data.get(94)+" fuelType="+data.get(81)
+                    +" history="+history.seconds(12));
+        }
     }
 
     @Override // android.app.Service
@@ -248,6 +284,8 @@ public final class DriveService extends android.app.Service implements android.l
         }
         this.handler.removeCallbacksAndMessages(null);
         this.store.close();
+        trail.clear();
+        history.clear();
         running = false;
         driving = false;
         heading = Double.NaN;

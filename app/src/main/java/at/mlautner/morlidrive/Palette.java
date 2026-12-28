@@ -23,17 +23,17 @@ final class Palette {
         AlertDialog d=new DriveDialog(a).setTitle("Farben und Tempoanzeige").setView(ui.scroll(box)).setNegativeButton("Zurück",null).create();
         CheckBox dual=new CheckBox(a);
         dual.setText("GPS und OBD nebeneinander · GPS-Genauigkeit");
-        dual.setTextColor(DriveUi.TEXT);dual.setChecked(p.getBoolean("dual",true));ui.add(box,dual);
-        ui.add(box,ui.text("Für alle Fahrzeuge. Warnfarben bleiben fest. Ohne Doppelanzeige erscheint der Rundtacho.",14,DriveUi.MUTED));
+        dual.setTextColor(DriveUi.TEXT);dual.setChecked(p.getBoolean("dual",true));if(Edition.OBD)ui.add(box,dual);
+        ui.add(box,ui.text(Edition.BIKE?"Für alle Motorräder. Warnfarben bleiben fest.":"Für alle Fahrzeuge. Warnfarben bleiben fest. Ohne Doppelanzeige erscheint der Rundtacho.",14,DriveUi.MUTED));
         Spinner[] list=new Spinner[keys.length];
-        for(int i=0;i<keys.length;i++)list[i]=Cockpit97.spinner(a,box,labels[i],names,p.getInt(keys[i],0));
-        ui.action(box,"Standardfarben",DriveUi.BLUE,()->{for(Spinner s:list)s.setSelection(0);});
+        for(int i=0;i<keys.length;i++)if(Edition.OBD || i!=3)list[i]=Cockpit97.spinner(a,box,labels[i],names,p.getInt(keys[i],0));
+        ui.action(box,"Standardfarben",DriveUi.BLUE,()->{for(Spinner s:list)if(s!=null)s.setSelection(0);});
         ui.action(box,"Übernehmen",DriveUi.GREEN,()->{
             if(!a.settingsAllowed())return;
             int first=list[6].getSelectedItemPosition(),second=list[7].getSelectedItemPosition();
             if(first!=0 && first==second){a.toast("Für die beiden Routen verschiedene Farben wählen");return;}
             SharedPreferences.Editor e=p.edit().putBoolean("dual",dual.isChecked());
-            for(int i=0;i<keys.length;i++)e.putInt(keys[i],list[i].getSelectedItemPosition());
+            for(int i=0;i<keys.length;i++)if(list[i]!=null)e.putInt(keys[i],list[i].getSelectedItemPosition());
             e.apply();d.dismiss();a.recreate();
         });
         d.show();

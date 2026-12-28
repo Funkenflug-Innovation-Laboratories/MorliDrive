@@ -14,6 +14,18 @@ final class RouteOverlay {
     static final class Trip {
         final LocalRoute route;
         final LatLong target;
+        final RouteMotion.Tunnel deadReckoning=new RouteMotion.Tunnel();
+        RouteMotion estimate;
+        Guidance guidance;
+        long lastFix=-1,lastAttempt=-1;
+        int off;
+        LocalRoute.Job job;
+        boolean arrived;
+        boolean editing;
+        String failure="";
+        String estimation(){
+            return estimate!=null?deadReckoning.label():"GPS fehlt · letzter Hinweis";
+        }
         final List<LatLong> points=new ArrayList<>();
         Trip(LocalRoute route,LatLong target){
             this.route=route;
@@ -21,7 +33,7 @@ final class RouteOverlay {
             for(int i=0;i<route.lat.length;i++)points.add(new LatLong(route.lat[i],route.lon[i]));
         }
     }
-    static Trip active;
+    static volatile Trip active;
     static List<LatLong> original=Collections.emptyList();
     private List<LatLong> drawn;
     private final Polyline track;
@@ -32,6 +44,7 @@ final class RouteOverlay {
         track.requestRedraw();
     }
     private Trip displayed;
+    private double trimmed=-1;
     private final JunctionLayer junctions=new JunctionLayer();
     private final Polyline edge,line;
     private final FixedPixelCircle flag;
@@ -40,8 +53,8 @@ final class RouteOverlay {
         float density=map.getResources().getDisplayMetrics().density;
         track=new Polyline(stroke(Palette.color(map.getContext(),"track",0xffe055ef),4*density),AndroidGraphicFactory.INSTANCE);
         map.getLayerManager().getLayers().add(track);
-        edge=new Polyline(stroke(0xff351431,8*density),AndroidGraphicFactory.INSTANCE);
-        line=new Polyline(stroke(Palette.color(map.getContext(),"route",0xffff9d14),5*density),AndroidGraphicFactory.INSTANCE);
+        edge=new Polyline(stroke(0xff102b6b,9*density),AndroidGraphicFactory.INSTANCE);
+        line=new Polyline(stroke(Palette.color(map.getContext(),"route",RouteChoice.PRIMARY),5.5f*density),AndroidGraphicFactory.INSTANCE);
         Paint dot=AndroidGraphicFactory.INSTANCE.createPaint();
         dot.setColor(0xffed3761);
         flag=new FixedPixelCircle(null,8,dot,stroke(0xffffffff,2*density));
@@ -64,10 +77,21 @@ final class RouteOverlay {
     void sync(){
         reference(original);
         show(active);
+        if(active!=null)progress(active.guidance);
+    }
+    void progress(Guidance g){
+        if(displayed==null || g==null || g.gap>30 || Math.abs(g.traveled-trimmed)<2)return;
+        trimmed=g.traveled;
+        RouteMotion here=new RouteMotion(displayed.route,trimmed,0,0);
+        ArrayList<LatLong> tail=new ArrayList<>(displayed.points.size()-here.segment+1);
+        tail.add(new LatLong(here.fix.lat,here.fix.lon));
+        tail.addAll(displayed.points.subList(here.segment,displayed.points.size()));
+        edge.setPoints(tail);line.setPoints(tail);junctions.first=here.segment;
+        line.requestRedraw();
     }
     void show(Trip next){
         if(displayed==next)return;
-        displayed=next;
+        displayed=next;trimmed=-1;junctions.first=0;
         List<LatLong> points=next==null ? Collections.emptyList() : next.points;
         junctions.update(next==null ? null : next.route);
         edge.setPoints(points);

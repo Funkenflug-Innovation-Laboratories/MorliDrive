@@ -27,7 +27,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private final RouteRibbon ribbon;
     private double override=Double.NaN;
     private LocalRoute preview;
-    private final RouteMotion.Tunnel tunnel=new RouteMotion.Tunnel();
+
     void clearDisplay(){
         stopPan();
         camera.clear();hasBearing=false;
@@ -48,11 +48,10 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
     boolean estimate(TripEngine.Fix f,boolean follow){
         RouteOverlay.Trip active=RouteOverlay.active;
-        boolean enabled=NavTools.prefs(getContext()).getBoolean("tunnelAssist",true);
-        RouteMotion motion=tunnel.update(!enabled || active==null?null:active.route,f);
+        RouteMotion motion=active==null?null:active.estimate;
         compass.tunnelCourse=motion!=null && motion.fix.kmh>=2?motion.heading:Double.NaN;
         if(motion!=null){
-            plot(motion,follow,"Tunnel · Position geschätzt (OBD)");
+            plot(motion,follow,active.estimation());
             return true;
         }
         if(Double.isFinite(override)){
@@ -62,7 +61,8 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
         override=Double.NaN;
         if(active==null || f==null || android.os.SystemClock.elapsedRealtime()-f.mono>=3000){
-            ribbon.setVisibility(GONE);
+            if(active!=null && active.guidance!=null)ribbon.render(active.route,active.guidance,f,active.estimation());
+            else ribbon.setVisibility(GONE);
             if(f==null || android.os.SystemClock.elapsedRealtime()-f.mono>=3000)street.setVisibility(GONE);
         }
         return false;
@@ -322,7 +322,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             p.edit().putBoolean("tilt",!tilt).apply();
             dialog.dismiss();
         });
-        ui.action(box,"Fahransicht und OBD",DriveUi.BLUE,()->{dialog.dismiss();NavTools.options(context);});
+        ui.action(box,Edition.OBD?"Fahransicht und OBD":"Fahransicht",DriveUi.BLUE,()->{dialog.dismiss();NavTools.options(context);});
         dialog.show();
     }
 

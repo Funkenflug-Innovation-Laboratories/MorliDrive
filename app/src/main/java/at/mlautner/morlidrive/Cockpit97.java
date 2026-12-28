@@ -7,6 +7,11 @@ final class Cockpit97 {
     static final int[] colors={DriveUi.BLUE,DriveUi.GREEN,DriveUi.AMBER,DriveUi.VIOLET,0xfffc8cbb,0xff82e0d9};
     static final String[] styles={"Ozean","Wald","Bernstein","Violett","Rosa","Türkis"};
     static final String[] labels={"Fahrtstrecke","Fahrzeit","Kilometerstand","Restreichweite","Kühlmittel","Bordspannung","Drehzahl","Tankfüllstand","Momentanverbrauch","Ø Verbrauch","Warmlauf · Kühlmittel"};
+    private static final int[] fields=Edition.BIKE?new int[]{0,1,2,3,7,9}:new int[]{0,1,2,3,4,5,6,7,8,9,10};
+    private static int position(int value,int fallback){
+        for(int i=0;i<fields.length;i++)if(fields[i]==value)return i;
+        return fallback;
+    }
     static String key(Store db,String field){return "cockpit_"+field+"_"+db.vehicleArg();}
     static int idx(Store db,String field,int fallback){
         try{return Integer.parseInt(db.get(key(db,field),""+fallback));}catch(Exception e){return fallback;}
@@ -16,8 +21,10 @@ final class Cockpit97 {
         LinearLayout box=ui.column();
         AlertDialog dialog=new DriveDialog(a).setTitle("Cockpit · "+db.vehicle().optString("name")).setView(ui.scroll(box)).setNegativeButton("Zurück",null).create();
         Spinner theme=spinner(a,box,"Akzentfarbe",styles,idx(db,"theme",0));
-        Spinner first=spinner(a,box,"Anzeige oben",labels,idx(db,"top",0));
-        Spinner second=spinner(a,box,"Anzeige unten",labels,idx(db,"bottom",1));
+        String[] available=new String[fields.length];
+        for(int i=0;i<fields.length;i++)available[i]=labels[fields[i]];
+        Spinner first=spinner(a,box,"Anzeige oben",available,position(idx(db,"top",0),0));
+        Spinner second=spinner(a,box,"Anzeige unten",available,position(idx(db,"bottom",1),1));
         EditText tank=ui.field(box,"Tankvolumen in Litern","Optional",db.get(key(db,"tank"),""),8194);
         CheckBox reverse=new CheckBox(a);reverse.setText("Tacho rechts");reverse.setChecked(idx(db,"reverse",0)==1);ui.add(box,reverse);
         ui.action(box,"Speichern",DriveUi.GREEN,()->{
@@ -25,11 +32,11 @@ final class Cockpit97 {
             try{if(!s.isEmpty() && !(Double.parseDouble(s)>0 && Double.parseDouble(s)<=2000))throw new NumberFormatException();}
             catch(Exception e){tank.setError("Tankvolumen prüfen");return;}
             db.set(key(db,"tank"),s);db.set(key(db,"theme"),""+theme.getSelectedItemPosition());
-            db.set(key(db,"top"),""+first.getSelectedItemPosition());db.set(key(db,"bottom"),""+second.getSelectedItemPosition());
+            db.set(key(db,"top"),""+fields[first.getSelectedItemPosition()]);db.set(key(db,"bottom"),""+fields[second.getSelectedItemPosition()]);
             db.set(key(db,"reverse"),reverse.isChecked()?"1":"0");
             dialog.dismiss();a.rebuildCockpit();
         });
-        ui.action(box,"Start bei Bluetooth-Verbindung",DriveUi.BLUE,()->CarConnect.choose(a,db));
+        if(Edition.OBD)ui.action(box,"Start bei Bluetooth-Verbindung",DriveUi.BLUE,()->CarConnect.choose(a,db));
         dialog.show();
     }
     static Spinner spinner(MainActivity a,LinearLayout parent,String name,String[] values,int index){
@@ -41,32 +48,43 @@ final class Cockpit97 {
     final int top,bottom,accent;
     final boolean reverse;
     final Store db;
-    final double tank;
+    double tank;
     double rate,startKm,startLitres,consumption;
     boolean calibratedStart;
+    double manualPercent;
+    double fallbackPercent(){
+        double n=estimate();
+        return Double.isFinite(n)?n:manualPercent;
+    }
+    double distanceFromStart(){
+        return (calibratedStart?db.odo():db.totalKm())-startKm;
+    }
     double estimate(){
         if(!(tank>0 && consumption>0 && startLitres>=0))return Double.NaN;
-        double distance=(calibratedStart?db.odo():db.totalKm())-startKm;
+        double distance=distanceFromStart();
         if(!(distance>=0))return Double.NaN;
         return Math.max(0,Math.min(100,(startLitres-distance*consumption)*100/tank));
     }
     String fuel(ObdClient.Snapshot data){
         if(data!=null && Double.isFinite(data.get(47)))return ObdClient.tankLabel(data);
         double n=estimate();
-        return Double.isFinite(n)?Garage.fmt("≈ %.0f %%",n):ObdClient.tankLabel(data);
+        if(Double.isFinite(n))return Garage.fmt("≈ %.0f %%",n);
+        return Double.isFinite(manualPercent)?Garage.fmt("%.0f %% manuell",manualPercent):Edition.BIKE?"Einstellen":ObdClient.tankLabel(data);
     }
     Cockpit97(Store db){
-        this.db=db;top=idx(db,"top",0);bottom=idx(db,"bottom",1);
+        this.db=db;top=fields[position(idx(db,"top",0),0)];bottom=fields[position(idx(db,"bottom",1),1)];
         accent=colors[idx(db,"theme",0)];reverse=idx(db,"reverse",0)==1;
-        String t=db.get(key(db,"tank"),"");tank=t.isEmpty()?0:Double.parseDouble(t);
         recalc();
     }
     void recalc(){
+        tank=Comfort.number(db.get(key(db,"tank"),"0"));
+        if(!Double.isFinite(tank))tank=0;
         Logbook.Rate r=new Logbook.Rate(db.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",db.vehicleArg()));
         rate=r.km>0?r.litres/r.km:0;
         double manual=Comfort.number(db.get(key(db,"consumption"),""));
         consumption=manual>0?manual/100:rate;
         double percent=Comfort.number(db.get(key(db,"startPercent"),""));
+        manualPercent=percent;
         long time=(long)Comfort.number(db.get(key(db,"startTime"),"0"));
         startKm=Comfort.number(db.get(key(db,"startKm"),""));
         startLitres=percent*tank/100;
@@ -75,8 +93,17 @@ final class Cockpit97 {
         for(int i=0;i<rows.length();i++){
             org.json.JSONObject row=rows.optJSONObject(i);
             if(Double.isFinite(percent) && row.optLong("time")<=time)continue;
-            if(row.optInt("full")==1 && db.calibrated() && row.optDouble("odo")>0){
-                startKm=row.optDouble("odo");startLitres=tank;calibratedStart=true;
+            manualPercent=row.optInt("full")==1?100:Double.NaN;
+            if(row.optInt("full")==1){
+                startLitres=tank;
+                calibratedStart=db.calibrated() && row.optDouble("odo")>0;
+                if(calibratedStart)startKm=row.optDouble("odo");
+                else{
+                    // A dated receipt without an odometer is an anchor only between trips.
+                    String stamp=Long.toString(row.optLong("time"));
+                    boolean during=db.sum("SELECT COUNT(*) FROM trips WHERE vehicle_id=? AND started<? AND (ended IS NULL OR ended>?)",db.vehicleArg(),stamp,stamp)>0;
+                    startKm=during?Double.NaN:db.sum("SELECT COALESCE(SUM(meters),0)/1000 FROM trips WHERE vehicle_id=? AND ended<=?",db.vehicleArg(),stamp);
+                }
             }else startLitres+=row.optDouble("liters",0);
         }
     }
@@ -89,7 +116,12 @@ final class Cockpit97 {
         if(index==1)return time();
         if(index==2)return db.calibrated()?Garage.fmt("%,.1f km",db.odo()):"Nicht kalibriert";
         if(index==7)return fuel(data);
-        if(index==8)return data==null?"–":Telemetry.instant(data.get(94),data.get(13));
+        if(index==8){
+            if(data==null)return "–";
+            double flow=data.litresPerHour();
+            if(!Double.isFinite(flow))return "–";
+            return (data.estimatedFlow()?"≈ ":"")+Telemetry.instant(flow,data.get(13));
+        }
         if(index==9)return rate>0?Garage.fmt("%.1f l/100 km",rate*100):"Tankdaten fehlen";
         if(index==10){
             double t=data==null?Double.NaN:data.get(5);

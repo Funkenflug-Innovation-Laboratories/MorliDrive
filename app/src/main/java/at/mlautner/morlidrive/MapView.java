@@ -30,7 +30,7 @@ final class MapView extends android.view.View {
     private final java.util.HashMap<String, Long> retry;
     private final android.graphics.RectF tileBounds;
     private final android.util.LruCache<String, android.graphics.Bitmap> tiles;
-    private final java.util.ArrayList<TripEngine.Fix> trace;
+    private final TripTrail trace = DriveService.trail;
     private boolean userZoom;
     private int zoom;
 
@@ -49,7 +49,6 @@ final class MapView extends android.view.View {
                 return bitmap.getByteCount();
             }
         };
-        this.trace = new java.util.ArrayList<>();
         this.marks = new org.json.JSONArray();
         this.follow = true;
         java.io.File file = new java.io.File(context.getCacheDir(), "maptiles");
@@ -103,14 +102,6 @@ final class MapView extends android.view.View {
     void update(TripEngine.Fix fix, boolean z) {
         TripEngine.Fix fix2;
         if (fix != null && ((fix2 = this.fix) == null || fix2.mono != fix.mono)) {
-            if (z) {
-                this.trace.add(fix);
-                if (this.trace.size() > 3000) {
-                    this.trace.remove(0);
-                }
-            } else {
-                this.trace.clear();
-            }
             if (this.follow) {
                 if (this.fix == null && !this.userZoom) {
                     this.zoom = OfflineTiles.initialZoom(this.pack, true);
@@ -225,11 +216,11 @@ final class MapView extends android.view.View {
             i3 = i3;
         }
         this.line.reset();
-        for (int i4 = 0; i4 < this.trace.size(); i4++) {
+        if(RouteOverlay.active==null && NavTools.prefs(getContext()).getBoolean("trail",false))for (int i4 = 0; i4 < this.trace.size(); i4++) {
             TripEngine.Fix fix = this.trace.get(i4);
             float fX = (float) (x(fix.lon) - dX);
             float fY = (float) (y(fix.lat) - dY);
-            if (i4 == 0) {
+            if (trace.startsSegment(i4)) {
                 this.line.moveTo(fX, fY);
             } else {
                 this.line.lineTo(fX, fY);

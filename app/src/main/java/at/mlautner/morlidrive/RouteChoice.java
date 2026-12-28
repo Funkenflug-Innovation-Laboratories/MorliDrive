@@ -10,8 +10,9 @@ import java.util.*;
 
 /** Temporary overview. Neither alternative is active until selected. */
 final class RouteChoice {
-    static final int GOLD=0xffffad32, MINT=0xff35f2c0;
-    final RouteOverlay.Trip first,second;
+    static final int PRIMARY=0xff2878ff, ALTERNATE=0xffb49aff;
+    final RouteOverlay.Trip first;
+    RouteOverlay.Trip second;
     private final MapView map;
     private final ArrayList<org.mapsforge.map.layer.Layer> layers=new ArrayList<>();
     private final float density;
@@ -23,17 +24,23 @@ final class RouteChoice {
         density=map.getResources().getDisplayMetrics().density;
         first=new RouteOverlay.Trip(a,end);
         second=b==null || same(a,b)?null:new RouteOverlay.Trip(b,end);
-        draw(first,0xff152135,second==null?9:13);
-        draw(first,Palette.color(map.getContext(),"route",GOLD),second==null?6:10);
+        draw(first,0xff102b6b,12);
+        draw(first,Palette.color(map.getContext(),"route",PRIMARY),9);
         if(second!=null){
             draw(second,0xff152135,7);
-            draw(second,Palette.color(map.getContext(),"alternate",MINT),4);
+            draw(second,Palette.color(map.getContext(),"alternate",ALTERNATE),4);
         }
         marker(first.points.get(0),0xff368eff);
         marker(end,0xffed3761);
         layers.add(stops);
         map.getLayerManager().getLayers().add(stops);
         stops.markers(new Itinerary(a));
+    }
+    void addAlternative(LocalRoute route){
+        if(route==null || same(first.route,route) || second!=null)return;
+        second=new RouteOverlay.Trip(route,first.target);
+        draw(second,0xff332763,6);
+        draw(second,Palette.color(map.getContext(),"alternate",ALTERNATE),4);
     }
     private void marker(LatLong point,int color){
         org.mapsforge.core.graphics.Paint fill=AndroidGraphicFactory.INSTANCE.createPaint();

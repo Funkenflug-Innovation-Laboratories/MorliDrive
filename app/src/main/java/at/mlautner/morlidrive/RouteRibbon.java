@@ -43,8 +43,9 @@ final class RouteRibbon extends LinearLayout {
         progress.setProgress((int)(g.traveled*1000/Math.max(1,g.traveled+g.remaining)));
         set(extra,status!=null?status:g.then);
         LaneIndex index=LaneIndex.current;
-        boolean show=index!=null && status==null && !g.end && g.gap<15 && f.accuracy<=15 && g.meters<=800;
-        LaneIndex.Edge ramp=show?index.find(r,g.next,true):null;
+        boolean exitKnown=index!=null && !g.end && g.gap<30 && g.meters<=2000;
+        boolean show=exitKnown && status==null && g.gap<15 && f!=null && f.accuracy<=15 && g.meters<=800;
+        LaneIndex.Edge ramp=exitKnown?index.find(r,g.next,true):null;
         LaneIndex.Edge approach=show?index.find(r,g.next-1,false):null;
         set(exit,ramp==null?null:ramp.value);
         set(lanes,approach!=null && (approach.fast || g.meters<=250)?

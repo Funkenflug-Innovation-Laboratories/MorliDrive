@@ -24,13 +24,13 @@ final class OdometerSync {
         Button sync=ui.button("Sync · OBD → GPS",DriveUi.GREEN,false,()->{
             ObdClient.Snapshot data=ObdClient.latest;
             double target=reading(data,db.obdMac());
-            if(!stationary(data) || !Double.isFinite(target) || vehicle!=db.activeVehicle())return;
+            if(NavTools.locked(activity) || !Double.isFinite(target) || vehicle!=db.activeVehicle())return;
             new DriveDialog(activity).setTitle("GPS-Zähler abgleichen?")
                 .setMessage(Garage.fmt("GPS-Zähler der App auf %,.1f km setzen? Fahrten und Fahrzeug bleiben unverändert.",target))
                 .setNegativeButton("Abbrechen",null)
                 .setPositiveButton("Übernehmen",(dialog,which)->{
                     ObdClient.Snapshot now=ObdClient.latest;
-                    if(vehicle!=db.activeVehicle() || !stationary(now) || reading(now,db.obdMac())!=target){
+                    if(vehicle!=db.activeVehicle() || NavTools.locked(activity) || reading(now,db.obdMac())!=target){
                         Toast.makeText(activity,"Werte geändert. Bitte erneut prüfen.",Toast.LENGTH_LONG).show();
                         return;
                     }
@@ -51,9 +51,9 @@ final class OdometerSync {
                 String message="GPS · "+(known?Garage.fmt("%,.1f km",gps):"nicht kalibriert")
                     +"\nOBD · "+(available?Garage.fmt("%,.1f km",km):"kein aktueller Kilometerstand");
                 if(known && available)message+=Garage.fmt("\nDifferenz (OBD − GPS) · %+.1f km",km-gps);
-                if(available && !stationary(data))message+="\nSync bei 0 km/h laut OBD";
+                if(available && NavTools.locked(activity))message+="\nSync bei 0 km/h laut OBD";
                 values.setText(message);
-                sync.setEnabled(available && stationary(data));
+                sync.setEnabled(available && !NavTools.locked(activity));
                 values.postDelayed(this,1000);
             }
         });

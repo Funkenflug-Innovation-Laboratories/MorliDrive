@@ -42,8 +42,8 @@ public final class NavigationActivity extends Activity {
     private boolean follow=true,busy,showProgress;
     private LatLong destination;
     private LocalRoute route;
-    private long lastRecalc,lastFix;
-    private int generation,off;
+    private long lastFix;
+    private int generation;
     private final Runnable tick=new Runnable(){
         public void run(){update();timer.postDelayed(this,1000);}
     };
@@ -70,6 +70,7 @@ public final class NavigationActivity extends Activity {
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff0f172a);
         setContentView(root);
+        if(Edition.TRUCK)label(root,12,DriveUi.AMBER).setText(Edition.TRUCK_NOTICE);
         LinearLayout row=new LinearLayout(this);root.addView(row,-1,-2);
         button(row,"Zurück",R.drawable.ic_back,DriveUi.TEXT,this::finish);
         button(row,"Ziel",R.drawable.ic_nav,DriveUi.BLUE,this::search);
@@ -190,6 +191,8 @@ public final class NavigationActivity extends Activity {
     @Override protected void onResume(){super.onResume();chrome.resume();timer.post(tick);}
     @Override protected void onPause(){if(editor!=null)editor.cancel();chrome.pause();timer.removeCallbacks(tick);super.onPause();}
     @Override protected void onDestroy(){
+        cancelComparison();
+        if(busy && RouteOverlay.active!=null)RouteOverlay.active.editing=false;
         generation++;timer.removeCallbacksAndMessages(null);
         if(map!=null)map.destroyAll();
         super.onDestroy();
@@ -197,7 +200,7 @@ public final class NavigationActivity extends Activity {
     private void ui(Runnable action){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())action.run();});}
     private boolean parked(){
         TripEngine.Fix f=fix();
-        if(DriveService.driving && (f==null||f.kmh>3) || f!=null&&f.kmh>3){
+        if(NavTools.locked(this)){
             Toast.makeText(this,"Bitte im Stand bedienen",Toast.LENGTH_SHORT).show();return false;
         }
         return true;
@@ -682,9 +685,7 @@ public final class NavigationActivity extends Activity {
         });
     }
     private void playFrame(){
-        TripEngine.Fix real=fix();
-        ObdClient.Snapshot obd=ObdClient.latest;
-        if(real!=null && real.kmh>3 || obd!=null && obd.get(13)>3){endDemo();return;}
+        if(NavTools.locked(this)){endDemo();return;}
         long now=SystemClock.elapsedRealtime();
         RouteMotion m=new RouteMotion(demo,played,0,now);
         double dt=demo.times[m.segment]-demo.times[m.segment-1];
@@ -693,6 +694,7 @@ public final class NavigationActivity extends Activity {
         m=new RouteMotion(demo,played,step*3.6,now);
         while(demo.passed<demo.via.size() && played>=demo.meters[demo.viaIndices[demo.passed]])demo.passed++;
         Guidance g=new Guidance(demo,m.fix,m.segment);
+        overlay.progress(g);
         scene.replay(demo,m,g);
         banner.setText(getString(R.string.nav_preview,g.hint()));
         detail.setText(g.eta(System.currentTimeMillis()));
@@ -721,24 +723,51 @@ public final class NavigationActivity extends Activity {
         waiting=false;busy=true;follow=true;centerButton.setSelected(true);
         int token=++generation;LatLong dest=destination;
         LocalRoute previous=route;
+        if(previous!=null && RouteOverlay.active!=null){
+            Navigator.cancel(RouteOverlay.active);RouteOverlay.active.editing=true;
+        }
         boolean resume=restoring;
         boolean shortest=resume?NavTools.prefs(this).getBoolean("short",false):previous!=null && previous.shortMode;
-        lastRecalc=SystemClock.elapsedRealtime();
-        banner.setText(previous==null?"Vergleiche Zeit und Strecke …":"Route wird neu berechnet …");
+        banner.setText(previous==null?"Berechne Hauptroute …":"Route wird neu berechnet …");
         work.execute(()->{
             try{
                 LocalRoute first=LocalRoute.route(packs.root,f.lat,f.lon,dest.latitude,dest.longitude,
                         shortest,plan.via,plan.avoid);
                 if(previous!=null || resume){ui(()->startRoute(first,dest,token));return;}
-                LocalRoute other;
-                try{other=LocalRoute.route(packs.root,f.lat,f.lon,dest.latitude,dest.longitude,true,plan.via,plan.avoid);}
-                catch(Exception noChoice){other=null;}
-                LocalRoute second=other;
                 ui(()->{
                     if(token!=generation)return;
-                    compare(first,second,dest,token);
+                    compare(first,null,dest,token);
+                    alternative(choice,f.lat,f.lon);
                 });
-            }catch(Exception e){ui(()->{if(token==generation){busy=false;waiting=false;if(previous!=null)plan=new Itinerary(previous);overlay.markers(plan);banner.setText(previous==null?"Keine Route":"Umleitung nicht möglich");detail.setText(e.getMessage());}});}
+            }catch(Exception e){ui(()->{if(token==generation){busy=false;waiting=false;if(previous!=null){plan=new Itinerary(previous);if(RouteOverlay.active!=null)RouteOverlay.active.editing=false;}overlay.markers(plan);banner.setText(previous==null?"Keine Route":"Umleitung nicht möglich");detail.setText(e.getMessage());}});}
+        });
+    }
+    private LocalRoute.Job comparison;
+    private void cancelComparison(){
+        if(comparison!=null)comparison.cancel();
+        comparison=null;
+    }
+    private void alternative(RouteChoice shown,double lat,double lon){
+        LocalRoute first=shown.first.route;
+        LatLong dest=shown.first.target;
+        LocalRoute.Job job=new LocalRoute.Job();
+        comparison=job;
+        editor.summary("Hauptroute startklar · Alternative wird berechnet …");
+        work.execute(()->{
+            LocalRoute candidate;
+            try{candidate=LocalRoute.compute(packs.root,lat,lon,dest.latitude,dest.longitude,
+                    true,first.via,first.avoid,job,null,Double.NaN);}
+            catch(IOException unavailable){candidate=null;}
+            LocalRoute second=candidate;
+            ui(()->{
+                if(comparison!=job || choice!=shown || generation!=shown.token || rerouting)return;
+                comparison=null;
+                shown.addAlternative(second);
+                if(shown.second!=null)routeCard(second,Palette.color(this,"alternate",RouteChoice.ALTERNATE),1);
+                String summary=shown.second!=null?Route99.compare(first,second):
+                        second==null?"Hauptroute zum Starten antippen":"Beide Wege identisch · zum Starten antippen";
+                editor.summary(first.pauseMinutes()>0?getString(R.string.nav_includes_pause,first.pauseMinutes(),summary):summary);
+            });
         });
     }
     private void compare(LocalRoute first,LocalRoute second,LatLong dest,int token){
@@ -765,8 +794,8 @@ public final class NavigationActivity extends Activity {
             }
         });
         banner.setVisibility(View.GONE);
-        routeCard(first,Palette.color(this,"route",RouteChoice.GOLD),0);
-        if(shown.second!=null)routeCard(second,Palette.color(this,"alternate",RouteChoice.MINT),1);
+        routeCard(first,Palette.color(this,"route",RouteChoice.PRIMARY),0);
+        if(shown.second!=null)routeCard(second,Palette.color(this,"alternate",RouteChoice.ALTERNATE),1);
         DriveUi ui=new DriveUi(this);
         Button back=ui.button("Zurück",DriveUi.TEXT,false,this::stop);
         back.setPadding(0,0,0,0);back.setTextSize(13);
@@ -791,13 +820,14 @@ public final class NavigationActivity extends Activity {
         card.setPadding(0,0,0,0);card.setTextSize(14);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,ui.dp(56),1);
         lp.setMargins(ui.dp(3),0,ui.dp(3),0);
-        choices.addView(card,lp);
+        choices.addView(card,index,lp);
     }
     private void revise(RouteChoice shown,Itinerary draft){
-        if(choice!=shown || rerouting || !parked() || SpeedDial.liveObd(ObdClient.latest,SystemClock.elapsedRealtime())>0){
+        if(choice!=shown || rerouting || !parked()){
             if(choice==shown)detail.setText(R.string.nav_stationary);
             return;
         }
+        cancelComparison();
         if(StopTime.sameLocations(shown.first.route.via,draft.via)){
             shown.first.route.via=new ArrayList<>(draft.via);
             if(shown.second!=null)shown.second.route.via=new ArrayList<>(draft.via);
@@ -815,16 +845,12 @@ public final class NavigationActivity extends Activity {
             try{
                 LocalRoute first=LocalRoute.route(packs.root,start.latitude,start.longitude,dest.latitude,
                         dest.longitude,false,draft.via,draft.avoid);
-                LocalRoute alternate;
-                try{alternate=LocalRoute.route(packs.root,start.latitude,start.longitude,dest.latitude,
-                        dest.longitude,true,draft.via,draft.avoid);}
-                catch(IOException unavailable){alternate=null;}
-                LocalRoute second=alternate;
                 ui(()->{
                     if(choice!=shown || generation!=shown.token)return;
                     editor.close();shown.close();rerouting=false;
                     plan=draft;
-                    compare(first,second,dest,shown.token);
+                    compare(first,null,dest,shown.token);
+                    alternative(choice,start.latitude,start.longitude);
                     map.post(()->{if(choice!=null && choice.first.route==first)choice.fit();});
                 });
             }catch(Exception e){
@@ -846,6 +872,7 @@ public final class NavigationActivity extends Activity {
         startRoute(trip.route,trip.target,selected.token);
     }
     private void closeChoice(){
+        cancelComparison();
         if(choice==null)return;
         editor.close();editor=null;rerouting=false;
         choice.close();choice=null;taps=null;
@@ -861,14 +888,18 @@ public final class NavigationActivity extends Activity {
     }
     private void startRoute(LocalRoute result,LatLong dest,int token){
         if(token!=generation)return;
-        endOverview();result.pause=plan.pause;route=result;plan=new Itinerary(result);plan.save(this);busy=false;off=0;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
+        endOverview();result.pause=plan.pause;route=result;plan=new Itinerary(result);plan.save(this);busy=false;restoring=false;NavTools.remember(this,dest,result.shortMode);lastFix=0;
+        Navigator.cancel(RouteOverlay.active);
         RouteOverlay.active=new RouteOverlay.Trip(result,dest);
+        if(!DriveService.running && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            startForegroundService(new Intent(this,DriveService.class));
         overlay.sync();
         map.getModel().mapViewPosition.setZoomLevel((byte)16,false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         update();
     }
     private void stop(){
+        Navigator.cancel(RouteOverlay.active);
         endOverview();closeChoice();scene.clearDisplay();generation++;busy=false;waiting=false;route=null;destination=null;restoring=false;plan=new Itinerary();overlay.markers(plan);NavTools.clear(this);
         sign.setVisibility(View.GONE);goal.setLatLong(null);RouteOverlay.original=Collections.emptyList();RouteOverlay.active=null;overlay.sync();
         banner.setText(R.string.nav_offline);detail.setText(R.string.nav_choose);
@@ -884,18 +915,34 @@ public final class NavigationActivity extends Activity {
                 }
             }
         }
+        long now=SystemClock.elapsedRealtime();
+        GuidanceBar.updateSign(sign,DriveService.latest,SpeedLimits.current(DriveService.latest,now));
         if(choice!=null)return;
         if(demo!=null){playFrame();return;}
         if(picking)return;
-        if(!busy && route!=null && scene.estimate(DriveService.latest,follow)){
-            sign.setVisibility(View.GONE);banner.setText(R.string.nav_tunnel);
-            detail.setText(R.string.nav_estimate);return;
-        }
         TripEngine.Fix f=fix();
-        if(route!=null && f!=null && SystemClock.elapsedRealtime()-f.mono>=3000){
-            sign.setVisibility(View.GONE);banner.setText(R.string.nav_gps);detail.setText(R.string.nav_eta);return;
+        Navigator.tick(this,DriveService.latest);
+        RouteOverlay.Trip trip=RouteOverlay.active;
+        if(!busy && route!=null && (trip==null || route!=trip.route)){
+            if(trip==null){
+                route=null;destination=null;plan=new Itinerary();endOverview();scene.clearDisplay();
+                overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                banner.setText("Ziel erreicht");detail.setText("Fahrtziel erreicht");
+            }else{
+                route=trip.route;destination=trip.target;plan=new Itinerary(route);lastFix=-1;overlay.sync();
+            }
         }
-        if(f==null){scene.clearDisplay();sign.setVisibility(View.GONE);if(route!=null || waiting){banner.setText(R.string.nav_gps);if(!showProgress)detail.setText(R.string.nav_eta);}return;}
+        if(!busy && trip!=null && route==trip.route){
+            overlay.sync();
+            scene.estimate(DriveService.latest,follow);
+            if(Navigator.stale(f,SystemClock.elapsedRealtime())){
+                Guidance g=trip.guidance;
+                banner.setText(g==null || trip.off>0?"Warte auf GPS":JunctionLayer.Kind.of(g.action).symbol+"  "+g.hint());
+                detail.setText(trip.estimation());
+                return;
+            }
+        }
+        if(f==null){scene.clearDisplay();if(route!=null || waiting){banner.setText(R.string.nav_gps);if(!showProgress)detail.setText(R.string.nav_eta);}return;}
         if(waiting)calculate();
         LatLong here=new LatLong(f.lat,f.lon);
         scene.locate(follow,here);
@@ -903,21 +950,23 @@ public final class NavigationActivity extends Activity {
             if(lastFix==0)map.setCenter(here);
             if(lastFix==0 && map.getModel().mapViewPosition.getZoomLevel()<14)map.getModel().mapViewPosition.setZoomLevel((byte)16,false);
         }
-        if(route!=null && !busy && Itinerary.visit(this,route,f)){plan=new Itinerary(route);overlay.markers(plan);}
+        if(route!=null && !busy && (route.via.size()-route.passed!=plan.via.size() || route.pause!=plan.pause)){
+            plan=new Itinerary(route);overlay.markers(plan);
+        }
         scene.move(f,follow,here);
-        if(lastFix==f.mono)return;
+        if(lastFix==f.mono && (trip==null || trip.off<2))return;
         lastFix=f.mono;
         if(route==null||busy)return;
         Guidance g=Guidance.at(route,f);
-        GuidanceBar.updateSign(sign,f,g.limit);
-        if(g.gap>65){
-            if(!showProgress)detail.setText(R.string.nav_eta);
+        if(g.offRoute(f)){
+            if(trip!=null && trip.off==1 && trip.guidance!=null){
+                banner.setText(trip.guidance.hint());detail.setText("Route wird geprüft");return;
+            }
+            if(!showProgress)detail.setText(trip==null?"":trip.job!=null?"Berechne neue Route …":trip.failure);
             banner.setText(R.string.nav_off);
-            if(++off>=3 && SystemClock.elapsedRealtime()-lastRecalc>15000)calculate();
             return;
         }
-        off=0;
-        boolean arrived=g.arrived;
+        overlay.progress(g);
         String action=g.action,hint=g.hint();
         if(g.end)banner.setText(hint);
         else {
@@ -930,7 +979,5 @@ public final class NavigationActivity extends Activity {
             String side=g.end && g.meters<200 && g.gap<25 && f.accuracy<=15?Route99.side(route,destination):"";
             detail.setText(g.eta(System.currentTimeMillis())+(side.isEmpty()?"":" · "+side));
         }
-        NavTools.speak(this,route,g,f);
-        if(arrived){RouteOverlay.original=Collections.emptyList();overlay.reference(RouteOverlay.original);endOverview();scene.clearDisplay();route=null;plan=new Itinerary();NavTools.prefs(this).edit().remove("destination").apply();RouteOverlay.active=null;overlay.sync();goal.setLatLong(null);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
     }
 }

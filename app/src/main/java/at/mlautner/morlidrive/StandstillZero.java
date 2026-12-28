@@ -63,7 +63,7 @@ final class StandstillZero implements SensorEventListener {
         dialog.setOnDismissListener(d->stop());
     }
     static void show(Context c){
-        if(!parked()){
+        if(NavTools.locked(c)){
             Toast.makeText(c,"Bitte erst nach Fahrtende im Stand nullsetzen.",Toast.LENGTH_LONG).show();
             return;
         }
@@ -94,7 +94,7 @@ final class StandstillZero implements SensorEventListener {
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
     @Override public void onSensorChanged(SensorEvent event){
         if(done || !dialog.isShowing() || !dialog.getWindow().getDecorView().hasWindowFocus())return;
-        if(!parked()){fail("Fahrzeug bewegt sich.");return;}
+        if(NavTools.locked(message.getContext())){fail("Fahrzeug bewegt sich.");return;}
         if(event.accuracy==SensorManager.SENSOR_STATUS_UNRELIABLE ||
                 event.values.length>4 && event.values[4]>.52f ||
                 SystemClock.elapsedRealtimeNanos()-event.timestamp>250000000L){

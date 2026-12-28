@@ -4,6 +4,17 @@ import java.util.*;
 import java.io.*;
 
 final class LocalRoute {
+    // Reference tracks are scoped to this route. BRouter verifies endpoint, profile and avoid list.
+    private OsmTrack reference;
+    static final class Job {
+        volatile boolean cancelled;
+        volatile RoutingEngine engine;
+        void cancel(){
+            cancelled=true;
+            RoutingEngine e=engine;
+            if(e!=null)e.terminate();
+        }
+    }
     final double[] lat, lon, meters, times;
     final int[] limits;
     final boolean[] tunnels;
@@ -51,6 +62,20 @@ final class LocalRoute {
         return route(dir,a,b,c,d,shortMode,Collections.emptyList(),Collections.emptyList());
     }
     static synchronized LocalRoute route(File dir,double a,double b,double c,double d,boolean shortMode,List<double[]> stops,List<double[]> blocks)throws IOException{
+        return compute(dir,a,b,c,d,shortMode,stops,blocks,null,null,Double.NaN);
+    }
+    static synchronized LocalRoute compute(File dir,double a,double b,double c,double d,boolean shortMode,
+            List<double[]> stops,List<double[]> blocks,Job job,LocalRoute prior,double heading)throws IOException{
+        LocalRoute route=search(dir,a,b,c,d,shortMode,stops,blocks,job,prior,heading,false);
+        if(!TurnGuard.crossesMedian(route))return route;
+        // Re-run the road search excluding only the entry ramp, never splice lines across roads.
+        route=search(dir,a,b,c,d,shortMode,stops,blocks,job,null,heading,true);
+        if(TurnGuard.crossesMedian(route))throw new IOException("Keine sichere Auffahrt bei Am Vorum gefunden");
+        return route;
+    }
+    private static LocalRoute search(File dir,double a,double b,double c,double d,boolean shortMode,
+            List<double[]> stops,List<double[]> blocks,Job job,LocalRoute prior,double heading,boolean detour)throws IOException{
+        if(job!=null && job.cancelled)throw new InterruptedIOException();
         for(String file:new String[]{cell(a,b),cell(c,d)})
             if(!new File(dir,file).isFile()) throw new IOException("Straßennetz fehlt · "+file);
         RoutingContext ctx=new RoutingContext();
@@ -58,13 +83,18 @@ final class LocalRoute {
         ctx.keyValues=new HashMap<>();
         ctx.keyValues.put("vmax","130");
         ctx.keyValues.put("distance_bias",shortMode?"12":"0");
+        ctx.keyValues.put("considerTurnRestrictions","1");
+        if(Double.isFinite(heading)){
+            ctx.startDirection=(int)Math.round((heading+360)%360);
+            ctx.forceUseStartDirection=true;
+        }
         ctx.turnInstructionMode=3;
         ctx.memoryclass=Math.max(32,Math.min(128,(int)(Runtime.getRuntime().maxMemory()/2097152)));
         List<OsmNodeNamed> waypoints=new ArrayList<>();
         waypoints.add(point("from",a,b));
         for(double[] via:stops)waypoints.add(point("via"+waypoints.size(),via[0],via[1]));
         waypoints.add(point("to",c,d));
-        if(!blocks.isEmpty()){
+        if(detour || !blocks.isEmpty()){
             ctx.nogopoints=new ArrayList<>();
             for(double[] p:blocks){
                 for(OsmNodeNamed node:waypoints)
@@ -74,14 +104,40 @@ final class LocalRoute {
                 block.isNogo=true;block.radius=80;block.nogoWeight=Double.NaN;
                 ctx.nogopoints.add(block);
             }
+            if(detour){
+                OsmNodeNamed ramp=point("nogo5",TurnGuard.Y,TurnGuard.X);
+                ramp.isNogo=true;ramp.radius=5;ramp.nogoWeight=Double.NaN;
+                ctx.nogopoints.add(ramp);
+            }
             RoutingContext.prepareNogoPoints(ctx.nogopoints);
         }
         RoutingEngine e=new RoutingEngine(null,null,dir,waypoints,ctx);
         e.quite=true;
-        e.doRun(60000);
+        File cache=null;
+        if(prior!=null && prior.reference!=null && prior.shortMode==shortMode && stops.isEmpty()){
+            try{
+                cache=File.createTempFile("rejoin-", ".tmp",dir);
+                prior.reference.writeBinary(cache.getAbsolutePath());
+                ctx.rawTrackPath=cache.getAbsolutePath();
+            }catch(Exception unavailable){ctx.rawTrackPath=null;}
+        }
+        try{
+            if(job!=null){
+                job.engine=e;
+                if(job.cancelled)throw new InterruptedIOException();
+            }
+            e.doRun(60000);
+            if(job!=null && job.cancelled)throw new InterruptedIOException();
+        }finally{
+            if(job!=null)job.engine=null;
+            if(cache!=null)cache.delete();
+        }
         OsmTrack t=e.getFoundTrack();
         if(e.getErrorMessage()!=null || t==null || t.nodes.size()<2) throw new IOException(e.getErrorMessage()==null?"Keine Route gefunden":e.getErrorMessage());
         LocalRoute r=new LocalRoute(t,shortMode);
+        TurnGuard.roundabout(r);
+        r.reference=e.getFoundRawTrack();
+        if(r.reference==null && prior!=null)r.reference=prior.reference;
         r.via=new ArrayList<>(stops);r.avoid=new ArrayList<>(blocks);
         r.viaIndices=new int[stops.size()];
         int start=0;

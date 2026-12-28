@@ -15,6 +15,12 @@ import java.io.*;
 @Config(sdk=33)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class CockpitTest {
+    @After public void resetPreview(){
+        DriveService.latest=null;
+        DriveService.driving=false;
+        ObdClient.latest=null;
+        DriveService.history.clear();
+    }
     @Test @Config(qualifiers="w360dp-h760dp-port-mdpi")
     public void phone() throws Exception { preview(360,760); }
     @Test @Config(qualifiers="w800dp-h360dp-land-mdpi")
@@ -150,9 +156,7 @@ public class CockpitTest {
                 View selector=find(root,"▾  Auto");
                 Assert.assertNotNull(selector);
                 DriveService.driving=true;
-                selector.performClick();
-                Assert.assertNull(find(root,"Motorrad"));
-                DriveService.driving=false;
+                // Recording alone must not lock profile selection.
                 selector.performClick();
                 find(root,"Motorrad").performClick();
                 Assert.assertEquals(bike,db.activeVehicle());

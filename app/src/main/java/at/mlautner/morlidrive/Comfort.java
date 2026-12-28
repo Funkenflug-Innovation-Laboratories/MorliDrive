@@ -96,41 +96,68 @@ final class Comfort {
         try{return Double.parseDouble(text.trim().replace(',','.'));}catch(Exception e){return Double.NaN;}
     }
     static void show(MainActivity a,Store db){
+        show(a,db,false,a::rebuildCockpit);
+    }
+    static void tank(MainActivity a,Store db,Runnable saved){
+        show(a,db,true,saved);
+    }
+    private static void show(MainActivity a,Store db,boolean tankOnly,Runnable saved){
         DriveUi ui=new DriveUi(a);
         SharedPreferences p=NavTools.prefs(a);
         LinearLayout box=ui.column();
-        AlertDialog dialog=new DriveDialog(a).setTitle("Fahrkomfort · "+db.vehicle().optString("name"))
+        AlertDialog dialog=new DriveDialog(a).setTitle((tankOnly?"Tankstand · ":"Fahrkomfort · ")+db.vehicle().optString("name"))
             .setView(ui.scroll(box)).setNegativeButton("Zurück",null).create();
-        CheckBox tunnel=option(ui,box,"Tunnel auf aktiver Route mit OBD überbrücken",p.getBoolean("tunnelAssist",true));
-        CheckBox temp=option(ui,box,"Warmfahranzeige im Cockpit",p.getBoolean("showHeat",true));
-        CheckBox pixels=option(ui,box,"AMOLED · Anzeige jede Minute leicht verschieben",p.getBoolean("pixelShift",true));
-        CheckBox idle=option(ui,box,"Standby nach 90 Sekunden im Stand",p.getBoolean("idleShade",true));
-        ui.add(box,ui.text("Nach Motorstopp oder Trennung vom Ladekabel wird das Cockpit schwarz. Antippen, Motorstart, Bewegung oder Ladestart blenden es wieder ein. Die Android-Sperre bleibt aktiv.",14,DriveUi.MUTED));
-        ui.add(box,ui.title("Virtueller Tank",18,DriveUi.GREEN));
-        ui.add(box,ui.text("OBD hat Vorrang. Für die Schätzung Tankgröße und aktuellen Stand eintragen. Ohne Startwert gilt die letzte Volltankung bei kalibriertem Kilometerstand. Verbrauch leer lassen für den Tankbuchschnitt.",14,DriveUi.MUTED));
-        EditText tank=ui.field(box,"Tankvolumen in l","Liter",db.get(key(db,"tank"),""),8194);
-        EditText rate=ui.field(box,"Verbrauch in l/100 km","Automatisch",db.get(key(db,"consumption"),""),8194);
+        LinearLayout comfort=ui.column();
+        if(!tankOnly)ui.add(box,comfort);
+        CheckBox tunnel=option(ui,comfort,"Bei GPS-Ausfall Position auf der Route schätzen",p.getBoolean("tunnelAssist",true));
+        CheckBox temp=option(ui,comfort,"Warmfahranzeige im Cockpit",p.getBoolean("showHeat",true));
+        if(Edition.BIKE)temp.setVisibility(View.GONE);
+        CheckBox pixels=option(ui,comfort,"AMOLED · Anzeige jede Minute leicht verschieben",p.getBoolean("pixelShift",true));
+        CheckBox idle=option(ui,comfort,"Standby nach 90 Sekunden im Stand",p.getBoolean("idleShade",true));
+        ui.add(comfort,ui.text("Nach Motorstopp oder Trennung vom Ladekabel wird das Cockpit schwarz. Antippen, Motorstart, Bewegung oder Ladestart blenden es wieder ein. Die Android-Sperre bleibt aktiv.",14,DriveUi.MUTED));
+        ui.add(box,ui.title("Füllstand",18,DriveUi.GREEN));
+        ui.add(box,ui.text((Edition.OBD?"Ein OBD-Wert hat Vorrang. ":"")+"Ohne Tankgröße und Durchschnitt bleibt deine Angabe als „manuell“ sichtbar. Mit beiden Werten schätzt die App den Rest anhand der gefahrenen Strecke.",14,DriveUi.MUTED));
         EditText start=ui.field(box,"Aktueller Füllstand in %","Leer lässt Startwert unverändert","",8194);
+        LinearLayout presets=ui.row();
+        for(int percent:new int[]{25,50,75,100}){
+            Button b=ui.button(percent+" %",DriveUi.BLUE,false,()->start.setText(String.valueOf(percent)));
+            presets.addView(b,new LinearLayout.LayoutParams(0,ui.dp(48),1));
+        }
+        ui.add(box,presets);
+        Cockpit97 gauge=new Cockpit97(db);
+        double km=gauge.distanceFromStart();
+        if(km>=0 && Double.isFinite(km))ui.add(box,ui.text(Garage.fmt("Seit dem Startwert · %.1f km",km),14,DriveUi.BLUE));
+        EditText since=ui.field(box,"Tageszähler seit Volltanken in km","Optional · bei nachgetragenem Volltanken","",8194);
+        ui.add(box,ui.text("Mit Tageszähler startet die Schätzung bei einem vollen Tank und zieht die schon gefahrene Strecke ab. Der GPS-Zähler bleibt unverändert.",13,DriveUi.MUTED));
+        EditText tank=ui.field(box,"Tankvolumen in l","Optional",db.get(key(db,"tank"),""),8194);
+        EditText rate=ui.field(box,"Verbrauch in l/100 km","Optional · sonst Tankbuchschnitt",db.get(key(db,"consumption"),""),8194);
         CheckBox clear=option(ui,box,"Manuellen Startwert löschen",false);
         String vehicle=db.vehicleArg();
         ui.action(box,"Speichern",DriveUi.GREEN,()->{
-            if(!vehicle.equals(db.vehicleArg()) || DriveService.driving){dialog.dismiss();return;}
+            if(!vehicle.equals(db.vehicleArg())){dialog.dismiss();return;}
+            if(!tankOnly && !a.settingsAllowed())return;
             String t=tank.getText().toString().trim().replace(',','.');
             String r=rate.getText().toString().trim().replace(',','.');
             String s=start.getText().toString().trim().replace(',','.');
+            String offset=since.getText().toString().trim().replace(',','.');
+            if(!offset.isEmpty()){
+                if(!(number(offset)>=0 && number(offset)<=20000)){since.setError("Tageszähler prüfen");return;}
+                if(clear.isChecked() || !s.isEmpty() && number(s)!=100){since.setError("Nur mit vollem Tank als Startwert kombinieren");return;}
+                s="100";
+            }
             if(!t.isEmpty() && !(number(t)>0 && number(t)<=2000)){tank.setError("Tankgröße prüfen");return;}
             if(!r.isEmpty() && !(number(r)>0 && number(r)<=200)){rate.setError("Verbrauch prüfen");return;}
-            if(!s.isEmpty() && !(number(s)>=0 && number(s)<=100 && number(t)>0)){start.setError("Tankgröße und 0 bis 100 % angeben");return;}
+            if(!s.isEmpty() && !(number(s)>=0 && number(s)<=100)){start.setError("0 bis 100 % angeben");return;}
             db.set(key(db,"tank"),t);db.set(key(db,"consumption"),r);
             if(clear.isChecked())db.set(key(db,"startPercent"),"");
             else if(!s.isEmpty()){
                 db.set(key(db,"startPercent"),s);
-                db.set(key(db,"startKm"),""+db.totalKm());
+                db.set(key(db,"startKm"),""+(db.totalKm()-(offset.isEmpty()?0:number(offset))));
                 db.set(key(db,"startTime"),""+System.currentTimeMillis());
             }
-            p.edit().putBoolean("tunnelAssist",tunnel.isChecked()).putBoolean("showHeat",temp.isChecked())
+            if(!tankOnly)p.edit().putBoolean("tunnelAssist",tunnel.isChecked()).putBoolean("showHeat",temp.isChecked())
                 .putBoolean("pixelShift",pixels.isChecked()).putBoolean("idleShade",idle.isChecked()).apply();
-            dialog.dismiss();a.rebuildCockpit();
+            dialog.dismiss();saved.run();
         });
         dialog.show();
     }

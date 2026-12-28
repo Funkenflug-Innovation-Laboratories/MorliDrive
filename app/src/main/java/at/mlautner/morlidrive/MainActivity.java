@@ -84,12 +84,7 @@ public final class MainActivity extends android.app.Activity {
         hadBluetooth=bundle==null?hasBluetooth():bundle.getBoolean("hadBluetooth");
         this.store = new Store(this);
         this.ui = new DriveUi(this);
-        this.tankBook = new FuelModule(this, this.store, this.ui, new java.util.function.BooleanSupplier() { // from class: MainActivity$$ExternalSyntheticLambda24
-            @Override // java.util.function.BooleanSupplier
-            public final boolean getAsBoolean() {
-                return fuelAllowed();
-            }
-        });
+        this.tankBook = new FuelModule(this,store,ui,()->!isFinishing() && !isDestroyed());
         this.dawarich = new DawarichSettings(this, this.store, this.ui, new java.util.function.BooleanSupplier() { // from class: MainActivity$$ExternalSyntheticLambda25
             @Override // java.util.function.BooleanSupplier
             public final boolean getAsBoolean() {
@@ -230,7 +225,7 @@ public final class MainActivity extends android.app.Activity {
         this.navigationBar.removeAllViews();
         if(compact)navigationBar.setPadding(dp(6),0,dp(6),0);
         else navigationBar.setPadding(dp(9),dp(6),dp(9),dp(8));
-        add(this.navigationBar, this.ui.tab("Fahren", R.drawable.ic_car, area == MainActivity.Area.DRIVE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda42
+        add(this.navigationBar, this.ui.tab("Fahren", Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car, area == MainActivity.Area.DRIVE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda42
             @Override // Runnable
             public final void run() {
                 m49lambda$show$0$atmlautnermorlidriveMainActivity();
@@ -329,7 +324,7 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private void openObdStatus() {
-        if (DriveService.driving || fresh() && !stopped()) {openSensors();return;}
+        if (NavTools.locked(this)) {openSensors();return;}
         if (!hasGps()) { requestLocation(); return; }
         if (store.obdMac().isEmpty()) { obdSetup(); return; }
         ObdClient.Snapshot data = ObdClient.latest;
@@ -337,11 +332,15 @@ public final class MainActivity extends android.app.Activity {
             obdCheck();
             return;
         }
+        double flow=data.litresPerHour();
+        String consumption=Double.isFinite(flow)?(data.estimatedFlow()?"≈ ":"")+fmt(flow,2)+" l/h · "+fmt(flow/60,3)+" l/min":"–";
         new DriveDialog(this).setTitle("OBD · Momentaufnahme")
                 .setMessage("Drehzahl   "+obdValue(data,12," U/min",0)
                     +"\nKühlmittel   "+obdValue(data,5," °C",0)
                     +"\nSpannung   "+obdValue(data,66," V",1)
-                    +"\nTank   "+ObdClient.tankLabel(data))
+                    +"\nÖl   "+obdValue(data,92," °C",0)
+                    +"\nVerbrauch   "+consumption
+                    +"\nTank   "+new Cockpit97(store).fuel(data))
                 .setPositiveButton("Schließen",null)
                 .setNegativeButton("Fehlercodes",(d,i)->Faults.show(this))
                 .setNeutralButton("Verbindung",(d,i)->obdCheck()).show();
@@ -360,7 +359,7 @@ public final class MainActivity extends android.app.Activity {
         vehicleTitle.setGravity(Gravity.CENTER_VERTICAL);
         vehicleTitle.setOnClickListener(v -> vehiclePicker());
         vehicleTitle.setContentDescription("Fahrzeugprofil wechseln");
-        android.graphics.drawable.Drawable car = getDrawable(R.drawable.ic_car).mutate();
+        android.graphics.drawable.Drawable car = getDrawable(Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car).mutate();
         car.setTint(DriveUi.BLUE);
         vehicleTitle.setCompoundDrawablesRelativeWithIntrinsicBounds(car,null,null,null);
         vehicleTitle.setCompoundDrawablePadding(dp(7));
@@ -381,6 +380,8 @@ public final class MainActivity extends android.app.Activity {
             v.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             health.addView(v,-1,dp(20));
         }
+        health.setOnClickListener(v->Comfort.tank(this,store,this::rebuildCockpit));
+        health.setContentDescription("Tankstand einstellen");
         health.setVisibility(View.GONE);
         add(header,health,getResources().getConfiguration().orientation==2?184:114,-1,0);
         clock = label("",16,TEXT);
@@ -414,10 +415,10 @@ public final class MainActivity extends android.app.Activity {
             if(!hasGps()) requestLocation();
             else new GpsPanel(this);
         });
-        speed.setOnLongClickListener(v -> {openObdStatus();return true;});
-        speed.setTooltipText("GPS-Details · für OBD gedrückt halten");
+        if(Edition.OBD)speed.setOnLongClickListener(v -> {openObdStatus();return true;});
+        speed.setTooltipText(Edition.OBD?"GPS-Details · für OBD gedrückt halten":"GPS-Details");
         speed.accent=Palette.color(this,"gps",layout97.accent);
-        speed.dual=Palette.prefs(this).getBoolean("dual",true);
+        speed.dual=Edition.OBD && Palette.prefs(this).getBoolean("dual",true);
         speed.stacked=!portrait;
         LinearLayout readings=ui.column();
         if(portrait){
@@ -466,6 +467,7 @@ public final class MainActivity extends android.app.Activity {
             add(controls,zoom,48,48,0);
         }
         frame.addView(controls,new FrameLayout.LayoutParams(-1,-2));
+        directions.attach(frame,false);
         map.attachCenter(frame,this::ensureGps);
         zoomBar = controls;
         gpsButton = frame.findViewWithTag("gps-center");
@@ -496,7 +498,7 @@ public final class MainActivity extends android.app.Activity {
                 case "Gefahr": icon=R.drawable.ic_warning; color=DriveUi.RED; action=()->mark(name); break;
                 case "Parken": icon=R.drawable.ic_park; action=()->mark(name); break;
                 case "Fahrten": icon=R.drawable.ic_history; color=DriveUi.VIOLET; action=this::history; break;
-                case "Fahrzeug": icon=R.drawable.ic_car; action=this::showVehicle; break;
+                case "Fahrzeug": icon=Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car; action=this::showVehicle; break;
                 case "Tanken": continue; // Already pinned in the bottom bar.
                 default: continue;
             }
@@ -621,6 +623,7 @@ public final class MainActivity extends android.app.Activity {
         FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);
         badge.setMargins(dp(10),dp(10),0,0);
         fullFrame.addView(info,badge);
+        fullDirections.attach(fullFrame,true);
         mapViewCreateMap.attachCenter(fullFrame, this::ensureGps);
         linearLayoutColumn.addView(fullFrame, new android.widget.LinearLayout.LayoutParams(-1, 0, 1.0f));
         show(MainActivity.Area.DRIVE, linearLayoutColumn, jSONObject == null ? new MainActivity$$ExternalSyntheticLambda21(this) : new MainActivity$$ExternalSyntheticLambda55(this));
@@ -664,7 +667,7 @@ public final class MainActivity extends android.app.Activity {
             android.widget.LinearLayout linearLayoutColumn = this.ui.column();
             android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offline-Karten", BLUE);
             DriveUi driveUi = this.ui;
-            ui.action(linearLayoutCard,"Fahransicht und OBD",DriveUi.GREEN,()->NavTools.options(this));
+            ui.action(linearLayoutCard,Edition.OBD?"Fahransicht und OBD":"Fahransicht",DriveUi.GREEN,()->NavTools.options(this));
               ui.action(linearLayoutCard,"Tempolimit und Warnton",DriveUi.AMBER,()->SpeedWarning.settings(this));
             ui.action(linearLayoutCard,"Kartenansicht und Ausrichtung",BLUE,()->MapScene.options(this));
             ui.action(linearLayoutCard, "Kartenmanager öffnen", BLUE, ()->startActivity(new Intent(this,NavigationActivity.class).putExtra("catalog",true)));
@@ -814,7 +817,7 @@ public final class MainActivity extends android.app.Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public void showVehicle() {
-        openVehicle();
+        if(Edition.BIKE)vehiclePicker();else openVehicle();
     }
 
     private void openVehicle() {
@@ -913,11 +916,12 @@ public final class MainActivity extends android.app.Activity {
         DriveUi driveUi = this.ui;
         driveUi.add(linearLayoutColumn, driveUi.text("Dein Cockpit, Tankbuch und die App-Einstellungen auf einen Blick.", 16, MUTED));
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeugprofil", BLUE);
+        if(Edition.TRUCK)ui.add(linearLayoutCard,ui.text(Edition.TRUCK_NOTICE,15,DriveUi.AMBER));
         DriveUi driveUi2 = this.ui;
         if (str == null) {
             str = this.store.vehicle().optString("name");
         }
-        this.introName = driveUi2.field(linearLayoutCard, "Name", "z. B. Golf", str, 1);
+        this.introName = driveUi2.field(linearLayoutCard, "Name", Edition.PROFILE, str, 1);
         DriveUi driveUi3 = this.ui;
         if (str2 == null) {
             str2 = this.store.vehicle().optString("plate");
@@ -943,7 +947,7 @@ public final class MainActivity extends android.app.Activity {
         guideLine(linearLayoutCard2, "Fahren", "Karte, GPS-Tacho, Navi und Schnellaktionen.", BLUE);
         guideLine(linearLayoutCard2, "Tanken", "Tankvorgänge erfassen und Paperless-Belege übernehmen.", -7872586);
         guideLine(linearLayoutCard2, "Einstellungen", "Profil, GPS, Anzeige, Paperless und Dawarich verwalten.", -3688961);
-        show(MainActivity.Area.INTRO, page("Willkommen bei Spurfalke", BLUE, linearLayoutColumn, null), null);
+        show(MainActivity.Area.INTRO, page("Willkommen bei "+Edition.TITLE, BLUE, linearLayoutColumn, null), null);
     }
 
     /* JADX INFO: renamed from: lambda$introduction$20$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
@@ -1032,10 +1036,6 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private boolean profileSwitchAllowed() {
-        if (DriveService.driving) {
-            toast("Fahrzeugwechsel nach dem Ende der laufenden Fahrt.");
-            return false;
-        }
         return settingsAllowed();
     }
 
@@ -1134,7 +1134,7 @@ public final class MainActivity extends android.app.Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public boolean settingsAllowed() {
-        if (!fresh() || stopped()) {
+        if (!NavTools.locked(this)) {
             return true;
         }
         toast("Einstellungen bitte im Stand ändern.");
@@ -1142,34 +1142,9 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private void fuel() {
-        if (fuelAllowed()) {
-            this.tankBook.deactivate();
-            if (fresh()) {
-                this.tankBook.open();
-                return;
-            }
-            android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-            android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Tankbuch im Stand bedienen", -7872586);
-            DriveUi driveUi = this.ui;
-            driveUi.add(linearLayoutCard, driveUi.text("Der aktuelle GPS-Stand ist unbekannt.", 15, MUTED));
-            this.ui.action(linearLayoutCard, "Ich bin im Stand", -7872586, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda11
-                @Override // Runnable
-                public final void run() {
-                    m35lambda$fuel$23$atmlautnermorlidriveMainActivity();
-                }
-            });
-            showFuel("Tanken", linearLayoutColumn, new MainActivity$$ExternalSyntheticLambda21(this));
-        }
+        if(safe())tankBook.open();
     }
 
-    /* JADX INFO: renamed from: lambda$fuel$23$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
-    /* synthetic */ void m35lambda$fuel$23$atmlautnermorlidriveMainActivity() {
-        if (fuelAllowed()) {
-            this.tankBook.open();
-        }
-    }
-
-    /* JADX INFO: Access modifiers changed from: private */
     private final Archive97 archive=new Archive97(this);
     void garage(){if(settingsAllowed())new Garage(this,store).show();}
     void backupTools(){if(settingsAllowed())archive.menu(store);}
@@ -1183,14 +1158,16 @@ public final class MainActivity extends android.app.Activity {
         }
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeug und Cockpit", BLUE);
+        NavTools.addLock(this,linearLayoutCard);
+        ui.action(linearLayoutCard,"Navigation und Sprachansagen",DriveUi.BLUE,()->NavTools.options(this));
         ui.action(linearLayoutCard,"Fahrkomfort und virtueller Tank",DriveUi.GREEN,()->Comfort.show(this,store));
         ui.action(linearLayoutCard,"Automatische NAS-Sicherung",DriveUi.BLUE,()->NasJob.settings(this));
-        ui.action(linearLayoutCard,"Fahrzeugstatus und Fehlercodes",DriveUi.AMBER,()->Faults.show(this));
+        if(Edition.OBD)ui.action(linearLayoutCard,"Fahrzeugstatus und Fehlercodes",DriveUi.AMBER,()->Faults.show(this));
         ui.action(linearLayoutCard,"Garage · Wartung und Kosten",DriveUi.GREEN,this::garage);
         ui.action(linearLayoutCard,"Datenschutz, Berechtigungen und Lizenzen",DriveUi.VIOLET,()->Privacy99.show(this));
         ui.action(linearLayoutCard,"Belegabgleich und Synchronisierung",DriveUi.BLUE,()->PaperJob.menu(this,store,tankBook));
         ui.action(linearLayoutCard,"Sicherung, PDF und Excel",DriveUi.VIOLET,this::backupTools);
-        ui.action(linearLayoutCard,"Sensoraufzeichnung, FIN und Warnungen",DriveUi.AMBER,()->Telemetry.settings(this,store));
+        if(Edition.OBD)ui.action(linearLayoutCard,"Sensoraufzeichnung, FIN und Warnungen",DriveUi.AMBER,()->Telemetry.settings(this,store));
         ui.action(linearLayoutCard,"Kartenbewegung und Leisten",DriveUi.BLUE,()->MotionOptions.show(this));
         ui.action(linearLayoutCard,"Farben und Tempoanzeige",DriveUi.BLUE,()->Palette.options(this));
         ui.action(linearLayoutCard,"Cockpit gestalten",DriveUi.BLUE,()->Cockpit97.options(this,store));
@@ -1215,7 +1192,7 @@ public final class MainActivity extends android.app.Activity {
                 editShortcuts();
             }
         });
-        this.ui.action(linearLayoutCard, "GPS, Anzeige und Bluetooth", BLUE, new MainActivity$$ExternalSyntheticLambda19(this));
+        this.ui.action(linearLayoutCard, Edition.OBD?"GPS, Anzeige und Bluetooth":"GPS und Anzeige", BLUE, new MainActivity$$ExternalSyntheticLambda19(this));
         android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Verbindungen", -3688961);
         DriveUi driveUi2 = this.ui;
         final DawarichSettings dawarichSettings = this.dawarich;
@@ -1270,7 +1247,7 @@ public final class MainActivity extends android.app.Activity {
     public void vehicleSettings() {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeugprofil", BLUE);
-        final android.widget.EditText editTextField = this.ui.field(linearLayoutCard, "Name", "z. B. Golf", this.store.vehicle().optString("name"), 1);
+        final android.widget.EditText editTextField = this.ui.field(linearLayoutCard, "Name", Edition.PROFILE, this.store.vehicle().optString("name"), 1);
         final android.widget.EditText editTextField2 = this.ui.field(linearLayoutCard, "Kennzeichen", "z. B. VO 123 AB", this.store.vehicle().optString("plate"), 4097);
         this.ui.action(linearLayoutCard, "Profil speichern", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda26
             @Override // Runnable
@@ -1280,7 +1257,7 @@ public final class MainActivity extends android.app.Activity {
         });
         android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Kilometerstand", BLUE);
         final android.widget.EditText editTextField3 = this.ui.field(linearLayoutCard2, "Kilometerstand am Fahrzeug", "km", this.store.calibrated() ? String.format(java.util.Locale.US, "%.1f", Double.valueOf(this.store.odo())) : "", 8194);
-        OdometerSync.attach(this,store,ui,linearLayoutCard2,editTextField3);
+        if(Edition.OBD)OdometerSync.attach(this,store,ui,linearLayoutCard2,editTextField3);
         this.ui.action(linearLayoutCard2, "Kilometerstand kalibrieren", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda27
             @Override // Runnable
             public final void run() {
@@ -1338,6 +1315,7 @@ public final class MainActivity extends android.app.Activity {
                 }
             });
         }
+        if(Edition.OBD){
         android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "OBD und Bluetooth", BLUE);
         this.ui.action(linearLayoutCard2, "OBD-II-Adapter auswählen", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda38
             @Override // Runnable
@@ -1352,6 +1330,7 @@ public final class MainActivity extends android.app.Activity {
                 obdDetails();
             }
         });
+        }
         android.widget.LinearLayout linearLayoutCard3 = this.ui.card(linearLayoutColumn, "Anzeige", -3688961);
         this.ui.action(linearLayoutCard3, this.kiosk ? "Vollbild ausschalten" : "Vollbild einschalten", -3688961, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda40
             @Override // Runnable
@@ -1365,7 +1344,7 @@ public final class MainActivity extends android.app.Activity {
                 toggleScreenPinning();
             }
         });
-        showSettings("GPS, Anzeige und Bluetooth", linearLayoutColumn);
+        showSettings(Edition.OBD?"GPS, Anzeige und Bluetooth":"GPS und Anzeige", linearLayoutColumn);
     }
 
     /* JADX INFO: renamed from: lambda$displaySettings$28$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
@@ -1581,7 +1560,7 @@ public final class MainActivity extends android.app.Activity {
         this.h.removeCallbacksAndMessages(null);
         if (map!=null) map.release();
         if (fullMap!=null) fullMap.release();
-        if(isFinishing())NavTools.closeVoice();
+        if(isFinishing() && RouteOverlay.active==null)NavTools.closeVoice();
         this.store.close();
         super.onDestroy();
     }
@@ -1600,7 +1579,7 @@ public final class MainActivity extends android.app.Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public void toggleScreenPinning() {
-        if (fresh() && !stopped()) {
+        if (NavTools.locked(this)) {
             toast("App nur im Stand anheften oder lösen.");
             return;
         }
@@ -1621,14 +1600,14 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private boolean stopped() {
-        return fresh() && DriveService.latest.kmh < 3.0d;
+        return !NavTools.locked(this);
     }
 
     private boolean safe() {
         if (stopped()) {
             return true;
         }
-        toast("Nur im Stand mit gültigem GPS bedienen.");
+        toast("Bitte im Stand bedienen.");
         return false;
     }
 
@@ -1676,13 +1655,13 @@ public final class MainActivity extends android.app.Activity {
             ObdClient.Snapshot snapshot = ObdClient.latest;
             boolean live = snapshot!=null && SystemClock.elapsedRealtime()-snapshot.time<=TripEngine.MAX_GAP_MS;
             String warm=NavTools.prefs(this).getBoolean("showHeat",true)?Comfort.warmth(snapshot):"";
-            boolean hasFuel=snapshot!=null && Double.isFinite(snapshot.get(47)) || Double.isFinite(layout97.estimate());
+            boolean hasFuel=snapshot!=null && Double.isFinite(snapshot.get(47)) || Double.isFinite(layout97.fallbackPercent());
             if(getResources().getConfiguration().orientation!=2)warm=warm.replace("Wasser ","W ").replace(" · wärmt"," ↑").replace(" · kalt"," ↓");
             DriveUi.updateText(heat,warm);
             heat.setVisibility(warm.isEmpty()?View.GONE:View.VISIBLE);
-            DriveUi.updateText(fuelLevel,hasFuel?"Tank "+layout97.fuel(snapshot):"");
-            fuelLevel.setVisibility(hasFuel?View.VISIBLE:View.GONE);
-            ((View)heat.getParent()).setVisibility(hasFuel || !warm.isEmpty()?View.VISIBLE:View.GONE);
+            DriveUi.updateText(fuelLevel,hasFuel?"Tank "+layout97.fuel(snapshot):"Tank % einstellen");
+            fuelLevel.setVisibility(View.VISIBLE);
+            ((View)heat.getParent()).setVisibility(View.VISIBLE);
             String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null,!speed.dual);
             extraMetrics.setVisibility(extras.isEmpty()?View.GONE:View.VISIBLE);
             DriveUi.updateText(extraMetrics,extras);
@@ -1732,15 +1711,6 @@ public final class MainActivity extends android.app.Activity {
     }
 
     /* JADX INFO: Access modifiers changed from: private */
-    public boolean fuelAllowed() {
-        if (!DriveService.driving && (!fresh() || stopped())) {
-            return true;
-        }
-        toast("Tankbuch nur im Stand bedienen");
-        return false;
-    }
-
-    /* JADX INFO: Access modifiers changed from: private */
     public void history(){
         if(safe())new Logbook(this,store).show();
     }
@@ -1765,7 +1735,7 @@ public final class MainActivity extends android.app.Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public void obdSetup() {
-        if (!fresh() || stopped()) {
+        if (!NavTools.locked(this)) {
             int i = 0;
             if (!ensureAccess(PICK_OBD,true)) return;
             try {
@@ -1879,7 +1849,7 @@ public final class MainActivity extends android.app.Activity {
         }
     }
     private void obdCheck() {
-        if (fresh() && !stopped()) return;
+        if (NavTools.locked(this)) return;
         if (!ensureAccess(CHECK_OBD,true)) return;
         String mac = store.obdMac();
         boolean allowed = Build.VERSION.SDK_INT < 31 ||

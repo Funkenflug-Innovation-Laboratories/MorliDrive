@@ -23,7 +23,7 @@ final class SpeedWarning {
         int pad=new DriveUi(c).dp(18);
         box.setPadding(pad,pad,pad,pad);
         CheckBox show=new CheckBox(c),sound=new CheckBox(c);
-        show.setText("Tempolimit auf aktiver Route anzeigen");
+        show.setText("Tempolimit auf der Karte anzeigen");
         show.setChecked(p.getBoolean("show",true));
         sound.setText("Bei Überschreitung einmal piepsen");
         sound.setChecked(p.getBoolean("sound",false));
@@ -39,7 +39,7 @@ final class SpeedWarning {
         slider.setProgress(p.getInt("margin",0));
         box.addView(show);box.addView(sound);box.addView(label);box.addView(slider);
         TextView note=new TextView(c);
-        note.setText("Nur bei vorhandenem Kartenlimit und ausreichend genauem GPS. Beschilderung beachten. Die Schwelle gilt nur für die Warnung.");
+        note.setText("Ein Strich bedeutet, dass das Kartenlimit oder der Standort unklar ist. Beschilderung beachten. Die Schwelle gilt nur für die Warnung.");
         box.addView(note);
         new DriveDialog(c).setTitle("Geschwindigkeitswarnung").setView(box)
             .setPositiveButton("Speichern",(d,i)->{

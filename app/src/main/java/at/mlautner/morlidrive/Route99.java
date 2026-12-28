@@ -30,7 +30,7 @@ final class Route99 {
     static String compare(LocalRoute a,LocalRoute b){
         double km=(b.meters[b.lat.length-1]-a.meters[a.lat.length-1])/1000;
         long min=(long)Math.ceil(b.seconds/60)-(long)Math.ceil(a.seconds/60);
-        return Garage.fmt("Mint gegenüber Orange  ·  %+.1f km  ·  %+d min  ·  Strecke antippen",km,min);
+        return Garage.fmt("Alternative zur Hauptroute  ·  %+.1f km  ·  %+d min  ·  Strecke antippen",km,min);
     }
     static void overview(MapView map,LocalRoute r,TripEngine.Fix fix){
         int start=fix==null?0:Math.max(0,Guidance.at(r,fix).segment-1);
@@ -71,7 +71,7 @@ final class Route99 {
         new Rows().fill();
         new DriveDialog(a).setTitle("Stopp halten und verschieben").setView(ui.scroll(box))
           .setPositiveButton("Übernehmen",(d,i)->{
-              if(DriveService.driving && (DriveService.latest==null || DriveService.latest.kmh>3))return;
+              if(NavTools.locked(a))return;
               plan.via.clear();plan.via.addAll(list);done.run();
           }).setNegativeButton("Zurück",null).show();
     }

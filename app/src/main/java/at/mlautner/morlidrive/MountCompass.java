@@ -43,7 +43,7 @@ final class MountCompass implements SensorEventListener {
         ui.action(box,"Jetzt geradeaus · 0°",DriveUi.GREEN,()->{dismiss.run();StandstillZero.show(c);});
         ui.add(box,ui.text("Alternativ im Stand starten und danach mit offener Karte 4 Sekunden geradeaus fahren (ab 15 km/h).",14,DriveUi.TEXT));
         ui.action(box,"Über Geradeausfahrt kalibrieren",DriveUi.BLUE,()->{
-            if(!StandstillZero.parked()){
+            if(NavTools.locked(c)){
                 Toast.makeText(c,"Bitte erst nach Fahrtende kalibrieren",Toast.LENGTH_SHORT).show();
                 return;
             }

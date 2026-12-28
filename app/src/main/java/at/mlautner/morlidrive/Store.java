@@ -3,7 +3,7 @@ package at.mlautner.morlidrive;
 /* JADX INFO: loaded from: classes.dex */
 final class Store extends android.database.sqlite.SQLiteOpenHelper {
     Store(android.content.Context context) {
-        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 6);
+        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 7);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -28,12 +28,16 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         if(i<3)addPurpose(sQLiteDatabase);
         if(i<4 && i2>=4)garage(sQLiteDatabase);
         if(i<5 && i2>=5)telemetry(sQLiteDatabase);
-        if(i<6 && i2>=6)extendSamples(sQLiteDatabase);
+        if(i<6 && i2>=6 || i==6 && i2>=7)extendSamples(sQLiteDatabase);
     }
 
     private void extendSamples(android.database.sqlite.SQLiteDatabase db){
+        java.util.Set<String> existing=new java.util.HashSet<>();
+        try(android.database.Cursor c=db.rawQuery("PRAGMA table_info(samples)",null)){
+            while(c.moveToNext())existing.add(c.getString(1));
+        }
         for(int i=6;i<Telemetry.KEYS.length;i++)
-            db.execSQL("ALTER TABLE samples ADD COLUMN "+Telemetry.KEYS[i]+" REAL");
+            if(!existing.contains(Telemetry.KEYS[i]))db.execSQL("ALTER TABLE samples ADD COLUMN "+Telemetry.KEYS[i]+" REAL");
     }
 
     private void telemetry(android.database.sqlite.SQLiteDatabase db){
@@ -147,7 +151,7 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
     }
 
     String obdMac() {
-        return vehicle().optString("obd_mac");
+        return Edition.OBD?vehicle().optString("obd_mac"):"";
     }
 
     synchronized void setObdMac(String str) {

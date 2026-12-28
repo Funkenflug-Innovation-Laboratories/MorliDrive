@@ -90,7 +90,8 @@ final class Logbook {
             ui.action(row,(purpose.isEmpty()?"Offen":purpose)+" · Fahrt ansehen",DriveUi.VIOLET,()->{
                 if(!a.settingsAllowed())return;
                 String[] choices={"Strecke, Sensoren und Teilen","Privat","Dienst","Zuordnung entfernen","Notiz bearbeiten","Mit nächster Fahrt verbinden","Arbeitsweg","Tankbelege zuordnen","OBD-Auswertung und CSV"};
-                new DriveDialog(a).setTitle(title).setItems(choices,(d,k)->{
+                if(Edition.BIKE)choices[0]="Strecke und Teilen";
+                new DriveDialog(a).setTitle(title).setItems(Edition.BIKE?java.util.Arrays.copyOf(choices,8):choices,(d,k)->{
                     if(k==8){SensorReport.show(a,vehicle,id,title);return;}
                     if(k==0){map(id);return;}
                     if(k==7){Journey99.linkFuel(this,id);return;}
@@ -115,7 +116,7 @@ final class Logbook {
         MapView map=OfflineBasemap.create(a);
         boolean loaded=OfflineBasemap.load(map,new MapPacks(a),f->{})>0;
         Paint pen=AndroidGraphicFactory.INSTANCE.createPaint();
-        pen.setStyle(Style.STROKE);pen.setColor(0xffff822b);pen.setStrokeWidth(ui.dp(4));
+        pen.setStyle(Style.STROKE);pen.setColor(RouteChoice.PRIMARY);pen.setStrokeWidth(ui.dp(4));
         Polyline line=new Polyline(pen,AndroidGraphicFactory.INSTANCE);
         line.setPoints(points);
         map.getLayerManager().getLayers().add(line);

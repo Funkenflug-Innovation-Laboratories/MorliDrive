@@ -42,7 +42,7 @@ final class Privacy99 {
         ui.add(box,ui.title("Verbindungen",18,DriveUi.GREEN));
         ui.add(box,ui.text("Routen und Adresssuche laufen lokal. Online-Kacheln können den Kartenausschnitt an den Anbieter übermitteln. Downloads kontaktieren Mapsforge und BRouter. Paperless ruft Belege vom konfigurierten Server ab. Dawarich kann bei manuellem oder eingeschaltetem automatischen Versand auch private GPS-Punkte erhalten. Geteilte Markierungen gehen an den eingestellten Server. API-Schlüssel liegen lokal verschlüsselt und fehlen im Backup.",15,DriveUi.TEXT));
         String permissions="Genauer Standort · "+grant(a,"android.permission.ACCESS_FINE_LOCATION");
-        if(android.os.Build.VERSION.SDK_INT>=31)permissions+="\nBluetooth · "+grant(a,"android.permission.BLUETOOTH_CONNECT");
+        if(Edition.OBD && android.os.Build.VERSION.SDK_INT>=31)permissions+="\nBluetooth · "+grant(a,"android.permission.BLUETOOTH_CONNECT");
         if(android.os.Build.VERSION.SDK_INT>=33)permissions+="\nBenachrichtigungen · "+grant(a,"android.permission.POST_NOTIFICATIONS");
         ui.add(box,ui.text(permissions,15,DriveUi.BLUE));
         ui.action(box,"App-Berechtigungen öffnen",DriveUi.BLUE,()->a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -73,13 +73,13 @@ final class Privacy99 {
         new DriveDialog(a).setTitle("Lizenzhinweise").setView(ui.scroll(box)).setPositiveButton("Schließen",null).show();
     }
     private static void erase(MainActivity a){
-        if(!a.settingsAllowed() || DriveService.driving){a.toast("Erst die Fahrt beenden");return;}
+        if(!a.settingsAllowed())return;
         EditText confirm=new EditText(a);
         confirm.setHint("LÖSCHEN eingeben");
         new DriveDialog(a).setTitle("Dieses Gerät zurücksetzen?").setView(confirm)
             .setMessage("Alle lokalen Fahrten, Fahrzeuge, Karten, Einstellungen, gespeicherten Orte und Zugangsdaten dieser App werden dauerhaft gelöscht. Externe Exporte, Sicherungen und Serverdaten bleiben bestehen. Die App schließt sich.")
             .setNegativeButton("Abbrechen",null).setPositiveButton("Endgültig löschen",(d,i)->{
-                if(!"LÖSCHEN".equals(confirm.getText().toString()) || !a.settingsAllowed() || DriveService.driving)return;
+                if(!"LÖSCHEN".equals(confirm.getText().toString()) || !a.settingsAllowed())return;
                 if(!a.getSystemService(ActivityManager.class).clearApplicationUserData())a.toast("Android konnte die Daten nicht löschen");
             }).show();
     }

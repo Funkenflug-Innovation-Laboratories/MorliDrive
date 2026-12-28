@@ -28,8 +28,17 @@ final class MapPacks {
     }
     void profiles(Context context) throws IOException {
         for(String name:new String[]{"car-vario.brf","lookups.dat"}){
+            File dest=new File(root,name);
+            // Preserve BRouter's profile stamp while a route is in use.
             try(InputStream in=context.getAssets().open(name)){
-                Files.copy(in,new File(root,name).toPath(),StandardCopyOption.REPLACE_EXISTING);
+                ByteArrayOutputStream data=new ByteArrayOutputStream();
+                byte[] buffer=new byte[4096];
+                for(int n;(n=in.read(buffer))>0;)data.write(buffer,0,n);
+                byte[] bytes=data.toByteArray();
+                if(dest.isFile() && dest.length()==bytes.length && Arrays.equals(Files.readAllBytes(dest.toPath()),bytes))continue;
+                File next=new File(root,name+".new");
+                Files.write(next.toPath(),bytes);
+                Files.move(next.toPath(),dest.toPath(),StandardCopyOption.REPLACE_EXISTING);
             }
         }
     }

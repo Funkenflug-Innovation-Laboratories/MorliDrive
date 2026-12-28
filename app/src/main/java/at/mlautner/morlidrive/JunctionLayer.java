@@ -30,12 +30,15 @@ final class JunctionLayer extends Layer {
         }
     }
 
+    volatile int first;
     private static final class Bend {
+        final int index;
         final Kind kind;
         final LatLong center;
         final ArrayList<LatLong> line=new ArrayList<>();
         Bend(LocalRoute r,int index,String label) {
             kind=Kind.of(label);
+            this.index=index;
             center=new LatLong(r.lat[index],r.lon[index]);
             int a=index,b=index;
             double low=r.meters[index]-19,high=r.meters[index]+15;
@@ -86,6 +89,7 @@ final class JunctionLayer extends Layer {
         pen.setTypeface(Typeface.DEFAULT_BOLD);
         pen.setTextSize(15*s);
         if(zoom>=14)for(Bend b:bends){
+            if(b.index<first)continue;
             if(!bounds.contains(b.center))continue;
             path.rewind();
             for(LatLong point:b.line){

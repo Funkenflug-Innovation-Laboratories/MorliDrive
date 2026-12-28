@@ -28,7 +28,7 @@ final class Garage {
     void show(){
         LinearLayout box=u.column();
         LinearLayout card=u.card(box,db.vehicle().optString("name","")+" · Wartung",DriveUi.GREEN);
-        u.action(card,"OBD-Status und Fehlercodes",DriveUi.GREEN,()->Faults.show(a));
+        if(Edition.OBD)u.action(card,"OBD-Status und Fehlercodes",DriveUi.GREEN,()->Faults.show(a));
         u.action(card,"Termin oder Kilometerstand",DriveUi.BLUE,()->pick(true));
         JSONArray data=db.query("SELECT * FROM reminders WHERE vehicle_id=? ORDER BY due",v);
         double odo=db.calibrated()?db.odo():0;

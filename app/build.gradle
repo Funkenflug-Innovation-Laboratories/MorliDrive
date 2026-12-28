@@ -3,20 +3,26 @@ plugins { id 'com.android.application' }
 def releaseKeystore = providers.environmentVariable('MORLI_RELEASE_KEYSTORE')
 def releasePassword = providers.environmentVariable('MORLI_RELEASE_STORE_PASSWORD')
 
+def edition = project.findProperty('edition') ?: (project.hasProperty('obdLab') ? 'CAR' : 'Lab')
+def variants = [CAR:'.obdlab', Motorcycle:'.motorcycle', LKW:'.lkw', Lab:project.hasProperty('parallelLab') ? '.preview' : '.recovered']
+if (!variants.containsKey(edition)) throw new GradleException('Edition muss CAR, Motorcycle, LKW oder Lab sein')
 android {
+    if (edition == 'Motorcycle') sourceSets.debug.manifest.srcFile 'src/motorcycle/AndroidManifest.xml'
+    buildFeatures { buildConfig true }
     namespace 'at.mlautner.morlidrive'
     testOptions.unitTests.includeAndroidResources = true
     compileSdk 35
     buildToolsVersion '35.0.0'
     defaultConfig {
         applicationId 'at.mlautner.morlidrive'
+        buildConfigField 'String', 'EDITION', '"' + edition + '"'
         minSdk 26
         targetSdk 35
-        versionCode 42
-        versionName '0.9.28'
+        versionCode 43
+        versionName '0.9.29'
         testInstrumentationRunner 'at.mlautner.morlidrive.SmokeInstrumentation'
     }
-    androidResources { noCompress += ['addr'] }
+    androidResources { noCompress += ['addr','limits'] }
     signingConfigs {
         if (releaseKeystore.isPresent() && releasePassword.isPresent()) {
             release {
@@ -30,9 +36,12 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix (project.hasProperty('parallelLab') ? '.preview' : '.recovered')
+            applicationIdSuffix variants[edition]
             versionNameSuffix '-lab'
-            manifestPlaceholders = [labVersion: android.defaultConfig.versionName + (project.hasProperty('parallelLab') ? ' Test' : '')]
+            manifestPlaceholders = [
+                labName: edition=='Lab' ? 'Spurfalke ' + android.defaultConfig.versionName + (project.hasProperty('parallelLab') ? ' Test Lab' : ' Lab') : 'Spurfalke ' + edition,
+                labIcon: edition=='Motorcycle' ? '@drawable/ic_motorcycle' : edition=='LKW' ? '@drawable/ic_lkw' : '@drawable/ic_drive'
+            ]
         }
         release {
             if (signingConfigs.findByName('release') != null) {

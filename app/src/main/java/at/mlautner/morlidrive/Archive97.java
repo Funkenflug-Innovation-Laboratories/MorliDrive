@@ -33,7 +33,7 @@ final class Archive97 {
         boolean restore=code==973;
         DriveUi ui=new DriveUi(a);
         LinearLayout box=ui.column();
-        ui.add(box,ui.text(restore?"Ersetzt alle Fahrzeuge, Fahrten, GPS-Punkte, Markierungen, Tankdaten, Ausgaben und Wartungstermine. OBD und Fahrzeug-Tags danach neu zuordnen. GPS muss gestoppt sein.":
+        ui.add(box,ui.text(restore?"Ersetzt alle Fahrzeuge, Fahrten, GPS-Punkte, Markierungen, Tankdaten, Ausgaben und Wartungstermine. Verbindungen und Fahrzeug-Tags danach neu zuordnen. GPS muss gestoppt sein.":
               "Alle Fahrzeuge, Fahrten, GPS-Punkte, Markierungen, Tankdaten, Ausgaben und Wartungstermine. Ohne Karten, Favoriten, API-Schlüssel und App-Einstellungen. Passwort sicher aufbewahren.",15,DriveUi.TEXT));
         EditText pw=ui.field(box,"Passwort","Mindestens 12 Zeichen","",129);pw.setSaveEnabled(false);
         EditText again=restore?null:ui.field(box,"Wiederholen","","",129);

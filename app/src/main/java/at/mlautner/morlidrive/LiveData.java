@@ -29,14 +29,14 @@ public final class LiveData {
         return best;
     }
 
-    /** Preserve dashboard cadence. Only request extra supported Mode 01 signals in the live view. */
+    /** Limit work between speed readings, including Mode 01 values only shown as hex. */
     public static int extend(Set<Integer> poll, Set<Integer> supported, int cursor) {
-        if (supported==null) return cursor;
+        if(supported==null)return cursor;
         int added=0;
-        for (int i=0; i<ObdCodec.SIGNALS.length && added<3; i++) {
-            int pid=ObdCodec.SIGNALS[cursor].pid;
-            cursor=(cursor+1)%ObdCodec.SIGNALS.length;
-            if (supported.contains(pid) && poll.add(pid)) added++;
+        for(int i=0;i<256 && added<3;i++){
+            int pid=cursor;
+            cursor=(cursor+1)&255;
+            if(ObdCodec.dataPid(pid) && supported.contains(pid) && poll.add(pid))added++;
         }
         return cursor;
     }

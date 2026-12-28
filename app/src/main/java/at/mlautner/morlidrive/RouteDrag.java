@@ -15,7 +15,8 @@ final class RouteDrag {
     private final RouteChoice shown;
     private final TextView label;
     private final Drop drop;
-    private final String summary;
+    private String summary;
+    void summary(String s){summary=s;if(!editing)label.setText(s);}
     private final Button toggle;
     private final FixedPixelCircle pin;
     private final int slop;

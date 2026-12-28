@@ -1,3 +1,32 @@
+Spurfalke 0.9.29 · Testversionen für Android
+Stand 28.12.2026
+
+CAR
+- 129 Android-Unit-Tests mit Robolectric bestanden. Keine übersprungen.
+- Hosttests für Fahrterkennung, Sensorverlauf, Belege und OBD bestanden.
+- Android Lint meldet 0 Fehler und 84 Warnungen.
+- Samsung Galaxy A71 im Stand. APK-Prüfsumme nach Installation verglichen,
+  Cockpit, Tankbuch und Live-Sensoren aufgerufen. Die deutsche Testansage
+  wurde über die zweite verfügbare Sprach-Engine abgeschlossen.
+- Live-OBD am Motor war zum abschließenden Test außer Reichweite.
+  Keine Testfahrt mit der neuen Version.
+
+Navigation
+- Beide Routenvarianten führen beim geprüften Weg über Am Vorum in Richtung
+  Osten über die Brücke. Rückfahrt und B70 geradeaus ebenfalls geprüft.
+- Der Test zum GPS-Ausfall simuliert zusätzlich 354 Sekunden in einem
+  kartierten Tunnel. Die Position wird ausschließlich zur Anzeige verwendet.
+- Lokaler PC-Test mit einer 193-km-Strecke. Erneute Suche nach Abweichung
+  mit Referenzstrecke 1,13 s und 1,12 s, ohne Referenzstrecke 7,75 s.
+  Hardware, Kartenstand, Entfernung und offene Stopps beeinflussen die Zeiten.
+
+Varianten
+- CAR, Motorcycle und LKW gebaut. Signaturen, Paketkennungen und Namen geprüft.
+- Motorcycle ohne Bluetooth-Berechtigung. Motorcycle und LKW wurden nicht
+  auf dem Samsung installiert. Beide verwenden das Pkw-Routingprofil.
+
+Historisches Prüfprotokoll
+--------------------------
 Morli Drive 0.6.0 — Build und Teststatus
 
 - 59 Host-Prüfungen bestanden. Android Lint: 0 Fehler, 12 Hinweise.

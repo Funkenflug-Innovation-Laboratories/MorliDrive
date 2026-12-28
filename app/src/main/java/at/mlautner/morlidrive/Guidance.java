@@ -64,6 +64,10 @@ final class Guidance {
         limit=gap<18 && f.accuracy<=18 && !arrived ? r.limits[best]:0;
     }
 
+    boolean offRoute(TripEngine.Fix f){
+        return gap>Math.max(32,2*f.accuracy+7);
+    }
+
     String hint(){
         if(gap>65)return "Abseits der Route";
         if(arrived)return action;

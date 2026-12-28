@@ -5,18 +5,18 @@ import android.view.*;
 import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Shown above the map, independent of the auto-hiding control bars. */
 final class GuidanceBar extends LinearLayout {
-    private static final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final TextView symbol,hint,detail,sign;
-    private long lastFix,lastAttempt,arrivalUntil;
-    private int off;
-    private boolean calculating;
-    private RouteOverlay.Trip trip;
-
+    private TextView mapSign;
+    void attach(FrameLayout frame,boolean full){
+        DriveUi ui=new DriveUi(getContext());
+        mapSign=createSign(getContext());
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(ui.dp(48),ui.dp(48),Gravity.TOP|Gravity.END);
+        lp.setMargins(0,ui.dp(full?10:62),ui.dp(10),0);
+        frame.addView(mapSign,lp);
+    }
     static TextView createSign(Context c){
         TextView v=new DriveUi(c).title("",17,0xff121622);
         v.setGravity(Gravity.CENTER);
@@ -26,14 +26,14 @@ final class GuidanceBar extends LinearLayout {
     static void updateSign(TextView v,TripEngine.Fix f,int limit){
         Context c=v.getContext();
         boolean high=SpeedWarning.evaluate(c,f,limit);
-        if(limit==0 || !SpeedWarning.prefs(c).getBoolean("show",true)){v.setVisibility(GONE);return;}
+        if(!SpeedWarning.prefs(c).getBoolean("show",true)){v.setVisibility(GONE);return;}
         v.setVisibility(VISIBLE);
-        v.setText(String.valueOf(limit));
-        v.setContentDescription("Kartenlimit "+limit+" km/h");
+        v.setText(limit>0?String.valueOf(limit):"–");
+        v.setContentDescription(limit>0?"Kartenlimit "+limit+" km/h":"Tempolimit unbekannt");
         GradientDrawable circle=new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
         circle.setColor(high ? 0xffc42039 : 0xffffffff);
-        circle.setStroke(new DriveUi(c).dp(4),0xffed2839);
+        circle.setStroke(new DriveUi(c).dp(4),limit>0?0xffed2839:0xff8192a5);
         v.setTextColor(high ? 0xffffffff : 0xff121622);
         v.setBackground(circle);
     }
@@ -62,49 +62,38 @@ final class GuidanceBar extends LinearLayout {
     }
     void update(TripEngine.Fix f){
         long now=SystemClock.elapsedRealtime();
-        if(RouteOverlay.active==null){
-            if(now>=arrivalUntil)setVisibility(GONE);
-            trip=null;
+        Navigator.tick(getContext(),f);
+        RouteOverlay.Trip trip=RouteOverlay.active;
+        Guidance g=trip==null?null:trip.guidance;
+        boolean lost=Navigator.stale(f,now);
+        boolean solo=trip==null && now>=Navigator.arrivalUntil;
+        if(mapSign!=null){
+            if(solo){
+                updateSign(mapSign,f,SpeedLimits.current(f,now));
+                setVisibility(GONE);return;
+            }
+            mapSign.setVisibility(GONE);
+        }
+        updateSign(sign,f,SpeedLimits.current(f,now));
+        if(solo){
+            setVisibility(sign.getVisibility()==VISIBLE?VISIBLE:GONE);
+            symbol.setText("");symbol.setVisibility(GONE);
+            hint.setTextColor(DriveUi.TEXT);
+            hint.setText("Tempolimit");
+            detail.setText(lost?"GPS fehlt":SpeedLimits.current(f,now)==0?"Keine eindeutige Angabe":"Laut Karte · Beschilderung beachten");
             return;
         }
-        if(trip!=RouteOverlay.active){trip=RouteOverlay.active;off=0;lastFix=-1;arrivalUntil=0;}
         setVisibility(VISIBLE);
-        if(f==null || now-f.mono>3000){
-            symbol.setText("–");hint.setText("Warte auf GPS");detail.setText("Ankunft noch offen");
-            sign.setVisibility(GONE);return;
-        }
-        Itinerary.visit(getContext(),trip.route,f);
-        Guidance g=Guidance.at(trip.route,f);
-        if(g.gap>65 && f.mono!=lastFix){
-            if(++off>=3 && !calculating && (lastAttempt==0 || now-lastAttempt>20000))recalculate(f,trip);
-        }else if(g.gap<=65)off=0;
-        lastFix=f.mono;
-        JunctionLayer.Kind kind=JunctionLayer.Kind.of(g.action);
-        int color=g.gap>65 ? DriveUi.AMBER : g.end ? DriveUi.GREEN : kind.color;
-        symbol.setText(g.gap>65?"!":g.arrived?"✓":kind.symbol);
-        symbol.setTextColor(color);
-        hint.setTextColor(color);
-        hint.setText(g.hint());
-        detail.setText(g.gap>65 ? (calculating?"Berechne neue Route …":"Ankunft noch offen")
-                : g.arrived?"Fahrtziel erreicht":g.eta(System.currentTimeMillis()));
-        updateSign(sign,f,g.limit);
-        if(isShown() && hasWindowFocus())NavTools.speak(getContext(),trip.route,g,f);
-        if(g.arrived){NavTools.prefs(getContext()).edit().remove("destination").apply();arrivalUntil=now+8000;RouteOverlay.original=java.util.Collections.emptyList();RouteOverlay.active=null;}
-    }
-    private void recalculate(TripEngine.Fix f,RouteOverlay.Trip old){
-        lastAttempt=SystemClock.elapsedRealtime();calculating=true;
-        java.io.File root=new MapPacks(getContext()).root;
-        Itinerary plan=new Itinerary(old.route);
-        worker.execute(()->{
-            try {
-                LocalRoute fresh=LocalRoute.route(root,f.lat,f.lon,old.target.latitude,old.target.longitude,old.route.shortMode,plan.via,plan.avoid);
-                fresh.pause=plan.pause;
-                RouteOverlay.Trip replacement=new RouteOverlay.Trip(fresh,old.target);
-                post(()->{
-                    if(RouteOverlay.active==old && isShown() && hasWindowFocus() && off>=3)RouteOverlay.active=replacement;
-                });
-            }catch(Exception ignored){ /* Keep the original route when offline data is missing. */ }
-            finally{post(()->calculating=false);}
-        });
+        symbol.setVisibility(VISIBLE);
+        boolean off=trip!=null && (trip.off>=2 || trip.off>0 && g==null);
+        JunctionLayer.Kind kind=JunctionLayer.Kind.of(g==null?"Geradeaus":g.action);
+        int color=lost || off?DriveUi.AMBER:trip==null || g!=null && g.end?DriveUi.GREEN:kind.color;
+        symbol.setText(trip==null?"✓":off?"!":g==null?"–":kind.symbol);
+        symbol.setTextColor(color);hint.setTextColor(color);
+        hint.setText(trip==null?"Ziel erreicht":off?"Abseits der Route":g==null?"Warte auf GPS":g.hint());
+        String info=trip==null?"Fahrtziel erreicht":lost?trip.estimation():
+                off?trip.job!=null?"Berechne neue Route …":trip.failure:
+                g==null?"GPS wird gesucht":g.eta(System.currentTimeMillis());
+        detail.setText(Edition.TRUCK?Edition.TRUCK_NOTICE+" · "+info:info);
     }
 }

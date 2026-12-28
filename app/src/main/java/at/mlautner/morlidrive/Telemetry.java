@@ -91,10 +91,10 @@ final class Telemetry {
         CheckBox auto=check(a,box,"Bekannte FIN automatisch zuordnen","1".equals(db.get("vin_auto","0")));
         ui.add(box,ui.text("Beim Verbinden im Stand. Nur für Profile mit demselben OBD-Adapter. Gespeichert wird ein lokaler Prüfwert der FIN.",14,DriveUi.MUTED));
         CheckBox read=check(a,box,"FIN beim Verbindungsaufbau lesen",a.getSharedPreferences("obd99",0).getBoolean("read_vin",false));
-        CheckBox extra=check(a,box,"Weitere unterstützte Sensoren rotierend abfragen", "1".equals(db.get("record_extra","0")));
+        CheckBox extra=check(a,box,"Weitere OBD-Werte auch im Hintergrund abfragen", "1".equals(db.get("record_extra","1")));
         String hash=ObdClient.identity;
         if(!hash.isEmpty())ui.action(box,"Erkannte FIN mit diesem Profil verknüpfen",DriveUi.BLUE,()->{
-            if(!VehicleDashboard.editable() || DriveService.driving || !hash.equals(ObdClient.identity) || !v.equals(db.vehicleArg()))return;
+            if(NavTools.locked(a) || !hash.equals(ObdClient.identity) || !v.equals(db.vehicleArg()))return;
             String key="vin_"+hash;
             if(!db.get(key,v).equals(v)){a.toast("FIN gehört zu einem anderen Profil");return;}
             db.set(key,v);auto.setChecked(true);a.toast("FIN zugeordnet · Einstellungen speichern");
