@@ -1,19 +1,28 @@
-# Morli Drive installieren
+# Android installieren und aktualisieren
 
-1. Öffne am Tablet **Einstellungen → Geräteinformationen → Softwareinformationen**. Morli Drive benötigt Android 8.0 oder neuer. Samsung bietet für das Galaxy Tab A 10.1 (2016), Modell SM-T580, Android 8.1 an. Das Galaxy Tab A 7.0 (2016), Modell SM-T280, verwendet laut Samsung Android 5.1.1. Prüfe Modellnummer und installierte Version auf deinem Gerät.
-2. Lade die signierte `MorliDrive-v0.6.0-release.apk` aus dem privaten GitHub Release. Öffne sie am Tablet und erlaube der verwendeten App bei Bedarf die Installation unbekannter Apps.
-3. Öffne Morli Drive, folge der Einführung und gib Name und Kennzeichen ein. Erteile anschließend **genauen Standort**. Ab Android 13 kannst du unter **Einstellungen → GPS, Anzeige und Bluetooth** die GPS-Benachrichtigung erlauben.
-4. Kalibriere unter **Einstellungen → Fahrzeugprofil und Kilometerstand** den GPS-Kilometerstand am Fahrzeug. Kopple den Bluetooth-Classic-SPP-Adapter in Android und wähle ihn unter **GPS, Anzeige und Bluetooth** aus. Ab Android 12 ist dafür **Geräte in der Nähe** erforderlich.
-5. Installiere eine für dein Gerät passende OsmAnd-Version. Lade die Standardkarten für alle neun österreichischen Bundesländer und die deutsche Sprachführung im WLAN herunter. Prüfe eine Route quer durch Österreich im Flugmodus. Die Navi-Schaltfläche startet OsmAnd.
-6. **Einstellungen → GPS, Anzeige und Bluetooth** enthält die Vollbild-Einstellung und die Android-App-Anheftung. Löse die Anheftung vor dem Wechsel zu OsmAnd.
+[Zur Startseite](../README.md) · [Alle Versionen](VERSIONEN.md)
 
-## Ein Update installieren
+## Die passende APK wählen
 
-Installiere die neue Release-APK über die vorhandene App. Das Paket `at.mlautner.morlidrive`, das Signaturzertifikat und ein nicht sinkender Versionscode sind Voraussetzung. Exportiere zuvor das Fahrtenbuch über **Einstellungen → Daten als JSON exportieren**. In Version 0.5 findest du den Export unter **Setup**. Der Export enthält Fahrten, Standortpunkte, Tankdaten und Markierungen. Bewahre ihn privat auf.
+| Vorhandene App | Empfohlener Schritt |
+| --- | --- |
+| Spurfalke CAR 0.9.29 mit der Paketendung `.obdlab` | [CAR Test 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/tag/v0.9.30) als Update installieren. |
+| Spurfalke Motorcycle oder LKW | Bei [0.9.29](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/tag/v0.9.29) die passende Edition wählen. 0.9.30 enthält ausschließlich CAR Test. |
+| Eine Lab-App mit der Paketendung `.recovered` | Die Lab-CI-APKs 0.9.14 bis 0.9.28 sind unterschiedlich signiert. Zum Ausprobieren ein getrenntes Testgerät oder einen Emulator verwenden. |
+| Morli Drive mit der Paketkennung `at.mlautner.morlidrive` | Die letzte reguläre Version ist [0.7.0](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/tag/v0.7.0). Zum Aktualisieren müssen die Signaturen zusammenpassen. |
 
-Bei einer Meldung über inkompatible Signaturen zuerst die vorhandene APK-Signatur prüfen. Eine Deinstallation entfernt die lokalen App-Daten. Die Debug-APK verwendet das separate Paket `at.mlautner.morlidrive.debug` und hat eigene App-Daten. Für ein produktives Gerät verwende die Release-APK.
+Die Vorschau **0.9.28 Test Lab** mit der Paketendung `.preview` hat eigene App-Daten. Für die spätere Übernahme zu Spurfalke CAR 1.x ist die CAR-Testreihe mit `.obdlab` erforderlich.
 
-Mit ADB kann die Installation und Aktualisierung mit `adb install -r MorliDrive-v0.6.0-release.apk` erfolgen.
+## Download prüfen
 
-- [Samsung SM-T580 – Software-Updates](https://doc.samsungmobile.com/SM-T580/012296200428/wel.html)
-- [Samsung SM-T280 – Software-Updates](https://doc.samsungmobile.com/SM-T280/000054170406/eng.html)
+1. Im Release unter **Assets** die APK und die zugehörige Datei `SHA256SUMS.txt` oder `.sha256` herunterladen.
+2. Unter Windows im Downloadordner die Prüfsumme zum Beispiel mit `Get-FileHash .\Spurfalke-CAR-0.9.30.apk -Algorithm SHA256` ermitteln. Die Zeichenfolge muss mit dem Eintrag für genau diese Datei übereinstimmen.
+3. Die APK auf dem Android-Gerät öffnen. Verlangt Android eine Freigabe zur Installation aus dieser Quelle, die Berechtigung nach der Installation wieder ausschalten.
+
+**Bei einem Signaturkonflikt** die bestehende App behalten. Eine Deinstallation kann Fahrzeuge, Tankdaten und Fahrten löschen. Für ein Update müssen Paketkennung und Signatur übereinstimmen und der Versionscode darf nicht sinken.
+
+## Daten übernehmen
+
+Der [Wechsel von CAR Test zu Spurfalke 1.x](../README.md#daten-von-car-test-zu-spurfalke-1x-übertragen) erfordert Android 9 oder neuer. Beide Apps bleiben installiert, bis du die übernommenen Daten geprüft hast.
+
+[Historische Anleitung für Morli Drive 0.6.0](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/blob/v0.9.30/docs/INSTALLATION.md)

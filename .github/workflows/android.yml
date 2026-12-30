@@ -17,6 +17,7 @@ permissions:
   contents: read
 jobs:
   build:
+    if: github.event.deleted != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
