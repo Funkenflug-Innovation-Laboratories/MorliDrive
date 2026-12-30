@@ -1,7 +1,7 @@
 > [!IMPORTANT]
 > **Morli Drive wird als [Spurfalke](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke) weiterentwickelt.**
 > Die aktuellen Versionen findest du bei den **[Spurfalke-Downloads](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)**.
-> Dieses Repository ist das Archiv. „Latest“ bezieht sich hier nur auf Morli Drive 0.7.0.
+> Dieses Repository ist das Archiv. „Latest“ bezeichnet hier [CAR Test 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/tag/v0.9.30), die letzte Version der Testreihe.
 
 # Morli Drive · Archiv
 
@@ -16,7 +16,7 @@ Seit Version 0.9.13 heißt die App **Spurfalke**. Die Testreihe in diesem Reposi
 | CAR 0.9.29 nutzt oder zu 1.x wechseln willst | [CAR Test 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/tag/v0.9.30) | Aktualisiert die CAR-Testreihe mit der Paketendung `.obdlab`. |
 | die drei Editionen ausprobieren willst | [CAR, Motorcycle und LKW 0.9.29](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/tag/v0.9.29) | Getrennte Daten je App. Alle drei nutzen Pkw-Routing ohne Lkw-spezifische Prüfung. |
 | einen früheren Teststand suchst | [Lab-Versionen](docs/VERSIONEN.md) | Die GitHub-Testbuilds ab 0.9.14 haben unterschiedliche Signaturen. |
-| die ursprüngliche Morli-Drive-App suchst | [Morli Drive 0.7.0](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/tag/v0.7.0) | Letzte reguläre Version. GitHub kennzeichnet sie als „Latest“. |
+| die ursprüngliche Morli-Drive-App suchst | [Morli Drive 0.7.0](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/tag/v0.7.0) | Letzte Version der ursprünglichen App. CAR Test ist eine separate Installation. |
 
 ## Daten von CAR Test zu Spurfalke 1.x übertragen
 
