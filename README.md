@@ -1,6 +1,11 @@
-# Morli Drive · Spurfalke 0.9.30
+> [!IMPORTANT]
+> **Morli Drive wird als [Spurfalke](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke) weiterentwickelt.**
+> Die aktuellen Versionen findest du bei den **[Spurfalke-Downloads](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)**.
+> Dieses Repository ist das Archiv. „Latest“ bezieht sich hier nur auf Morli Drive 0.7.0.
 
-Android-Archiv für Offline-Navigation, Fahrtenbuch und Fahrzeugdaten. Seit 0.9.13 heißt die App **Spurfalke**. Die öffentliche Testreihe endet mit **CAR Test 0.9.30**. Spurfalke 1.x wird in einem [separaten Projekt mit Zugangsbeschränkung](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke) weiterentwickelt.
+# Morli Drive · Archiv
+
+Seit Version 0.9.13 heißt die App **Spurfalke**. Die Testreihe in diesem Repository endet mit **CAR Test 0.9.30**. Wer seine Testdaten zu Spurfalke 1.x mitnehmen möchte, findet [weiter unten die Anleitung](#daten-von-car-test-zu-spurfalke-1x-übertragen).
 
 **[CAR Test 0.9.30 herunterladen](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/download/v0.9.30/Spurfalke-CAR-0.9.30.apk)** · [SHA-256](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/download/v0.9.30/SHA256SUMS.txt) · [Alle Versionen](docs/VERSIONEN.md)
 
